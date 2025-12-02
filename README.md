@@ -73,6 +73,8 @@ EnjoyTrip_Framework/
 - Java JDK 17+
 - MySQL 8.0
 - Maven
+- Node.js 18+ (LTS)
+- pnpm (`npm install -g pnpm`)
 
 ### Backend (Spring Boot)
 1. **데이터베이스 설정**
@@ -84,6 +86,18 @@ EnjoyTrip_Framework/
     ```bash
     cd backend/TripPick
     ./mvnw spring-boot:run
+    ```
+
+### Frontend (Vue.js)
+1. **의존성 설치**
+    ```bash
+    cd frontend/trip-pick-front
+    pnpm install
+    ```
+
+2. **프로젝트 실행**
+    ```bash
+    pnpm dev
     ```
 
 ## 6. 개발 컨벤션 (Convention)
