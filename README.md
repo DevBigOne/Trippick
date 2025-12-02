@@ -52,6 +52,7 @@ EnjoyTrip_Framework/
 ├── backend/                # 백엔드 소스 코드 (Spring Boot)
 │   └── TripPick/           # Trip Pick 백엔드 프로젝트
 ├── frontend/               # 프론트엔드 소스 코드 (Vue.js)
+│   └── trip-pick-front/    # Trip Pick 프론트엔드 프로젝트
 ├── database/               # 데이터베이스 관련 파일 (Schema, ERD, Data)
 ├── docs/                   # 프로젝트 문서
 │   ├── planning/           # 기획 (SRS, 개요, 아이디어)
