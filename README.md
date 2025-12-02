@@ -63,8 +63,10 @@ EnjoyTrip_Framework/
 ### 📝 주요 문서
 - [기획안 (Idea Proposal)](docs/planning/Trip_Pick_Idea_Proposal.md)
 - [요구사항 명세서 (SRS)](docs/planning/Trip_Pick_SRS.md)
-- [API 명세서](docs/api/Trip_Pick_API_Spec.md)
-- [API 요약표](docs/api/Trip_Pick_API_Table.md)
+- [API 명세서 (Session Ver.)](docs/api/Trip_Pick_API_Spec_Session.md)
+- [API 요약표 (Session Ver.)](docs/api/Trip_Pick_API_Table_Session.md)
+- [API 명세서 (JWT Ver.)](docs/api/Trip_Pick_API_Spec.md)
+- [API 요약표 (JWT Ver.)](docs/api/Trip_Pick_API_Table.md)
 - [개발 컨벤션](docs/guide/Trip_Pick_Convention.md)
 
 ## 5. 시작하기 (Getting Started)
