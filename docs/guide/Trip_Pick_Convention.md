@@ -137,7 +137,7 @@
 
 ### 5.1 Backend (Spring Boot)
 ```
-src/main/java/com/ssafy/trippick
+src/main/java/com/trippick
 ├── config          // 설정 파일 (Security, Swagger 등)
 ├── controller      // API 컨트롤러
 ├── service         // 비즈니스 로직
