@@ -68,6 +68,7 @@ EnjoyTrip_Framework/
 - [API 명세서 (JWT Ver.)](docs/api/Trip_Pick_API_Spec.md)
 - [API 요약표 (JWT Ver.)](docs/api/Trip_Pick_API_Table.md)
 - [개발 컨벤션](docs/guide/Trip_Pick_Convention.md)
+- [Git 브랜치 전략](docs/guide/Git_Branch_Strategy_Guide.md)
 
 ## 5. 시작하기 (Getting Started)
 
