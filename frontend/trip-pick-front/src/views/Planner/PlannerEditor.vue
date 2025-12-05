@@ -13,11 +13,34 @@ import {
   CheckCircle2,
   ArrowLeft,
 } from "lucide-vue-next";
-import NaverMap from "../../components/NaverMap.vue";
+import KakaoMap from "../../components/map/KakaoMap.vue";
+import AttractionSearchForm from "../../components/map/AttractionSearchForm.vue";
 import PlaceBlock from "../../components/PlaceBlock.vue";
 import TagSelector from "../../components/TagSelector.vue";
 import Modal from "../../components/Modal.vue";
 import type { Place } from "../../types/planner";
+
+const searchResults = ref<any[]>([]);
+
+const handleSearch = (params: any) => {
+  console.log("Search params:", params);
+  // TODO: Call API with params
+  // Mock data for testing
+  searchResults.value = [
+    {
+      no: 1,
+      title: "테스트 관광지",
+      latitude: 37.566826,
+      longitude: 126.9786567,
+    },
+    {
+      no: 2,
+      title: "테스트 관광지 2",
+      latitude: 37.570,
+      longitude: 126.980,
+    }
+  ];
+};
 
 const route = useRoute();
 const router = useRouter();
@@ -349,14 +372,13 @@ onMounted(() => {
       </div>
     </div>
 
-    <!-- Naver Map -->
-    <div class="mb-8">
-      <NaverMap
-        :locations="mapLocations"
-        @locationSelect="handleLocationSelect"
-        :show-search="true"
-        height="500px"
+    <!-- Map Section -->
+    <div class="mb-8 relative h-[600px] rounded-lg overflow-hidden shadow-md">
+      <AttractionSearchForm
+        @search="handleSearch"
+        class="absolute top-4 left-4 z-10 max-w-3xl"
       />
+      <KakaoMap :attractions="searchResults" />
     </div>
 
     <!-- Places -->
