@@ -1,0 +1,46 @@
+package com.trippick.controller;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.trippick.dto.request.AttractionSearchRequest;
+import com.trippick.dto.response.AttractionResponse;
+import com.trippick.service.AttractionService;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+@RestController
+@RequestMapping("/api/attractions")
+@RequiredArgsConstructor
+@Tag(name = "Attraction API", description = "관광지 검색 및 조회 API")
+public class AttractionController {
+
+	private final AttractionService attractionService;
+
+	@Operation(summary = "관광지 검색", description = "시도, 구군, 타입, 키워드를 기준으로 관광지를 검색합니다.")
+	@GetMapping
+	public ResponseEntity<Map<String, Object>> searchAttractions(@ParameterObject @ModelAttribute AttractionSearchRequest request) {
+		log.info("Search Request: {}", request);
+		
+		List<AttractionResponse> list = attractionService.searchAttractions(request);
+		Map<String, Object> response = new HashMap<>();
+		
+		response.put("status", "success");
+		response.put("data", list);
+		response.put("count", list.size());
+		
+		return ResponseEntity.ok(response);
+	}
+}
