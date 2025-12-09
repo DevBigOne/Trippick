@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.trippick.mapper.AttractionMapper">
+
+	<select id="searchAttractions"
+		parameterType="com.trippick.dto.request.AttractionSearchRequest"
+		resultType="com.trippick.dto.response.AttractionResponse">
+		SELECT 
+			no,
+			title,
+			addr1,
+			first_image1 AS firstImage1,
+			first_image2 AS firstImage2,
+			content_type_id AS contentTypeId,
+			latitude,
+			longitude
+		FROM attractions
+		<where>
+			<if test="sidoCode != null">
+				AND area_code = #{sidoCode}
+			</if>
+			<if test="gugunCode != null">
+				AND si_gun_gu_code = #{gugunCode}
+			</if>
+			<if test="contentTypeId != null">
+				AND content_type_id = #{contentTypeId}
+			</if>
+			<if test="keyword != null and keyword != ''">
+				AND title LIKE CONCAT('%', #{keyword}, '%')
+			</if>
+		</where>
+		LIMIT 100
+	</select>
+</mapper>
