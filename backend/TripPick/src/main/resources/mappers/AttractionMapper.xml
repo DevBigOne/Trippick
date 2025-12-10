@@ -32,4 +32,29 @@
 		</where>
 		LIMIT 100
 	</select>
+	
+	<insert id="upsertAttraction" parameterType="com.trippick.dto.response.TourApiResponse$Item">
+		INSERT INTO attractions (
+			content_id, title, content_type_id, area_code, si_gun_gu_code,
+			first_image1, first_image2, map_level, latitude, longitude, tel, addr1, addr2
+		) VALUES (
+			#{contentId}, #{title}, #{contentTypeId}, #{areaCode}, #{siGunGuCode},
+			#{firstImage1}, #{firstImage2}, #{mapLevel}, #{latitude}, #{longitude},
+			#{tel}, #{addr1}, #{addr2}
+		)
+		ON DUPLICATE KEY UPDATE
+			title = #{title},
+			content_type_id = #{contentTypeId},
+			area_code = #{areaCode},
+			si_gun_gu_code = #{siGunGuCode},
+			first_image1 = #{firstImage1},
+			first_image2 = #{firstImage2},
+			map_level = #{mapLevel},
+			latitude = #{latitude},
+			longitude = #{longitude},
+			tel = #{tel},
+			addr1 = #{addr1},
+			addr2 = #{addr2}
+	</insert>
+	
 </mapper>
