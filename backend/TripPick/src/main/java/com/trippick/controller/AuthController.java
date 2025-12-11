@@ -2,11 +2,10 @@ package com.trippick.controller;
 
 import java.util.Map;
 
+import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -15,25 +14,26 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.trippick.dto.UserDto;
+import com.trippick.config.JwtTokenProvider;
 import com.trippick.dto.UserLoginDto;
 import com.trippick.dto.UserSignUpDto;
-import com.trippick.dto.request.EmailVerificationRequestDto;
-import com.trippick.dto.request.FindIdRequestDto;
-import com.trippick.dto.request.ResetPasswordRequestDto;
+import com.trippick.dto.request.EmailVerificationRequest;
+import com.trippick.dto.request.FindIdRequest;
+import com.trippick.dto.request.ResetPasswordRequest;
+import com.trippick.dto.response.JwtAuthenticationResponse;
 import com.trippick.service.UserService;
 
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
+//import jakarta.servlet.http.HttpServletRequest;
+//import jakarta.servlet.http.HttpSession;
+import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequestMapping("api/auth")
+@RequiredArgsConstructor
 public class AuthController {
 	private final UserService userService;
-
-	public AuthController(UserService userService) {
-		this.userService = userService;
-	}
+	private final AuthenticationManager authenticationManager;
+	private final JwtTokenProvider tokenProvider;
 
 	@PostMapping("/signup")
 	public ResponseEntity<?> signupUser(@RequestBody UserSignUpDto userSignUpDto) {
@@ -49,50 +49,38 @@ public class AuthController {
 	}
 
 	@PostMapping("/login")
-	public ResponseEntity<?> loginUser(@RequestBody UserLoginDto userLoginDto, HttpServletRequest request) {
-		try {
-			UserDto loggedInUser = userService.authenticateUser(userLoginDto); // 비밀번호 검증
-		
-			Authentication authentication = new UsernamePasswordAuthenticationToken(
-					loggedInUser, // principal: 인증된 사용자 정보 (UserDto 사용)
-					 null,         // credentials: 비밀번호는 저장하지 않음
-					 null          // authorities: 권한 목록 (현재는 없음)
-			);
-			// SecurityContextHolder에 Authentication 객체 설정
-			SecurityContext securityContext = SecurityContextHolder.getContext();
-			 securityContext.setAuthentication(authentication);
+	public ResponseEntity<?> authenticateUser(@RequestBody UserLoginDto loginRequest) {
 
-			// 세션 만료 시간 설정
-			// Spring Security가 세션을 생성하고 관리하므로, request.getSession(true) 호출은 불필요할 수 있으나, 세션 만료 시간 설정 등을 위해 호출할 수 있습니다.
-			HttpSession session = request.getSession(true);
-			session.setAttribute("SPRING_SECURITY_CONTEXT", securityContext);
+		// 1. 사용자 아이디와 비밀번호로 Authentication 객체 생성
+		Authentication authentication = authenticationManager.authenticate(
+				new UsernamePasswordAuthenticationToken(loginRequest.getUsername(), loginRequest.getPassword()));
 
-			// 사용자 정의 세션 속성에 사용자 정보 저장
-			// Spring Security의 getPrincipal()을 통해 얻을 수 있으므로 보통 불필요하지만,프로젝트의 다른 곳에서 이 방식을 사용하고 있을 수 있어 유지
-			session.setAttribute("loggedInUser", loggedInUser);
-			return ResponseEntity.ok(loggedInUser); // 로그인 성공 시 사용자 정보 반환
-		} catch (IllegalArgumentException e) {
-			return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(e.getMessage());
-		}
+		// 2. 인증 정보를 SecurityContext에 설정
+		SecurityContextHolder.getContext().setAuthentication(authentication);
+
+		// 3. 인증 정보를 기반으로 JWT 토큰 생성
+		String jwt = tokenProvider.generateToken(authentication);
+		// 4. JWT 토큰을 담은 응답 DTO를 반환
+		return ResponseEntity.ok(new JwtAuthenticationResponse(jwt));
 	}
 
-	@PostMapping("/logout")
-	public ResponseEntity<?> logoutUser(HttpServletRequest request) {
-		HttpSession session = request.getSession(false);
-		if (session != null) {
-			session.invalidate();
-		}
-		return ResponseEntity.ok("success");
-	}
+//	@PostMapping("/logout")
+//	public ResponseEntity<?> logoutUser(HttpServletRequest request) {
+//		HttpSession session = request.getSession(false);
+//		if (session != null) {
+//			session.invalidate();
+//		}
+//		return ResponseEntity.ok("success");
+//	}
 
 	@PostMapping("/find-id")
-	public ResponseEntity<?> findId(@RequestBody FindIdRequestDto findIdRequestDto) {
+	public ResponseEntity<?> findId(@RequestBody FindIdRequest findIdRequestDto) {
 		String username = userService.findUsernameByEmail(findIdRequestDto.getEmail());
 		return ResponseEntity.ok(Map.of("username", username));
 	}
 
 	@PostMapping("/reset-password")
-	public ResponseEntity<?> resetPassword(@RequestBody ResetPasswordRequestDto resetPasswordDto) {
+	public ResponseEntity<?> resetPassword(@RequestBody ResetPasswordRequest resetPasswordDto) {
 		userService.resetPassword(resetPasswordDto.getUsername(), resetPasswordDto.getEmail());
 		return ResponseEntity.ok("success");
 	}
@@ -107,9 +95,9 @@ public class AuthController {
 			return ResponseEntity.badRequest().body(e.getMessage());
 		}
 	}
-	
+
 	@PostMapping("/verify-email")
-	public ResponseEntity<?> verifyEmail(@RequestBody EmailVerificationRequestDto requestDto) {
+	public ResponseEntity<?> verifyEmail(@RequestBody EmailVerificationRequest requestDto) {
 		boolean isVerified = userService.verifyEmail(requestDto);
 		if (isVerified) {
 			return ResponseEntity.ok("이메일 인증이 성공적으로 완료되었습니다.");

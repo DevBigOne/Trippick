@@ -7,7 +7,6 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class ResetPasswordRequestDto {
-	private String username;
+public class FindIdRequest {
 	private String email;
 }

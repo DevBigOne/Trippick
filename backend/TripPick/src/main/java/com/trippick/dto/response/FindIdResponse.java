@@ -1,4 +1,4 @@
-package com.trippick.dto.request;
+package com.trippick.dto.response;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -7,6 +7,6 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class FindIdRequestDto {
-	private String email;
+public class FindIdResponse {
+	private String username;
 }

@@ -4,7 +4,7 @@ import com.trippick.dto.UserDto;
 import com.trippick.dto.UserLoginDto;
 import com.trippick.dto.UserSignUpDto;
 import com.trippick.dto.UserUpdateDto;
-import com.trippick.dto.request.EmailVerificationRequestDto;
+import com.trippick.dto.request.EmailVerificationRequest;
 
 public interface UserService {
 
@@ -16,12 +16,16 @@ public interface UserService {
 
      // 내 정보 조회
      UserDto getUserProfile(Long id);
+     
+     // 내 정보 조회 (아이디로)
+     UserDto getUserProfileByUsername(String username);
 
      // 내 정보 수정
      void updateUserProfile(Long id, UserUpdateDto userUpdateDto);
 
      // 회원 탈퇴
      void deleteUserAccount(Long id);
+     
      
      // 아이디 찾기 (이메일로)
      String findUsernameByEmail(String email);
@@ -33,5 +37,5 @@ public interface UserService {
      void sendVerificationCode(String email);
      
      //이메일 인증 완료 
-     boolean verifyEmail(EmailVerificationRequestDto requestDto);
+     boolean verifyEmail(EmailVerificationRequest requestDto);
  }

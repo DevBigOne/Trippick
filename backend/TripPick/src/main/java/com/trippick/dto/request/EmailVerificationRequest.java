@@ -3,7 +3,7 @@ package com.trippick.dto.request;
 import lombok.Data;
 
 @Data
-public class EmailVerificationRequestDto {
+public class EmailVerificationRequest {
 	 private String email;
 	 private String code;
 }
