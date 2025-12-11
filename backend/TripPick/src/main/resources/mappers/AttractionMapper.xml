@@ -33,6 +33,7 @@
 		LIMIT 100
 	</select>
 	
+	<!-- 공공데이터 Upsert -->
 	<insert id="upsertAttraction" parameterType="com.trippick.dto.response.TourApiResponse$Item">
 		INSERT INTO attractions (
 			content_id, title, content_type_id, area_code, si_gun_gu_code,
@@ -57,4 +58,19 @@
 			addr2 = #{addr2}
 	</insert>
 	
+	<!-- 시도 정보 Upsert -->
+	<insert id="upsertSido" parameterType="com.trippick.dto.response.TourApiResponse$Item">
+		INSERT INTO sidos (sido_code, sido_name)
+		VALUES (#{code}, #{name})
+		ON DUPLICATE KEY UPDATE
+			sido_name = #{name}
+	</insert>
+	
+	<!-- 구군 정보 Upsert -->
+	<insert id="upsertGugun">
+		INSERT INTO guguns (sido_code, gugun_code, gugun_name)
+		VALUES (#{sidoCode}, #{item.code}, #{item.name})
+		ON DUPLICATE KEY UPDATE
+			gugun_name = #{item.name}
+	</insert>
 </mapper>

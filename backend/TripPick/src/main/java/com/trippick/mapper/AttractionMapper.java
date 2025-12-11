@@ -3,6 +3,7 @@ package com.trippick.mapper;
 import java.util.List;
 
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 
 import com.trippick.dto.request.AttractionSearchRequest;
 import com.trippick.dto.response.AttractionResponse;
@@ -15,4 +16,10 @@ public interface AttractionMapper {
 	
 	// 공공데이터 Upsert
 	void upsertAttraction(TourApiResponse.Item item);
+	
+	// 시도 정보 저장
+	void upsertSido(TourApiResponse.Item item);
+	
+	// 구군 정보 저장
+	void upsertGugun(@Param("sidoCode") Integer sidoCode, TourApiResponse.Item item);
 }

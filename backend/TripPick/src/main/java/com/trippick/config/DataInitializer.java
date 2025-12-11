@@ -16,6 +16,6 @@ public class DataInitializer implements CommandLineRunner {
 	@Override
 	public void run(String... args) throws Exception {
 		// 서버 시작 시 실행
-		tourApiService.fetchAndSaveAttractions();
+//		tourApiService.fetchAndSaveAttractions();
 	}
 }
