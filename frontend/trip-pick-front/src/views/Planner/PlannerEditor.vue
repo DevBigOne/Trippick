@@ -19,27 +19,35 @@ import PlaceBlock from "../../components/PlaceBlock.vue";
 import TagSelector from "../../components/TagSelector.vue";
 import Modal from "../../components/Modal.vue";
 import type { Place } from "../../types/planner";
+import { listAttractions } from "../../api/attraction";
 
 const searchResults = ref<any[]>([]);
 
 const handleSearch = (params: any) => {
   console.log("Search params:", params);
-  // TODO: Call API with params
-  // Mock data for testing
-  searchResults.value = [
-    {
-      no: 1,
-      title: "테스트 관광지",
-      latitude: 37.566826,
-      longitude: 126.9786567,
+
+  // API 호출
+  listAttractions(
+    params,
+    ({ data }) => {
+      console.log("검색결과: ", data);
+      if (data.status === "success") {
+        searchResults.value = data.data.map((item: any) => ({
+          no: item.no,
+          title: item.title,
+          latitude: item.latitude,
+          longitude: item.longitude,
+          addr1: item.addr1,
+          firstImage: item.firstImage1,
+          contentTypeId: item.contentTypeId,
+        }));
+      }
     },
-    {
-      no: 2,
-      title: "테스트 관광지 2",
-      latitude: 37.570,
-      longitude: 126.980,
+    (error) => {
+      console.error("관광지 검색 실패: ", error);
+      alert("관광지 데이터를 불러오는데 실패했습니다.");
     }
-  ];
+  );
 };
 
 const route = useRoute();
@@ -434,7 +442,9 @@ onMounted(() => {
       @close="showInviteDialog = false"
     >
       <div class="mt-4">
-        <label class="block text-sm font-medium text-gray-700 mb-1">이메일 주소</label>
+        <label class="block text-sm font-medium text-gray-700 mb-1"
+          >이메일 주소</label
+        >
         <input
           v-model="inviteEmail"
           type="email"
