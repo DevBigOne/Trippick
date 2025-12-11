@@ -8,16 +8,15 @@
 ## 2. Git 협업 전략 (Git Strategy)
 
 ### 2.1 브랜치 전략 (Branch Strategy)
-**Git-Flow**를 기반으로 하되, 팀 규모에 맞게 간소화하여 운영합니다.
+**Git-Flow**를 기반으로 하되, 2인 팀 규모에 맞게 간소화하여 운영합니다. 상세 내용은 [Git_Branch_Strategy_Guide.md](Git_Branch_Strategy_Guide.md)를 참고하세요.
 
 *   **`main`**: 배포 가능한 안정적인 버전 (Production)
 *   **`develop`**: 개발 중인 버전, 다음 배포를 위한 통합 브랜치
-*   **`feature/{part}/{description}`**: 기능 개발 브랜치
-    *   예: `feature/fe/login-page`, `feature/be/plan-api`
+*   **`feature/{part}/{description}`**: 기능 개발 브랜치 (from develop)
+    *   `part`: `fe` (Frontend), `be` (Backend), `common` (Common)
+    *   예: `feature/fe/login-page`, `feature/be/user-api`
 *   **`fix/{part}/{description}`**: 개발 중 발견된 버그 수정 브랜치 (from develop)
-    *   예: `fix/fe/search-error`
-*   **`hotfix/{part}/{description}`**: 배포 후 발생한 치명적인 버그 긴급 수정 (from main)
-    *   예: `hotfix/be/payment-error`
+    *   예: `fix/be/jwt-error`
 
 ### 2.2 커밋 메시지 규칙 (Commit Message)
 **[Conventional Commits](https://www.conventionalcommits.org/)** 및 **[Angular Commit Guidelines](https://github.com/angular/angular/blob/main/CONTRIBUTING.md#commit)** 표준을 엄격히 준수합니다. 이모지 사용을 금지하며, 표준 타입만을 사용합니다.
