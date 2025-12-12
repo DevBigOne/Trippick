@@ -23,31 +23,27 @@ import { listAttractions } from "../../api/attraction";
 
 const searchResults = ref<any[]>([]);
 
-const handleSearch = (params: any) => {
+const handleSearch = async (params: any) => {
   console.log("Search params:", params);
+  try {
+    const { data } = await listAttractions(params);
+    console.log("검색 결과:", data);
 
-  // API 호출
-  listAttractions(
-    params,
-    ({ data }) => {
-      console.log("검색결과: ", data);
-      if (data.status === "success") {
-        searchResults.value = data.data.map((item: any) => ({
-          no: item.no,
-          title: item.title,
-          latitude: item.latitude,
-          longitude: item.longitude,
-          addr1: item.addr1,
-          firstImage: item.firstImage1,
-          contentTypeId: item.contentTypeId,
-        }));
-      }
-    },
-    (error) => {
-      console.error("관광지 검색 실패: ", error);
-      alert("관광지 데이터를 불러오는데 실패했습니다.");
+    if (data.status === "success") {
+      searchResults.value = data.data.map((item: any) => ({
+        no: item.no,
+        title: item.title,
+        latitude: item.latitude,
+        longitude: item.longitude,
+        addr1: item.addr1,
+        firstImage: item.firstImage1,
+        contentTypeId: item.contentTypeId,
+      }));
     }
-  );
+  } catch (error) {
+    console.error("관광지 검색 실패:", error);
+    alert("관광지 데이터를 불러오는데 실패했습니다.");
+  }
 };
 
 const route = useRoute();
@@ -191,12 +187,19 @@ onMounted(() => {
 <template>
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
     <!-- 1. Hero Banner (Notion Style) -->
-    <div class="group relative w-full h-64 md:h-80 bg-gray-100 rounded-3xl overflow-hidden mb-8 shadow-md transition-all hover:shadow-lg">
+    <div
+      class="group relative w-full h-64 md:h-80 bg-gray-100 rounded-3xl overflow-hidden mb-8 shadow-md transition-all hover:shadow-lg"
+    >
       <div v-if="thumbnailUrl" class="w-full h-full">
         <img :src="thumbnailUrl" class="w-full h-full object-cover" />
-        <div class="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-60"></div>
+        <div
+          class="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-60"
+        ></div>
       </div>
-      <div v-else class="w-full h-full bg-gradient-to-br from-slate-50 to-gray-100 flex items-center justify-center">
+      <div
+        v-else
+        class="w-full h-full bg-gradient-to-br from-slate-50 to-gray-100 flex items-center justify-center"
+      >
         <div class="text-center text-gray-400">
           <ImageIcon class="w-12 h-12 mx-auto mb-2 opacity-30" />
           <span class="text-sm font-medium">커버 이미지를 추가해보세요</span>
@@ -204,13 +207,26 @@ onMounted(() => {
       </div>
 
       <!-- Cover Actions (Hover) -->
-      <div class="absolute bottom-6 right-6 flex gap-2 opacity-0 group-hover:opacity-100 transition-all transform translate-y-2 group-hover:translate-y-0">
-        <label class="px-4 py-2 bg-white/80 backdrop-blur-md rounded-full text-xs font-bold text-gray-800 cursor-pointer hover:bg-white shadow-sm flex items-center gap-2 transition-colors">
+      <div
+        class="absolute bottom-6 right-6 flex gap-2 opacity-0 group-hover:opacity-100 transition-all transform translate-y-2 group-hover:translate-y-0"
+      >
+        <label
+          class="px-4 py-2 bg-white/80 backdrop-blur-md rounded-full text-xs font-bold text-gray-800 cursor-pointer hover:bg-white shadow-sm flex items-center gap-2 transition-colors"
+        >
           <Upload class="w-3.5 h-3.5" />
           커버 변경
-          <input type="file" class="hidden" accept="image/*" @change="handleImageUpload" />
+          <input
+            type="file"
+            class="hidden"
+            accept="image/*"
+            @change="handleImageUpload"
+          />
         </label>
-        <button v-if="thumbnailUrl" @click="removeThumbnail" class="px-4 py-2 bg-white/80 backdrop-blur-md rounded-full text-xs font-bold text-red-500 hover:bg-red-50 shadow-sm transition-colors">
+        <button
+          v-if="thumbnailUrl"
+          @click="removeThumbnail"
+          class="px-4 py-2 bg-white/80 backdrop-blur-md rounded-full text-xs font-bold text-red-500 hover:bg-red-50 shadow-sm transition-colors"
+        >
           삭제
         </button>
       </div>
@@ -219,9 +235,10 @@ onMounted(() => {
     <!-- 2. Title & Meta Section (Unified) -->
     <div class="mb-10 px-2">
       <div class="flex flex-col gap-4">
-
         <!-- Row 1: Title & Actions -->
-        <div class="flex flex-col md:flex-row md:items-start justify-between gap-4">
+        <div
+          class="flex flex-col md:flex-row md:items-start justify-between gap-4"
+        >
           <input
             placeholder="여행 제목을 입력해주세요"
             v-model="planTitle"
@@ -249,13 +266,14 @@ onMounted(() => {
 
         <!-- Row 2: Split Meta Layout (Grid Aligned with Main Content 7:5) -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-2 items-start">
-
           <!-- Left: Stats & Tag Display (Aligns with Map - 7 cols) -->
           <div class="lg:col-span-7 flex flex-col items-start gap-3 min-w-0">
             <!-- Stats Group -->
-            <div class="flex items-center gap-4 font-medium text-sm bg-gray-50 px-3 py-1.5 rounded-lg border border-gray-100">
+            <div
+              class="flex items-center gap-4 font-medium text-sm bg-gray-50 px-3 py-1.5 rounded-lg border border-gray-100"
+            >
               <div class="flex items-center gap-1.5 text-gray-600">
-                <Calendar class="w-4 h-4 text-blue-500"/>
+                <Calendar class="w-4 h-4 text-blue-500" />
                 <span>{{ places.length }}개 장소</span>
               </div>
               <div class="w-px h-3 bg-gray-300"></div>
@@ -265,7 +283,7 @@ onMounted(() => {
               </div>
               <div class="w-px h-3 bg-gray-300"></div>
               <div class="flex items-center gap-1.5 text-gray-600">
-                <Users class="w-4 h-4 text-purple-500"/>
+                <Users class="w-4 h-4 text-purple-500" />
                 <span>1명</span>
               </div>
             </div>
@@ -288,18 +306,17 @@ onMounted(() => {
               @update:selectedTags="tags = $event"
             />
           </div>
-
         </div>
-
       </div>
     </div>
 
     <!-- 3. Main Content (Floating Cards) -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-
       <!-- Left Column: Map & Search (Sticky) -->
       <div class="lg:col-span-7 lg:sticky lg:top-8 space-y-4">
-        <div class="relative h-[calc(100vh-180px)] rounded-3xl overflow-hidden shadow-2xl shadow-gray-200/50 bg-white ring-1 ring-gray-100">
+        <div
+          class="relative h-[calc(100vh-180px)] rounded-3xl overflow-hidden shadow-2xl shadow-gray-200/50 bg-white ring-1 ring-gray-100"
+        >
           <AttractionSearchForm
             @search="handleSearch"
             class="absolute top-6 left-6 z-10 max-w-md w-full shadow-lg"
@@ -307,24 +324,59 @@ onMounted(() => {
           <KakaoMap :attractions="searchResults" />
 
           <!-- Search Results Overlay -->
-          <div v-if="searchResults.length > 0" class="absolute bottom-6 left-6 right-6 bg-white/90 backdrop-blur-xl p-4 rounded-2xl shadow-2xl max-h-64 overflow-y-auto z-10 ring-1 ring-black/5">
-            <div class="flex items-center justify-between mb-3 sticky top-0 bg-white/0 pb-2 border-b border-gray-100/50">
-              <h4 class="text-sm font-bold text-gray-800">검색 결과 ({{ searchResults.length }}개)</h4>
-              <button class="text-xs text-gray-500 hover:text-gray-800 bg-gray-100 px-2 py-1 rounded-md">닫기</button>
+          <div
+            v-if="searchResults.length > 0"
+            class="absolute bottom-6 left-6 right-6 bg-white/90 backdrop-blur-xl p-4 rounded-2xl shadow-2xl max-h-64 overflow-y-auto z-10 ring-1 ring-black/5"
+          >
+            <div
+              class="flex items-center justify-between mb-3 sticky top-0 bg-white/0 pb-2 border-b border-gray-100/50"
+            >
+              <h4 class="text-sm font-bold text-gray-800">
+                검색 결과 ({{ searchResults.length }}개)
+              </h4>
+              <button
+                class="text-xs text-gray-500 hover:text-gray-800 bg-gray-100 px-2 py-1 rounded-md"
+              >
+                닫기
+              </button>
             </div>
             <div class="space-y-2">
-              <div v-for="item in searchResults" :key="item.no" class="group flex items-center justify-between p-3 bg-white/50 hover:bg-white rounded-xl border border-transparent hover:border-blue-200 hover:shadow-sm transition-all cursor-pointer">
+              <div
+                v-for="item in searchResults"
+                :key="item.no"
+                class="group flex items-center justify-between p-3 bg-white/50 hover:bg-white rounded-xl border border-transparent hover:border-blue-200 hover:shadow-sm transition-all cursor-pointer"
+              >
                 <div class="flex items-center gap-3 overflow-hidden">
-                  <div class="w-12 h-12 rounded-lg bg-gray-100 shrink-0 overflow-hidden">
-                    <img v-if="item.firstImage" :src="item.firstImage" class="w-full h-full object-cover" />
-                    <div v-else class="w-full h-full flex items-center justify-center text-gray-300"><ImageIcon class="w-5 h-5"/></div>
+                  <div
+                    class="w-12 h-12 rounded-lg bg-gray-100 shrink-0 overflow-hidden"
+                  >
+                    <img
+                      v-if="item.firstImage"
+                      :src="item.firstImage"
+                      class="w-full h-full object-cover"
+                    />
+                    <div
+                      v-else
+                      class="w-full h-full flex items-center justify-center text-gray-300"
+                    >
+                      <ImageIcon class="w-5 h-5" />
+                    </div>
                   </div>
                   <div class="truncate">
-                    <div class="font-bold text-sm text-gray-800 group-hover:text-blue-600 transition-colors">{{ item.title }}</div>
-                    <div class="text-xs text-gray-500 truncate">{{ item.addr1 }}</div>
+                    <div
+                      class="font-bold text-sm text-gray-800 group-hover:text-blue-600 transition-colors"
+                    >
+                      {{ item.title }}
+                    </div>
+                    <div class="text-xs text-gray-500 truncate">
+                      {{ item.addr1 }}
+                    </div>
                   </div>
                 </div>
-                <button class="shrink-0 ml-2 w-8 h-8 flex items-center justify-center bg-blue-50 text-blue-600 rounded-full hover:bg-blue-500 hover:text-white transition-all" title="일정에 추가">
+                <button
+                  class="shrink-0 ml-2 w-8 h-8 flex items-center justify-center bg-blue-50 text-blue-600 rounded-full hover:bg-blue-500 hover:text-white transition-all"
+                  title="일정에 추가"
+                >
                   <Plus class="w-5 h-5" />
                 </button>
               </div>
@@ -336,15 +388,22 @@ onMounted(() => {
       <!-- Right Column: Planner Editor -->
       <div class="lg:col-span-5 space-y-6">
         <!-- Places List -->
-        <div class="bg-white rounded-3xl shadow-xl shadow-gray-200/50 p-6 ring-1 ring-gray-100">
+        <div
+          class="bg-white rounded-3xl shadow-xl shadow-gray-200/50 p-6 ring-1 ring-gray-100"
+        >
           <div class="flex items-center justify-between mb-6">
             <h3 class="font-bold text-gray-900 flex items-center gap-2 text-xl">
-              <span class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-600">
+              <span
+                class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-600"
+              >
                 <Calendar class="w-4 h-4" />
               </span>
               Day 1
             </h3>
-            <span class="text-xs font-bold px-3 py-1.5 bg-gray-100 rounded-full text-gray-600">2024.05.01</span>
+            <span
+              class="text-xs font-bold px-3 py-1.5 bg-gray-100 rounded-full text-gray-600"
+              >2024.05.01</span
+            >
           </div>
 
           <div class="space-y-4 min-h-[300px]">
@@ -358,12 +417,21 @@ onMounted(() => {
             />
 
             <!-- Empty State -->
-            <div v-if="places.length === 0" class="flex flex-col items-center justify-center h-48 border-2 border-dashed border-gray-100 rounded-2xl bg-gray-50/50 text-gray-400">
-              <div class="w-12 h-12 bg-white rounded-full shadow-sm flex items-center justify-center mb-3">
+            <div
+              v-if="places.length === 0"
+              class="flex flex-col items-center justify-center h-48 border-2 border-dashed border-gray-100 rounded-2xl bg-gray-50/50 text-gray-400"
+            >
+              <div
+                class="w-12 h-12 bg-white rounded-full shadow-sm flex items-center justify-center mb-3"
+              >
                 <ArrowLeft class="w-5 h-5 text-blue-400" />
               </div>
-              <p class="text-sm font-medium text-gray-500">지도에서 장소를 선택해주세요</p>
-              <p class="text-xs mt-1 text-gray-400">검색 결과의 [+] 버튼을 누르면 추가됩니다</p>
+              <p class="text-sm font-medium text-gray-500">
+                지도에서 장소를 선택해주세요
+              </p>
+              <p class="text-xs mt-1 text-gray-400">
+                검색 결과의 [+] 버튼을 누르면 추가됩니다
+              </p>
             </div>
           </div>
 

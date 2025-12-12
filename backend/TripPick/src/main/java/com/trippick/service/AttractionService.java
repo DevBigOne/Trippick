@@ -7,6 +7,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.trippick.dto.request.AttractionSearchRequest;
 import com.trippick.dto.response.AttractionResponse;
+import com.trippick.dto.response.ContentTypeResponse;
+import com.trippick.dto.response.GugunResponse;
+import com.trippick.dto.response.SidoResponse;
 import com.trippick.mapper.AttractionMapper;
 
 import lombok.RequiredArgsConstructor;
@@ -33,6 +36,18 @@ public class AttractionService {
 		if (request.getSidoCode() == null && request.getGugunCode() != null) {
 			throw new IllegalArgumentException("구군 코드는 시도 코드와 함께 선택해야 합니다.");
 		}
+	}
+	
+	public List<SidoResponse> getSidos() {
+		return attractionMapper.selectSidos();
+	}
+	
+	public List<GugunResponse> getGuguns(int sidoCode) {
+		return attractionMapper.selectGuguns(sidoCode);
+	}
+	
+	public List<ContentTypeResponse> getContentTypes() {
+		return attractionMapper.selectContentTypes();
 	}
 }
 	

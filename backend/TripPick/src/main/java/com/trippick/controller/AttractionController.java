@@ -8,14 +8,19 @@ import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.trippick.dto.request.AttractionSearchRequest;
 import com.trippick.dto.response.AttractionResponse;
+import com.trippick.dto.response.ContentTypeResponse;
+import com.trippick.dto.response.GugunResponse;
+import com.trippick.dto.response.SidoResponse;
 import com.trippick.service.AttractionService;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -31,7 +36,8 @@ public class AttractionController {
 
 	@Operation(summary = "관광지 검색", description = "시도, 구군, 타입, 키워드를 기준으로 관광지를 검색합니다.")
 	@GetMapping
-	public ResponseEntity<Map<String, Object>> searchAttractions(@ParameterObject @ModelAttribute AttractionSearchRequest request) {
+	public ResponseEntity<Map<String, Object>> searchAttractions(
+			@ParameterObject @ModelAttribute AttractionSearchRequest request) {
 		log.info("Search Request: {}", request);
 		
 		List<AttractionResponse> list = attractionService.searchAttractions(request);
@@ -42,5 +48,24 @@ public class AttractionController {
 		response.put("count", list.size());
 		
 		return ResponseEntity.ok(response);
+	}
+	
+	@Operation(summary = "시도 목록 조회", description = "전국 시도 목록을 반환합니다.")
+	@GetMapping("/sidos")
+	public ResponseEntity<List<SidoResponse>> getSidos() {
+		return ResponseEntity.ok(attractionService.getSidos());
+	}
+	
+	@Operation(summary = "구군 목록 조회", description = "선택한 시도의 구군 목록을 반환합니다.")
+	@GetMapping("/{sidoCode}/guguns")
+	public ResponseEntity<List<GugunResponse>> getGuguns(
+			@Parameter(description = "시도 코드", required = true) @PathVariable("sidoCode") int sidoCode) {
+		return ResponseEntity.ok(attractionService.getGuguns(sidoCode));
+	}
+	
+	@Operation(summary = "관광지 타입 목록 조회", description = "관광지 타입 목록을 반환합니다.")
+	@GetMapping("/content-types")
+	public ResponseEntity<List<ContentTypeResponse>> getContentTypes() {
+		return ResponseEntity.ok(attractionService.getContentTypes());
 	}
 }

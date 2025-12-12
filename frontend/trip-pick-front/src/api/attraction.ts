@@ -2,21 +2,24 @@ import { localAxios } from "../utils/http-commons";
 
 const local = localAxios();
 
-// 검색 파라미터 타입 정의
-interface SearchParams {
-  sidoCode?: number; // 시도 코드
-  gugunCode?: number; // 구군 코드
-  contentTypeId?: number; // 관광지 타입
-  keyword?: string; // 검색어
+// 시도 목록 조회
+function listSidos() {
+  return local.get("/attractions/sidos");
+}
+
+// 구군 목록 조회
+function listGuguns(sidoCode: number) {
+  return local.get(`/attractions/${sidoCode}/guguns`);
+}
+
+// 관광지 타입 목록 조회
+function listContentTypes() {
+  return local.get("/attractions/content-types");
 }
 
 // 관광지 검색 API 호출
-function listAttractions(
-  param: SearchParams,
-  success: (response: any) => void,
-  fail: (error: any) => void
-) {
-  local.get("/attractions", { params: param }).then(success).catch(fail);
+function listAttractions(param: any) {
+  return local.get("/attractions", { params: param });
 }
 
-export { listAttractions };
+export { listSidos, listGuguns, listContentTypes, listAttractions };

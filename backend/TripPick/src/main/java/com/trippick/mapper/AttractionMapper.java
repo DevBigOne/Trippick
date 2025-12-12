@@ -7,6 +7,9 @@ import org.apache.ibatis.annotations.Param;
 
 import com.trippick.dto.request.AttractionSearchRequest;
 import com.trippick.dto.response.AttractionResponse;
+import com.trippick.dto.response.ContentTypeResponse;
+import com.trippick.dto.response.GugunResponse;
+import com.trippick.dto.response.SidoResponse;
 import com.trippick.dto.response.TourApiResponse;
 
 @Mapper
@@ -22,4 +25,13 @@ public interface AttractionMapper {
 	
 	// 구군 정보 저장
 	void upsertGugun(@Param("sidoCode") Integer sidoCode, TourApiResponse.Item item);
+	
+	// 시도 정보 조회
+	List<SidoResponse> selectSidos();
+	
+	// 구군 정보 조회
+	List<GugunResponse> selectGuguns(int sidoCode);
+	
+	// 관광지 타입 목록 조회
+	List<ContentTypeResponse> selectContentTypes();
 }

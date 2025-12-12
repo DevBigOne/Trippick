@@ -73,4 +73,26 @@
 		ON DUPLICATE KEY UPDATE
 			gugun_name = #{item.name}
 	</insert>
+	
+	<!-- 시도 목록 조회 -->
+	<select id="selectSidos" resultType="com.trippick.dto.response.SidoResponse">
+		SELECT sido_code as code, sido_name as name
+		FROM sidos
+		ORDER BY sido_code
+	</select>
+	
+	<!-- 구군 목록 조회 -->
+	<select id="selectGuguns" parameterType="int" resultType="com.trippick.dto.response.GugunResponse">
+		SELECT gugun_code as code, gugun_name as name
+		FROM guguns
+		WHERE sido_code = #{sidoCode}
+		ORDER BY gugun_name
+	</select>
+	
+	<!-- 관광지 타입 목록 조회 -->
+	<select id="selectContentTypes" resultType="com.trippick.dto.response.ContentTypeResponse">
+		SELECT content_type_id as id, content_type_name as name
+		FROM contenttypes
+		ORDER BY content_type_id
+	</select>
 </mapper>
