@@ -1,57 +1,104 @@
 <template>
   <div
-    class="bg-white p-4 rounded-lg shadow-md flex flex-wrap gap-2 items-center z-10"
+    class="flex items-center bg-white/90 backdrop-blur-xl rounded-full shadow-2xl ring-1 ring-black/5 p-1 w-full z-50"
   >
-    <!-- 시도 선택 -->
-    <select
-      v-model="sidoCode"
-      @change="onSidoChange"
-      class="border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-    >
-      <option :value="null">시도 선택</option>
-      <option v-for="sido in sidos" :key="sido.code" :value="sido.code">
-        {{ formatSidoName(sido.name) }}
-      </option>
-    </select>
+    <!-- 1. 시도 선택 -->
+    <div class="relative group px-4 py-2 flex-1 hover:bg-gray-50 rounded-l-full transition-colors cursor-pointer border-r border-gray-200">
+      <div class="flex items-center gap-2 mb-0.5">
+        <MapPin class="w-3 h-3 text-gray-500" />
+        <label for="sido-select" class="text-[10px] font-bold text-gray-500 uppercase tracking-wider cursor-pointer">지역</label>
+      </div>
+      <div class="relative flex items-center">
+        <select
+          id="sido-select"
+          v-model="sidoCode"
+          @change="onSidoChange"
+          class="w-full bg-transparent text-sm font-bold text-gray-800 focus:outline-none appearance-none cursor-pointer truncate pr-6 relative z-10 py-1"
+        >
+          <option :value="null">전체</option>
+          <option v-for="sido in sidos" :key="sido.code" :value="sido.code">
+            {{ formatSidoName(sido.name) }}
+          </option>
+        </select>
+        <ChevronDown class="w-3 h-3 text-gray-400 absolute right-0 top-1/2 -translate-y-1/2 z-0 pointer-events-none" />
+      </div>
+    </div>
 
-    <!-- 구군 선택 -->
-    <select
-      v-model="gugunCode"
-      class="border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-      :disabled="!sidoCode"
-    >
-      <option :value="null">구군 선택</option>
-      <option v-for="gugun in guguns" :key="gugun.code" :value="gugun.code">
-        {{ gugun.name }}
-      </option>
-    </select>
+    <!-- Divider -->
+    <div class="w-px h-8 bg-gray-200 shrink-0"></div>
 
-    <!-- 관광지 타입 선택 -->
-    <select
-      v-model="contentTypeId"
-      class="border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-    >
-      <option :value="null">모든 타입</option>
-      <option v-for="type in contentTypes" :key="type.id" :value="type.id">
-        {{ type.name }}
-      </option>
-    </select>
+    <!-- 2. 구군 선택 -->
+    <div class="relative group px-4 py-2 flex-1 hover:bg-gray-50 transition-colors cursor-pointer border-r border-gray-200">
+      <div class="flex items-center gap-2 mb-0.5">
+        <Navigation class="w-3 h-3 text-gray-500" />
+        <label for="gugun-select" class="text-[10px] font-bold text-gray-500 uppercase tracking-wider cursor-pointer">세부 지역</label>
+      </div>
+      <div class="relative flex items-center">
+        <select
+          id="gugun-select"
+          v-model="gugunCode"
+          class="w-full bg-transparent text-sm font-bold text-gray-800 focus:outline-none appearance-none cursor-pointer truncate pr-6 relative z-10 py-1 disabled:text-gray-400 disabled:cursor-not-allowed"
+          :disabled="!sidoCode"
+        >
+          <option :value="null">전체</option>
+          <option v-for="gugun in guguns" :key="gugun.code" :value="gugun.code">
+            {{ gugun.name }}
+          </option>
+        </select>
+        <ChevronDown class="w-3 h-3 text-gray-400 absolute right-0 top-1/2 -translate-y-1/2 z-0 pointer-events-none" />
+      </div>
+    </div>
 
-    <!-- 검색어 입력 -->
-    <input
-      type="text"
-      v-model="keyword"
-      placeholder="검색어를 입력하세요"
-      class="border border-gray-300 rounded px-3 py-2 text-sm flex-grow focus:outline-none focus:ring-2 focus:ring-blue-500"
-      @keyup.enter="search"
-    />
+    <!-- Divider -->
+    <div class="w-px h-8 bg-gray-200 shrink-0"></div>
 
-    <!-- 검색 버튼 -->
+    <!-- 3. 타입 선택 -->
+    <div class="relative group px-4 py-2 flex-1 hover:bg-gray-50 transition-colors cursor-pointer border-r border-gray-200">
+      <div class="flex items-center gap-2 mb-0.5">
+        <Grid class="w-3 h-3 text-gray-500" />
+        <label for="type-select" class="text-[10px] font-bold text-gray-500 uppercase tracking-wider cursor-pointer">타입</label>
+      </div>
+      <div class="relative flex items-center">
+        <select
+          id="type-select"
+          v-model="contentTypeId"
+          class="w-full bg-transparent text-sm font-bold text-gray-800 focus:outline-none appearance-none cursor-pointer truncate pr-6 relative z-10 py-1"
+        >
+          <option :value="null">모든 타입</option>
+          <option v-for="type in contentTypes" :key="type.id" :value="type.id">
+            {{ type.name }}
+          </option>
+        </select>
+        <ChevronDown class="w-3 h-3 text-gray-400 absolute right-0 top-1/2 -translate-y-1/2 z-0 pointer-events-none" />
+      </div>
+    </div>
+
+    <!-- Divider -->
+    <div class="w-px h-8 bg-gray-200 shrink-0"></div>
+
+    <!-- 4. 검색어 입력 -->
+    <div class="relative flex-[1.5] px-4 py-2 hover:bg-gray-50 transition-colors rounded-r-full">
+      <div class="flex items-center gap-2 mb-0.5">
+        <Search class="w-3 h-3 text-gray-500" />
+        <label for="keyword-input" class="text-[10px] font-bold text-gray-500 uppercase tracking-wider cursor-pointer">검색어</label>
+      </div>
+      <input
+        id="keyword-input"
+        type="text"
+        v-model="keyword"
+        placeholder="예: 맛집, 해변"
+        class="w-full bg-transparent text-sm font-bold text-gray-800 placeholder:text-gray-300 focus:outline-none py-1"
+        @keyup.enter="search"
+      />
+    </div>
+
+    <!-- 검색 버튼 (원형) -->
     <button
       @click="search"
-      class="bg-blue-600 text-white px-4 py-2 rounded text-sm hover:bg-blue-700 transition-colors"
+      class="w-10 h-10 rounded-full bg-gradient-to-r from-blue-500 to-blue-600 text-white flex items-center justify-center shrink-0 hover:shadow-lg transform hover:scale-105 transition-all duration-200 mr-1"
+      title="검색"
     >
-      검색
+      <Search class="w-4 h-4" />
     </button>
   </div>
 </template>
@@ -59,6 +106,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
 import { listSidos, listGuguns, listContentTypes } from "../../api/attraction";
+import { MapPin, Navigation, Grid, Search, ChevronDown } from "lucide-vue-next";
 
 const emit = defineEmits(["search"]);
 
@@ -73,19 +121,12 @@ const contentTypes = ref<{ id: number; name: string }[]>([]);
 
 // 시도 이름 포맷팅 함수
 const formatSidoName = (name: string) => {
-  // '특별자치'가 포함된 경우 (서울, 부산 등 2글자는 그대로 유지됨)
-  // 세종특별자치시 -> 세종, 제주특별자치도 -> 제주, 강원특별자치도 -> 강원
   if (name.includes("특별자치")) {
     return name.substring(0, 2);
   }
-
-  // 4글자인 경우 (도 단위)
-  // 예: 충청북도 -> 충북, 경상남도 -> 경남
   if (name.length === 4) {
     return name.charAt(0) + name.charAt(2);
   }
-
-  // 그 외 (서울, 부산, 대구 등 2글자)
   return name;
 };
 

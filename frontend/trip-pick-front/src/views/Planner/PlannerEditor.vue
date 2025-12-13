@@ -1,28 +1,87 @@
 <script setup lang="ts">
+// --- Imports ------------------------------------------
 import { ref, computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
   Plus,
   Save,
-  Share2,
   Users,
   Calendar,
   Image as ImageIcon,
   Upload,
-  X,
   CheckCircle2,
-  ArrowLeft,
+  Trash2,
 } from "lucide-vue-next";
 import KakaoMap from "../../components/map/KakaoMap.vue";
 import AttractionSearchForm from "../../components/map/AttractionSearchForm.vue";
 import PlaceBlock from "../../components/PlaceBlock.vue";
 import TagSelector from "../../components/TagSelector.vue";
 import Modal from "../../components/Modal.vue";
-import type { Place } from "../../types/planner";
+import type { Place, DayPlan, TravelPlan } from "../../types/planner";
 import { listAttractions } from "../../api/attraction";
 
-const searchResults = ref<any[]>([]);
+// --- Route Setup --------------------------------------
+const route = useRoute();
+const router = useRouter();
 
+const planId = route.params.id as string;
+const isNew = planId === "new";
+
+// --- Helper Functions ---------------------------------
+// 오늘 날짜 구하는 헬퍼 함수 (YYYY-MM-DD)
+const getToday = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
+    2,
+    "0"
+  )}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+const calculateDate = (startDate: string, dayOffset: number) => {
+  const date = new Date(startDate);
+  date.setDate(date.getDate() + dayOffset);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+// --- State Management --------------------------------
+// 여행 계획 전체 데이터
+const plan = ref<TravelPlan>({
+  title: "",
+  description: "",
+  totalCost: 0,
+  tags: [],
+  days: [
+    // 기본적으로 1일차는 생성된 상태로 시작 (오늘 날짜 기준)
+    {
+      dayNumber: 1,
+      date: getToday(),
+      title: "Day 1",
+      places: [],
+      isCollapsed: false,
+    },
+  ],
+});
+
+const searchResults = ref<any[]>([]);
+const thumbnailUrl = ref("");
+const thumbnailFile = ref<File | null>(null);
+
+// 지도로 보낼 데이터 가공 (2차원 배열 -> 1차원 배열)
+const mapPlaces = computed(() => {
+  return plan.value.days.flatMap((day) =>
+    day.places.map((place) => ({
+      ...place,
+      dayNumber: day.dayNumber, // 마커 색상 결정용
+      dayTitle: day.title,
+    }))
+  );
+});
+
+// --- Methods ----------------------------------------
+// [Search Logic]
 const handleSearch = async (params: any) => {
   console.log("Search params:", params);
   try {
@@ -46,96 +105,126 @@ const handleSearch = async (params: any) => {
   }
 };
 
-const route = useRoute();
-const router = useRouter();
+// [Plan Logic]
+// 배열 순서에 맞춰 Day 번호와 타이틀 재정렬
+const recalculateDates = () => {
+  plan.value.days.forEach((day, index) => {
+    day.dayNumber = index + 1;
+    // 제목이 "Day X" 형식일 때만 번호 업데이트 (사용자가 "제주도 2일차" 처럼 바꿨으면 유지)
+    if (day.title.startsWith("Day ")) {
+      day.title = `Day ${index + 1}`;
+    }
+  });
+};
 
-const planId = route.params.id as string;
-const isNew = planId === "new";
-
-const planTitle = ref("");
-const thumbnailUrl = ref("");
-const thumbnailFile = ref<File | null>(null);
-const places = ref<Place[]>([]);
-const tags = ref<string[]>([]);
-const showSaveDialog = ref(false);
-const isSaving = ref(false);
-const showInviteDialog = ref(false);
-const inviteEmail = ref("");
-
-const handleInvite = () => {
-  if (!inviteEmail.value) {
-    alert("이메일을 입력해주세요.");
+const addDay = () => {
+  if (plan.value.days.length === 0) {
+    plan.value.days.push({
+      dayNumber: 1,
+      date: getToday(),
+      title: "Day 1",
+      places: [],
+      isCollapsed: false,
+    });
     return;
   }
-  // 초대 로직 시뮬레이션
-  alert(`${inviteEmail.value}님에게 초대장을 보냈습니다!`);
-  inviteEmail.value = "";
-  showInviteDialog.value = false;
+
+  const lastDay = plan.value.days[plan.value.days.length - 1];
+  const lastDate = lastDay?.date ?? getToday();
+  const nextDate = calculateDate(lastDate, 1);
+  const nextDayNum = plan.value.days.length + 1;
+
+  plan.value.days.push({
+    dayNumber: nextDayNum,
+    date: nextDate,
+    title: `Day ${nextDayNum}`,
+    places: [],
+    isCollapsed: false,
+  });
 };
 
-const totalBudget = computed(() =>
-  places.value.reduce((sum, place) => sum + (place.budget || 0), 0)
-);
-
-const mapLocations = computed(() =>
-  places.value
-    .filter((place) => place.coordinates)
-    .map((place) => ({
-      lat: place.coordinates!.lat,
-      lng: place.coordinates!.lng,
-      name: place.name,
-      address: place.location,
-    }))
-);
-
-const addPlace = () => {
-  const newPlace: Place = {
-    id: Date.now().toString(),
-    name: "",
-    type: "attraction",
-    location: "",
-    budget: 0,
-    notes: "",
-    tags: [],
-  };
-  places.value.push(newPlace);
-};
-
-const updatePlace = (id: string, updates: Partial<Place>) => {
-  const index = places.value.findIndex((p) => p.id === id);
-  if (index !== -1) {
-    const { id: _, ...safeUpdates } = updates;
-    places.value[index] = Object.assign(
-      {},
-      places.value[index],
-      safeUpdates
-    ) as Place;
+const deleteDay = (index: number) => {
+  const targetDay = plan.value.days[index];
+  if (
+    targetDay &&
+    confirm(
+      `${targetDay.title} 일정을 삭제하시겠습니까? 포함된 장소들이 모두 삭제됩니다.`
+    )
+  ) {
+    plan.value.days.splice(index, 1);
+    recalculateDates();
   }
 };
 
-const deletePlace = (id: string) => {
-  places.value = places.value.filter((p) => p.id !== id);
+// [Place Logic]
+// 유니크 ID 생성 헬퍼
+const generateUniqueId = () => {
+  return Date.now().toString() + Math.random().toString(36).substr(2, 9);
 };
 
-const handleLocationSelect = (location: {
-  lat: number;
-  lng: number;
-  name: string;
-  address: string;
-}) => {
+// 검색 결과를 내 일정 포맷으로 변환하여 추가하는 함수
+const addPlaceToDay = (searchResult: any, targetDayIndex: number = -1) => {
+  // Day 지정이 없으면(-1), 마지막 날짜에 추가
+  const realTargetIndex =
+    targetDayIndex === -1 ? plan.value.days.length - 1 : targetDayIndex;
+
   const newPlace: Place = {
-    id: Date.now().toString(),
-    name: location.name,
-    type: "attraction",
-    location: location.address,
-    budget: 0,
-    notes: "",
+    id: generateUniqueId(),
+    kakaoId: searchResult.id || searchResult.no, // API 응답 필드 호환
+    name: searchResult.place_name || searchResult.title,
+    contentTypeId:
+      parseInt(searchResult.content_type_id) ||
+      searchResult.contentTypeId ||
+      12,
+    address: searchResult.address_name || searchResult.addr1,
+    latitude: parseFloat(searchResult.y || searchResult.latitude),
+    longitude: parseFloat(searchResult.x || searchResult.longitude),
+    imageUrl: searchResult.first_image || searchResult.firstImage,
     tags: [],
-    coordinates: { lat: location.lat, lng: location.lng },
+    // Place 인터페이스에 cost, memo 등이 있다면 초기화 필요할 수 있음
+    cost: 0,
+    memo: "",
   };
-  places.value.push(newPlace);
+
+  // Vue의 반응성 시스템에 의해 배열에 push 되는 순간 화면이 갱신됨
+  if (plan.value.days[realTargetIndex]) {
+    plan.value.days[realTargetIndex].places.push(newPlace);
+  }
 };
 
+// KakaoMap 컴포넌트에서 호출할 수 있도록 래퍼 함수 (마지막 날짜에 추가)
+// @ts-ignore (템플릿에서 사용)
+// KakaoMap 컴포넌트에서 호출할 수 있도록 래퍼 함수 (마지막 날짜에 추가)
+// @ts-ignore (템플릿에서 사용)
+const onLocationSelectFromMap = (loc: any) => addPlaceToDay(loc, -1);
+
+const updatePlace = (
+  dayIndex: number,
+  placeId: string,
+  updates: Partial<Place>
+) => {
+  const dayPlan = plan.value.days[dayIndex];
+  if (!dayPlan) return;
+
+  const placeIndex = dayPlan.places.findIndex((p) => p.id === placeId);
+
+  if (placeIndex !== -1) {
+    const { id: _, ...safeUpdates } = updates; // id는 수정 불가하도록 제외
+    dayPlan.places[placeIndex] = {
+      ...dayPlan.places[placeIndex],
+      ...safeUpdates,
+    } as Place;
+  }
+};
+
+const deletePlace = (dayIndex: number, placeId: string) => {
+  const dayPlan = plan.value.days[dayIndex];
+  if (!dayPlan) return;
+
+  dayPlan.places = dayPlan.places.filter((p) => p.id !== placeId);
+};
+
+// [UI/Image Logic]
 const handleImageUpload = (e: Event) => {
   const file = (e.target as HTMLInputElement).files?.[0];
   if (file) {
@@ -164,29 +253,30 @@ const removeThumbnail = () => {
   thumbnailFile.value = null;
 };
 
-const handleSave = () => {
-  isSaving.value = true;
-  // 저장 로직 시뮬레이션
-  setTimeout(() => {
-    isSaving.value = false;
-    showSaveDialog.value = false;
-    router.push("/planner");
-  }, 1000);
-};
-
+// --- Lifecycle ---------------------------------------
 onMounted(() => {
   if (!isNew) {
-    // 기존 데이터 로드 시뮬레이션
-    planTitle.value = "제주도 가족 여행 🏖️";
-    tags.value = ["제주도", "가족여행", "힐링"];
-    // places 로드...
+    // [기존 데이터 로드 시뮬레이션]
+    plan.value.title = "제주도 가족 여행 🏖️";
+    plan.value.tags = ["제주도", "가족여행", "힐링"];
+
+    plan.value.days = [
+      {
+        dayNumber: 1,
+        date: getToday(), // 실제로는 서버에서 받은 날짜 사용
+        title: "Day 1",
+        places: [], // 실제 장소 데이터가 있다면 여기에 포함
+        isCollapsed: false,
+      },
+      // 필요하다면 Day 2, Day 3 추가...
+    ];
   }
 });
 </script>
 
 <template>
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-    <!-- 1. Hero Banner (Notion Style) -->
+    <!-- Hero Banner (Notion Style) -->
     <div
       class="group relative w-full h-64 md:h-80 bg-gray-100 rounded-3xl overflow-hidden mb-8 shadow-md transition-all hover:shadow-lg"
     >
@@ -232,7 +322,7 @@ onMounted(() => {
       </div>
     </div>
 
-    <!-- 2. Title & Meta Section (Unified) -->
+    <!-- Title & Meta Section (Unified) -->
     <div class="mb-10 px-2">
       <div class="flex flex-col gap-4">
         <!-- Row 1: Title & Actions -->
@@ -241,26 +331,12 @@ onMounted(() => {
         >
           <input
             placeholder="여행 제목을 입력해주세요"
-            v-model="planTitle"
+            v-model="plan.title"
             class="flex-1 w-full text-5xl md:text-6xl font-black border-0 bg-transparent focus:outline-none focus:ring-0 px-0 placeholder:text-gray-200 tracking-tight text-gray-900 leading-tight"
           />
 
-          <!-- Action Buttons -->
           <div class="flex gap-3 shrink-0 pt-2">
-            <button
-              @click="showInviteDialog = true"
-              class="inline-flex items-center justify-center rounded-xl text-sm font-bold bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 h-11 px-5 gap-2 transition-colors"
-            >
-              <Users class="w-4 h-4" />
-              초대
-            </button>
-            <button
-              @click="showSaveDialog = true"
-              class="inline-flex items-center justify-center rounded-xl text-sm font-bold bg-black text-white hover:bg-gray-800 shadow-md hover:shadow-lg h-11 px-6 gap-2 transition-all transform hover:-translate-y-0.5"
-            >
-              <Save class="w-4 h-4" />
-              저장
-            </button>
+            <!-- Buttons removed for cleanup -->
           </div>
         </div>
 
@@ -274,12 +350,16 @@ onMounted(() => {
             >
               <div class="flex items-center gap-1.5 text-gray-600">
                 <Calendar class="w-4 h-4 text-blue-500" />
-                <span>{{ places.length }}개 장소</span>
+                <span
+                  >{{
+                    plan.days.reduce((sum, d) => sum + d.places.length, 0)
+                  }}개 장소</span
+                >
               </div>
               <div class="w-px h-3 bg-gray-300"></div>
               <div class="flex items-center gap-1.5 text-gray-600">
                 <span class="font-bold text-green-600">₩</span>
-                <span>{{ (totalBudget / 10000).toFixed(0) }}만원</span>
+                <span>{{ (plan.totalCost / 10000).toFixed(0) }}만원</span>
               </div>
               <div class="w-px h-3 bg-gray-300"></div>
               <div class="flex items-center gap-1.5 text-gray-600">
@@ -292,8 +372,8 @@ onMounted(() => {
             <div class="w-full">
               <TagSelector
                 mode="display"
-                :selected-tags="tags"
-                @update:selectedTags="tags = $event"
+                :selected-tags="plan.tags"
+                @update:selectedTags="plan.tags = $event"
               />
             </div>
           </div>
@@ -302,15 +382,15 @@ onMounted(() => {
           <div class="lg:col-span-5 w-full">
             <TagSelector
               mode="input"
-              :selected-tags="tags"
-              @update:selectedTags="tags = $event"
+              :selected-tags="plan.tags"
+              @update:selectedTags="plan.tags = $event"
             />
           </div>
         </div>
       </div>
     </div>
 
-    <!-- 3. Main Content (Floating Cards) -->
+    <!-- Main Content (Floating Cards) -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
       <!-- Left Column: Map & Search (Sticky) -->
       <div class="lg:col-span-7 lg:sticky lg:top-8 space-y-4">
@@ -319,9 +399,9 @@ onMounted(() => {
         >
           <AttractionSearchForm
             @search="handleSearch"
-            class="absolute top-6 left-6 z-10 max-w-md w-full shadow-lg"
+            class="absolute top-6 left-6 z-10 max-w-xl w-full shadow-lg"
           />
-          <KakaoMap :attractions="searchResults" />
+          <KakaoMap :attractions="searchResults" :places="mapPlaces" />
 
           <!-- Search Results Overlay -->
           <div
@@ -374,6 +454,7 @@ onMounted(() => {
                   </div>
                 </div>
                 <button
+                  @click="addPlaceToDay(item)"
                   class="shrink-0 ml-2 w-8 h-8 flex items-center justify-center bg-blue-50 text-blue-600 rounded-full hover:bg-blue-500 hover:text-white transition-all"
                   title="일정에 추가"
                 >
@@ -386,125 +467,86 @@ onMounted(() => {
       </div>
 
       <!-- Right Column: Planner Editor -->
-      <div class="lg:col-span-5 space-y-6">
-        <!-- Places List -->
+      <div
+        class="lg:col-span-5 space-y-6 lg:h-[calc(100vh-180px)] lg:overflow-y-auto pr-2 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+      >
+        <!-- Day Schedule List -->
         <div
+          v-for="(dayPlan, dayIndex) in plan.days"
+          :key="dayIndex"
           class="bg-white rounded-3xl shadow-xl shadow-gray-200/50 p-6 ring-1 ring-gray-100"
         >
           <div class="flex items-center justify-between mb-6">
-            <h3 class="font-bold text-gray-900 flex items-center gap-2 text-xl">
-              <span
-                class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-600"
-              >
-                <Calendar class="w-4 h-4" />
-              </span>
-              Day 1
-            </h3>
-            <span
-              class="text-xs font-bold px-3 py-1.5 bg-gray-100 rounded-full text-gray-600"
-              >2024.05.01</span
+            <div class="flex items-center gap-3 flex-1">
+              <div class="flex items-center gap-2">
+                <span
+                  class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 shrink-0"
+                >
+                  <Calendar class="w-4 h-4" />
+                </span>
+                <!-- [Changed] Day 제목 입력 필드 -->
+                <input
+                  v-model="dayPlan.title"
+                  class="font-bold text-gray-900 text-xl border-2 border-transparent hover:border-gray-200 hover:bg-gray-50 focus:bg-white focus:border-blue-500 rounded-lg px-2 -ml-2 py-1 transition-all duration-200 focus:outline-none w-full min-w-[100px] placeholder-gray-300"
+                  placeholder="Day 입력"
+                  @keyup.enter="($event.target as HTMLInputElement).blur()"
+                />
+              </div>
+              <!-- [Changed] 날짜 선택기 (input type="date") -->
+              <div class="relative group">
+                <input
+                  type="date"
+                  v-model="dayPlan.date"
+                  class="text-xs font-bold px-3 py-1.5 bg-gray-100 group-hover:bg-blue-50 group-hover:text-blue-600 rounded-full text-gray-600 shrink-0 border-none focus:ring-2 focus:ring-blue-200 focus:outline-none cursor-pointer transition-all duration-200"
+                  @click="($event.target as HTMLInputElement).showPicker()"
+                />
+              </div>
+            </div>
+
+            <button
+              v-if="plan.days.length > 1"
+              @click="deleteDay(dayIndex)"
+              class="text-gray-400 hover:text-red-500 hover:bg-red-50 p-2 rounded-full transition-colors shrink-0 ml-2"
+              title="Day 삭제"
             >
+              <Trash2 class="w-4 h-4" />
+            </button>
           </div>
 
-          <div class="space-y-4 min-h-[300px]">
+          <div class="space-y-4 min-h-[100px]">
             <PlaceBlock
-              v-for="(place, index) in places"
+              v-for="(place, index) in dayPlan.places"
               :key="place.id"
               :place="place"
               :index="index"
-              @update="(updates) => updatePlace(place.id, updates)"
-              @delete="() => deletePlace(place.id)"
+              @update="(updates) => updatePlace(dayIndex, place.id, updates)"
+              @delete="() => deletePlace(dayIndex, place.id)"
             />
 
-            <!-- Empty State -->
+            <!-- Empty State for Day -->
             <div
-              v-if="places.length === 0"
-              class="flex flex-col items-center justify-center h-48 border-2 border-dashed border-gray-100 rounded-2xl bg-gray-50/50 text-gray-400"
+              v-if="dayPlan.places.length === 0"
+              class="flex flex-col items-center justify-center h-32 border-2 border-dashed border-gray-100 rounded-2xl bg-gray-50/50 text-gray-400"
             >
-              <div
-                class="w-12 h-12 bg-white rounded-full shadow-sm flex items-center justify-center mb-3"
-              >
-                <ArrowLeft class="w-5 h-5 text-blue-400" />
-              </div>
-              <p class="text-sm font-medium text-gray-500">
-                지도에서 장소를 선택해주세요
+              <p class="text-xs font-medium text-gray-500">
+                일정이 비어있습니다
               </p>
-              <p class="text-xs mt-1 text-gray-400">
-                검색 결과의 [+] 버튼을 누르면 추가됩니다
-              </p>
+              <p class="text-[10px] mt-1 text-gray-400">장소를 추가해보세요</p>
             </div>
           </div>
-
-          <!-- Manual Add Button -->
-          <button
-            @click="addPlace"
-            class="w-full mt-6 py-4 border border-dashed border-gray-200 rounded-2xl flex items-center justify-center text-gray-400 hover:border-blue-400 hover:bg-blue-50 hover:text-blue-600 transition-all text-sm font-bold"
-          >
-            <Plus class="w-4 h-4 mr-2" />
-            직접 입력하여 추가하기
-          </button>
         </div>
+
+        <!-- Add Day Button -->
+        <button
+          @click="addDay"
+          class="w-full py-3 border-2 border-dashed border-gray-200 rounded-2xl flex items-center justify-center text-gray-400 hover:border-blue-400 hover:bg-blue-50 hover:text-blue-600 transition-all font-bold"
+        >
+          <Plus class="w-5 h-5 mr-2" />
+          일정 추가하기
+        </button>
       </div>
     </div>
 
-    <!-- Save Dialog -->
-    <Modal
-      :is-open="showSaveDialog"
-      title="여행 계획 저장"
-      description="현재 여행 계획을 저장하시겠습니까?"
-      @close="showSaveDialog = false"
-    >
-      <div class="flex justify-end gap-3 mt-6">
-        <button
-          @click="showSaveDialog = false"
-          class="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium hover:bg-gray-50"
-        >
-          취소
-        </button>
-        <button
-          @click="handleSave"
-          class="px-4 py-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-md text-sm font-medium hover:from-blue-600 hover:to-purple-700 flex items-center gap-2"
-        >
-          <component :is="isSaving ? CheckCircle2 : Save" class="w-4 h-4" />
-          저장
-        </button>
-      </div>
-    </Modal>
-
-    <!-- Invite Dialog -->
-    <Modal
-      :is-open="showInviteDialog"
-      title="협업자 초대"
-      description="함께 여행 계획을 편집할 친구의 이메일을 입력하세요."
-      @close="showInviteDialog = false"
-    >
-      <div class="mt-4">
-        <label class="block text-sm font-medium text-gray-700 mb-1"
-          >이메일 주소</label
-        >
-        <input
-          v-model="inviteEmail"
-          type="email"
-          placeholder="friend@example.com"
-          class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
-          @keyup.enter="handleInvite"
-        />
-      </div>
-      <div class="flex justify-end gap-3 mt-6">
-        <button
-          @click="showInviteDialog = false"
-          class="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium hover:bg-gray-50"
-        >
-          취소
-        </button>
-        <button
-          @click="handleInvite"
-          class="px-4 py-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-md text-sm font-medium hover:from-blue-600 hover:to-purple-700 flex items-center gap-2"
-        >
-          <Users class="w-4 h-4" />
-          초대 보내기
-        </button>
-      </div>
-    </Modal>
+    <!-- Dialogs removed for cleanup -->
   </div>
 </template>
