@@ -484,7 +484,7 @@ onMounted(() => {
     </div>
 
     <!-- 5. Scroll Navigation Controls (Remote) - Bottom Center (Absolute) -->
-    <div class="flex absolute bottom-6 left-1/2 -translate-x-1/2 z-50 items-center gap-1 bg-gray-900/90 backdrop-blur-md p-1.5 rounded-full shadow-2xl border border-white/20 hover:scale-105 transition-transform duration-200">
+    <div class="hidden md:flex absolute bottom-6 left-1/2 -translate-x-1/2 z-50 items-center gap-1 bg-gray-900/90 backdrop-blur-md p-1.5 rounded-full shadow-2xl border border-white/20 hover:scale-105 transition-transform duration-200">
       <!-- Scroll to Top -->
       <button
         @click="scrollToTop"
