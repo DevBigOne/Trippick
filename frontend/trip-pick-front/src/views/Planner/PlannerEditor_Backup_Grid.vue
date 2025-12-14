@@ -144,7 +144,7 @@ const addPlaceToDay = (searchResult: any, targetDayIndex: number = -1) => {
 
   const newPlace: Place = {
     id: generateUniqueId(),
-    kakaoId: searchResult.id || searchResult.no,
+    contentId: searchResult.id || searchResult.no,
     name: searchResult.place_name || searchResult.title,
     contentTypeId:
       parseInt(searchResult.content_type_id) ||

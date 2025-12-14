@@ -108,33 +108,44 @@ const updatePlanMarkers = (places: any[]) => {
       place.offsetPosition = markerPosition;
     }
 
-    // 번호가 있는 스프라이트 마커 (파란색)
-    const imageSrc =
-      "https://t1.daumcdn.net/localimg/localimages/07/mapapidoc/marker_number_blue.png";
-    const imageSize = new window.kakao.maps.Size(36, 37);
-    const imgOptions = {
-      spriteSize: new window.kakao.maps.Size(36, 691),
-      spriteOrigin: new window.kakao.maps.Point(0, index * 46 + 10),
-      offset: new window.kakao.maps.Point(13, 37),
-    };
-    const markerImage = new window.kakao.maps.MarkerImage(
-      imageSrc,
-      imageSize,
-      imgOptions
-    );
+    // CSS 커스텀 오버레이 마커 (핀 모양)
+    const color = DAY_COLORS[place.dayIndex % DAY_COLORS.length] || "#3B82F6";
+    const content = document.createElement("div");
+    content.className = "relative group cursor-pointer hover:scale-110 transition-transform duration-200 z-10";
 
-    const marker = new window.kakao.maps.Marker({
+    // 마커 클릭 이벤트 (Card Overlay 열기)
+    content.addEventListener("click", () => {
+      openOverlay(place, { getPosition: () => markerPosition }); // CustomOverlay는 marker 객체가 아니므로 getPosition 메서드를 가진 객체 전달
+    });
+
+    // 핀 헤드 (원형 + 숫자)
+    const pinHead = document.createElement("div");
+    pinHead.className = "w-8 h-8 rounded-full shadow-lg flex items-center justify-center font-bold text-white text-sm relative z-20 border-2 border-white";
+    pinHead.style.backgroundColor = color;
+    pinHead.innerText = String(index + 1);
+    content.appendChild(pinHead);
+
+    // 핀 꼬리 (역삼각형)
+    const pinTail = document.createElement("div");
+    pinTail.className = "absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 rotate-45 z-10";
+    pinTail.style.backgroundColor = color;
+    content.appendChild(pinTail);
+
+    // 오버레이 생성
+    const customMarker = new window.kakao.maps.CustomOverlay({
       position: markerPosition,
-      image: markerImage,
-      zIndex: 3, // 내 일정은 검색 결과(2)보다 위에 표시
+      content: content,
+      map: map,
+      yAnchor: 1, // 하단 중심이 좌표에 오도록 설정
     });
 
     // 마커에 dayIndex 정보 저장 (for Focus Mode)
-    (marker as any).dayIndex =
+    (customMarker as any).dayIndex =
       place.dayIndex !== undefined ? place.dayIndex : 0;
 
-    marker.setMap(map);
-    planMarkers.push(marker);
+    // CustomOverlay는 setMap(map)으로 표시
+    // planMarkers 배열에 저장하여 관리
+    planMarkers.push(customMarker);
     bounds.extend(markerPosition);
   });
 
@@ -158,6 +169,7 @@ const updatePlanMarkers = (places: any[]) => {
 
   // 계획 마커가 있다면 지도 범위를 조정
   if (places.length > 0) {
+    // 모든 마커가 보이도록 지도 범위 재설정 (Auto Focus)
     map.setBounds(bounds);
   }
 
@@ -165,7 +177,7 @@ const updatePlanMarkers = (places: any[]) => {
   updateVisibility();
 };
 
-const updateSearchMarkers = (attractions: any[]) => {
+const updateSearchMarkers = (attractions: any[], latestPlaces?: any[]) => {
   // 기존 검색 마커 제거
   if (searchMarkers.length > 0) {
     searchMarkers.forEach((marker) => marker.setMap(null));
@@ -174,8 +186,39 @@ const updateSearchMarkers = (attractions: any[]) => {
 
   const bounds = new window.kakao.maps.LatLngBounds();
 
+  // 최신 places 목록 사용 (인자로 전달받은 경우 우선 사용, 아니면 props 사용)
+  const currentPlaces = latestPlaces || props.places;
+
   attractions.forEach((place) => {
     if (!isValidCoordinate(place)) return;
+
+    // 이미 일정에 추가된 장소라면 검색 마커 생성 건너뛰기
+    const isAlreadyInPlan = currentPlaces?.some((planPlace: any) => {
+      // Plan ID: contentId가 우선, 없으면 id 사용
+      const planId = planPlace.contentId || planPlace.id;
+      // Search result ID: no, contentid, contentId, id 순서로 확인
+      const searchId = place.no || place.contentid || place.contentId || place.id;
+
+      if (!planId || !searchId) return false;
+
+      // 문자열로 변환하여 비교 (Type Mismatch 방지)
+      // 1. ID 비교 (우선순위)
+      const idMatch = String(planId) === String(searchId);
+      if (idMatch) return true;
+
+      // 2. 좌표 비교 (Fallback: ID가 다를 경우 위치로 판단)
+      // 소수점 오차를 무시하기 위해 일정 수준 이하의 차이는 같은 장소로 간주
+      const latDiff = Math.abs(planPlace.latitude - place.latitude);
+      const lngDiff = Math.abs(planPlace.longitude - place.longitude);
+      // 0.00005도 ≈ 5~6m (이 정도 거리 내에 있으면 같은 장소로 간주)
+      return latDiff < 0.00005 && lngDiff < 0.00005;
+    });
+
+    if (isAlreadyInPlan) return;
+
+
+
+
 
     const markerPosition = new window.kakao.maps.LatLng(
       place.latitude,
@@ -186,6 +229,10 @@ const updateSearchMarkers = (attractions: any[]) => {
       position: markerPosition,
       zIndex: 2, // 검색 마커는 계획 마커 아래에 표시
     });
+
+    // 마커에 ID 저장 (외부 제어용)
+    const markerId = place.no || place.contentId || place.contentid || place.id;
+    (marker as any).contentId = String(markerId);
 
     // 마커 클릭 시 커스텀 오버레이 표시
     window.kakao.maps.event.addListener(marker, "click", () => {
@@ -368,7 +415,17 @@ watch(
     if (map && newVal) {
       // 검색 결과 대신 내 일정 장소를 마커로 표시
       // toRaw를 사용하여 Vue Reactivity Proxy를 제거하고 순수 배열로 전달
-      updatePlanMarkers(toRaw(newVal)); // Planner Schedule
+      const rawPlaces = toRaw(newVal);
+      updatePlanMarkers(rawPlaces); // Planner Schedule
+
+      // 일정 변경 시 검색 마커도 업데이트 (중복 숨김 처리 반영)
+      // 주의: attractions가 변경되지 않았더라도 duplicate 로직을 다시 태워야 하므로 재호출 필요
+      // 핵심 수정: 방금 업데이트된 따끈따끈한 rawPlaces를 직접 넘겨줌 (Reactivity Timing 해결)
+      if (props.attractions) {
+        updateSearchMarkers(toRaw(props.attractions), rawPlaces);
+      }
+
+
     }
   },
   { deep: true }
@@ -397,6 +454,25 @@ onMounted(() => {
     script.src = `https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&appkey=${apiKey}`;
     document.head.appendChild(script);
   }
+});
+
+
+// [Expose] 부모 컴포넌트에서 호출 가능한 메서드 (목록 클릭 시 연동)
+const selectMarker = (contentId: string) => {
+  const targetMarker = searchMarkers.find(
+    (m: any) => m.contentId === String(contentId)
+  );
+
+  if (targetMarker) {
+    // 해당 마커의 클릭 이벤트 트리거 (오버레이 열기)
+    window.kakao.maps.event.trigger(targetMarker, "click");
+    // 지도를 해당 마커 위치로 부드럽게 이동
+    map.panTo(targetMarker.getPosition());
+  }
+};
+
+defineExpose({
+  selectMarker,
 });
 </script>
 

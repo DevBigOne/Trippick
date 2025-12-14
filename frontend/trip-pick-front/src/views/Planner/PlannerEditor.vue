@@ -17,6 +17,8 @@ import {
   ArrowUp,
   ArrowDown,
   MapPin,
+  Eye,
+  EyeOff,
 } from "lucide-vue-next";
 import KakaoMap from "../../components/map/KakaoMap.vue";
 import AttractionSearchForm from "../../components/map/AttractionSearchForm.vue";
@@ -131,6 +133,7 @@ const scrollToBottom = () => {
 
 // 검색 결과 및 모달 상태
 const searchResults = ref<any[]>([]);
+const isSearchMarkersVisible = ref(true); // 검색 마커 표시 여부 토글
 const thumbnailUrl = ref("");
 const thumbnailFile = ref<File | null>(null);
 
@@ -140,6 +143,7 @@ const targetPlaceForModal = ref<any>(null);
 // 지역 및 콘텐츠 타입 상태
 const sidos = ref<any[]>([]);
 const contentTypes = ref<any[]>([]);
+const kakaoMapRef = ref<any>(null); // 자식 컴포넌트(Map) 제어용 Ref
 
 // 에디터 및 포커스 상태
 const targetDayIndex = ref(0); // 현재 선택된 Day
@@ -178,7 +182,7 @@ const handleSearch = async (params: any) => {
     const { data } = await listAttractions(params);
     if (data.status === "success") {
       searchResults.value = data.data.map((item: any) => ({
-        no: item.no,
+        no: item.no || item.contentId || item.contentid || item.id,
         title: item.title,
         latitude: item.latitude,
         longitude: item.longitude,
@@ -402,7 +406,8 @@ const handleModalSave = (enrichedPlace: any) => {
     if (plan.value.days[destinationDayIndex]) {
       const newPlace: Place = {
         id: Date.now().toString(),
-        kakaoId: enrichedPlace.kakaoId || enrichedPlace.no,
+        contentId:
+          enrichedPlace.contentId || enrichedPlace.contentid || enrichedPlace.no,
         name: enrichedPlace.name || enrichedPlace.title,
         contentTypeId: enrichedPlace.contentTypeId || 12,
         address: enrichedPlace.address || enrichedPlace.addr1,
@@ -458,6 +463,15 @@ const removeThumbnail = () => {
   thumbnailFile.value = null;
 };
 
+// [Method] 검색 결과 클릭 시 지도 마커 활성화
+const handlePlaceClick = (place: any) => {
+  // 1. 패널이 모바일 상태라면 닫아줄 수도 있음 (선택 사항)
+  // 2. 지도 마커 선택 함수 호출
+  if (kakaoMapRef.value) {
+    kakaoMapRef.value.selectMarker(place.no);
+  }
+};
+
 // --- Lifecycle ---------------------------------------
 onMounted(() => {
   if (!isNew) {
@@ -481,7 +495,8 @@ onMounted(() => {
     <!-- 배경 지도 (전체 화면) -->
     <div class="absolute inset-0 z-0">
       <KakaoMap
-        :attractions="searchResults"
+        ref="kakaoMapRef"
+        :attractions="isSearchMarkersVisible ? searchResults : []"
         :places="mapPlaces"
         :focusDayIndex="currentFocusIndex"
         class="w-full h-full"
@@ -778,13 +793,21 @@ onMounted(() => {
                 <ChevronUp class="w-4 h-4" />
                 접기
               </button>
-              <!-- 초기화 버튼 -->
+              <!-- 마커 토글 버튼 (초기화 대신 사용) -->
               <button
-                @click="searchResults = []"
-                class="px-4 py-2 bg-red-50 hover:bg-red-100 text-red-500 rounded-lg text-sm font-bold transition-colors flex items-center gap-1.5"
+                @click="isSearchMarkersVisible = !isSearchMarkersVisible"
+                class="px-4 py-2 rounded-lg text-sm font-bold transition-colors flex items-center gap-1.5"
+                :class="
+                  isSearchMarkersVisible
+                    ? 'bg-blue-50 hover:bg-blue-100 text-blue-600'
+                    : 'bg-gray-100 hover:bg-gray-200 text-gray-500'
+                "
               >
-                <Trash2 class="w-4 h-4" />
-                초기화
+                <component
+                  :is="isSearchMarkersVisible ? Eye : EyeOff"
+                  class="w-4 h-4"
+                />
+                {{ isSearchMarkersVisible ? "핀 숨기기" : "핀 보이기" }}
               </button>
             </div>
           </div>
@@ -794,6 +817,7 @@ onMounted(() => {
               v-for="item in searchResults"
               :key="item.no"
               class="flex gap-4 p-3 bg-white rounded-xl border border-gray-100 hover:border-blue-300 hover:shadow-lg transition-all group cursor-pointer items-center"
+              @click="handlePlaceClick(item)"
             >
               <img
                 :src="item.firstImage || '/placeholder.png'"

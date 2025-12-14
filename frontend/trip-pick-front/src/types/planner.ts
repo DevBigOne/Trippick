@@ -1,7 +1,7 @@
 // 개별 장소 정보
 export interface Place {
   id: string; // 프론트엔드 관리용 UUID (목록 순서 변경 및 삭제 시 Key로 사용)
-  kakaoId: string; // 카카오맵 API 고유 ID (중복 추가 방지)
+  contentId: string; // 외부 API 고유 ID (TourAPI contentId 또는 no)
   name: string; // 장소명
   contentTypeId: number; // 관광지 타입 ID (12:관광지, 39:음식점, 32:숙박 등)
   address: string; // 장소 주소
