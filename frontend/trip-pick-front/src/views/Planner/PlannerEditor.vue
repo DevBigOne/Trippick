@@ -16,6 +16,7 @@ import {
   List,
   ArrowUp,
   ArrowDown,
+  MapPin,
 } from "lucide-vue-next";
 import KakaoMap from "../../components/map/KakaoMap.vue";
 import AttractionSearchForm from "../../components/map/AttractionSearchForm.vue";
@@ -24,7 +25,11 @@ import PlaceDetailModal from "../../components/planner/PlaceDetailModal.vue"; //
 import TagSelector from "../../components/TagSelector.vue";
 import VueDraggable from "vuedraggable";
 import type { Place, TravelPlan } from "../../types/planner";
-import { listAttractions } from "../../api/attraction";
+import {
+  listAttractions,
+  listSidos,
+  listContentTypes,
+} from "../../api/attraction";
 
 // --- Route Setup --------------------------------------
 const route = useRoute();
@@ -50,7 +55,7 @@ const calculateDate = (startDate: string, dayOffset: number) => {
 };
 
 // --- State Management --------------------------------
-// [UI State]
+// UI 상태 (패널 토글 및 모바일 감지)
 const isLeftPanelOpen = ref(true); // 좌측 패널(일정) 토글
 const isRightPanelOpen = ref(true); // 우측 패널(검색) 토글
 const isMobile = ref(false); // 모바일 화면 감지
@@ -72,6 +77,8 @@ watch(isMobile, (newVal) => {
 const plan = ref<TravelPlan>({
   title: "",
   description: "",
+  startDate: getToday(),
+  endDate: getToday(),
   totalCost: 0,
   tags: [],
   days: [
@@ -106,7 +113,6 @@ onMounted(() => {
   // (선택사항) ID가 존재하면 계획 데이터 불러오기
   if (!isNew) {
     // 기존 isNew 플래그 사용
-    console.log("Edit mode for plan:", planId);
   }
 });
 
@@ -123,29 +129,44 @@ const scrollToBottom = () => {
   window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
 };
 
+// 검색 결과 및 모달 상태
 const searchResults = ref<any[]>([]);
 const thumbnailUrl = ref("");
 const thumbnailFile = ref<File | null>(null);
 
-// --- Modal State ---
 const isDetailModalOpen = ref(false);
 const targetPlaceForModal = ref<any>(null);
-// [State]
+
+// 지역 및 콘텐츠 타입 상태
+const sidos = ref<any[]>([]);
+const contentTypes = ref<any[]>([]);
+
+// 에디터 및 포커스 상태
 const targetDayIndex = ref(0); // 현재 선택된 Day
 const isEditingMode = ref(false);
 const editingDayIndex = ref(-1);
 const editingPlaceIndex = ref(-1);
-const currentFocusIndex = ref<number | null>(null); // 포커스된 Day (null: 전체)
-const drag = ref(false); // 드래그 상태 관리
+const currentFocusIndex = ref<number | null>(null); // 포커스된 Day (지도 제어)
+const expandedDayIndex = ref<number | null>(null); // 펼쳐진 Day (UI 제어)
+const drag = ref(false); // 드래그 상태
 
-// [Computed] 지도 표시 데이터 가공
+// 지도 표시 데이터 (포커스 모드 반영)
 const mapPlaces = computed(() => {
+  // 포커스 모드: 선택된 Day의 장소만 표시
+  if (currentFocusIndex.value !== null) {
+    const day = plan.value.days[currentFocusIndex.value];
+    if (!day) return [];
+    return day.places.map((place) => ({
+      ...place,
+      dayIndex: currentFocusIndex.value!,
+    }));
+  }
+
+  // 전체 모드: 모든 Day의 장소 표시
   return plan.value.days.flatMap((day, index) =>
     day.places.map((place) => ({
       ...place,
-      dayNumber: day.dayNumber,
-      dayTitle: day.title,
-      dayIndex: index, // 색상 구분용 인덱스
+      dayIndex: index,
     }))
   );
 });
@@ -216,12 +237,127 @@ const deleteDay = (index: number) => {
   }
 };
 
-// [Focus Mode] 지도 포커스 토글
+// [Methods] - 초기 데이터 로드 Helpers
+const loadSidos = async () => {
+  try {
+    const { data } = await listSidos();
+    if (data.status === "success") {
+      sidos.value = data.data;
+    }
+  } catch (error) {
+    console.error("시도 목록 로드 실패:", error);
+  }
+};
+
+const loadContentTypes = async () => {
+  try {
+    const { data } = await listContentTypes();
+    if (data.status === "success") {
+      contentTypes.value = data.data;
+    }
+  } catch (error) {
+    console.error("콘텐츠 타입 로드 실패:", error);
+  }
+};
+
+const initDays = () => {
+  const start = new Date(plan.value.startDate);
+  const end = new Date(plan.value.endDate);
+  const diffTime = Math.abs(end.getTime() - start.getTime());
+  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+
+  plan.value.days = Array.from({ length: diffDays }, (_, i) => ({
+    dayNumber: i + 1,
+    date: calculateDate(plan.value.startDate, i),
+    title: `Day ${i + 1}`,
+    places: [],
+    isCollapsed: false,
+  }));
+};
+
+const updateDaysFromDateRange = () => {
+  const start = new Date(plan.value.startDate);
+  const end = new Date(plan.value.endDate);
+  const diffTime = Math.abs(end.getTime() - start.getTime());
+  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+
+  // 기존 Day 유지하면서 날짜 업데이트 또는 추가/삭제
+  const currentCount = plan.value.days.length;
+
+  if (diffDays > currentCount) {
+    // 늘어난 경우
+    for (let i = currentCount; i < diffDays; i++) {
+      plan.value.days.push({
+        dayNumber: i + 1,
+        date: calculateDate(plan.value.startDate, i),
+        title: `Day ${i + 1}`,
+        places: [],
+        isCollapsed: false,
+      });
+    }
+  } else if (diffDays < currentCount) {
+    // 줄어든 경우 (뒤에서부터 삭제)
+    if (
+      confirm(
+        `기간이 줄어들었습니다. ${
+          currentCount - diffDays
+        }일치의 일정이 삭제됩니다.`
+      )
+    ) {
+      plan.value.days = plan.value.days.slice(0, diffDays);
+    } else {
+      // 취소 시 날짜 원복 (복잡하니 일단 생략하거나 재설정)
+    }
+  }
+
+  // 날짜 재계산
+  plan.value.days.forEach((day, index) => {
+    day.date = calculateDate(plan.value.startDate, index);
+  });
+};
+
+// [Lifecycle] - 초기 데이터 로드
+onMounted(() => {
+  loadSidos();
+  loadContentTypes();
+  if (plan.value.days.length === 0) {
+    initDays(); // Day가 없으면 초기화
+  }
+});
+
+// [Watch] - 날짜 변경 감지
+watch(
+  () => [plan.value.startDate, plan.value.endDate],
+  () => {
+    updateDaysFromDateRange();
+  }
+);
+
+// 포커스 모드: 박스 전체 클릭 시 지도 포커스 및 아코디언 토글
+// 뱃지 포커스 상태였다면 박스 포커스로 확장, 이미 박스 포커스라면 해제
 const toggleFocus = (dayIndex: number) => {
-  if (currentFocusIndex.value === dayIndex) {
-    currentFocusIndex.value = null; // 이미 선택된 Day면 포커스 해제
+  if (expandedDayIndex.value === dayIndex) {
+    // 이미 박스 포커스 상태라면 해제 (전체 보기)
+    currentFocusIndex.value = null;
+    expandedDayIndex.value = null;
   } else {
-    currentFocusIndex.value = dayIndex; // 해당 Day 포커스 (나머지 숨김)
+    // 박스 포커스 적용
+    currentFocusIndex.value = dayIndex;
+    expandedDayIndex.value = dayIndex;
+  }
+};
+
+// 헤더(뱃지) 클릭 시 지도만 포커스 (아코디언 작동 안 함)
+// 이미 박스 포커스 상태였다면 포커스 해제
+const toggleMapFocusOnly = (dayIndex: number) => {
+  if (currentFocusIndex.value === dayIndex) {
+    // 이미 포커스 상태라면 해제
+    currentFocusIndex.value = null;
+    expandedDayIndex.value = null;
+  } else {
+    // 지도 포커스만 적용
+    currentFocusIndex.value = dayIndex;
+    expandedDayIndex.value = null;
   }
 };
 
@@ -342,23 +478,23 @@ onMounted(() => {
 
 <template>
   <div class="relative w-full h-[calc(100vh-64px)] overflow-hidden bg-gray-100">
-    <!-- Background Map (Full Screen) -->
+    <!-- 배경 지도 (전체 화면) -->
     <div class="absolute inset-0 z-0">
       <KakaoMap
         :attractions="searchResults"
         :places="mapPlaces"
-        :focus-day-index="currentFocusIndex"
+        :focusDayIndex="currentFocusIndex"
         class="w-full h-full"
       />
     </div>
 
-    <!-- Header Overlay (Top Gradient) -->
+    <!-- 상단 그라디언트 오버레이 -->
     <div
       class="absolute top-0 left-0 right-0 h-32 bg-gradient-to-b from-white/90 via-white/50 to-transparent z-10 pointer-events-none"
     ></div>
 
-    <!-- Planner Editor Panel (Responsive) -->
-    <!-- Desktop: Floating Left Panel / Mobile: Bottom Sheet -->
+    <!-- 플래너 에디터 패널 (반응형) -->
+    <!-- 데스크탑: 좌측 플로팅 / 모바일: 바텀 시트 -->
     <div
       class="z-20 flex flex-col bg-white/90 backdrop-blur-md shadow-2xl transition-all duration-300 ease-in-out border border-white/50 /* Mobile: Bottom Sheet */ fixed bottom-0 left-0 right-0 w-full rounded-t-3xl max-h-[85vh] /* Desktop: Floating Left Panel (Responsive Widths) */ md:absolute md:top-4 md:left-4 md:bottom-4 md:right-auto md:w-[360px] lg:w-[410px] 2xl:w-[480px] md:h-auto md:max-h-none md:rounded-2xl md:rounded-bl-2xl"
       :class="[
@@ -372,7 +508,7 @@ onMounted(() => {
           : 'md:-translate-x-[380px] lg:-translate-x-[430px] 2xl:-translate-x-[500px]',
       ]"
     >
-      <!-- Mobile Handle Bar (Drag Indicator) -->
+      <!-- 모바일 핸들 바 -->
       <div
         @click="isLeftPanelOpen = !isLeftPanelOpen"
         class="md:hidden w-full h-8 flex items-center justify-center cursor-pointer active:opacity-70"
@@ -380,7 +516,7 @@ onMounted(() => {
         <div class="w-12 h-1.5 bg-gray-300 rounded-full"></div>
       </div>
 
-      <!-- Desktop Toggle Button (Attached to Panel) -->
+      <!-- 데스크탑 패널 토글 버튼 -->
       <button
         @click="isLeftPanelOpen = !isLeftPanelOpen"
         class="hidden md:flex absolute -right-8 top-1/2 -translate-y-1/2 w-8 h-24 bg-blue-600 shadow-xl rounded-r-2xl items-center justify-center text-white hover:w-10 hover:bg-blue-700 transition-all z-10"
@@ -389,9 +525,9 @@ onMounted(() => {
         <component :is="isLeftPanelOpen ? ChevronLeft : Menu" class="w-6 h-6" />
       </button>
 
-      <!-- Panel Content -->
+      <!-- 패널 내용 -->
       <div class="flex-1 overflow-y-auto p-6 scrollbar-hide pt-2 md:pt-6">
-        <!-- Cover Image & Title Area -->
+        <!-- 커버 이미지 및 제목 영역 -->
         <div
           :class="{ 'hidden md:block': !isLeftPanelOpen }"
           class="mb-4 md:mb-8 transition-all"
@@ -410,8 +546,8 @@ onMounted(() => {
             >
               <ImageIcon class="w-8 h-8 opacity-50" />
             </div>
-            <!-- Upload Overlay -->
-            <!-- Mobile: Always visible small button / Desktop: Hover -->
+            <!-- 업로드 오버레이 -->
+            <!-- 모바일: 항상 표시 / 데스크탑: 호버 시 표시 -->
             <div
               class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2"
             >
@@ -454,7 +590,7 @@ onMounted(() => {
             />
           </div>
 
-          <!-- Summary Stats -->
+          <!-- 여행 요약 통계 -->
           <div
             class="flex gap-4 text-sm text-gray-600 bg-gray-50/80 p-3 rounded-lg border border-gray-100 justify-center md:justify-start"
           >
@@ -470,26 +606,31 @@ onMounted(() => {
           </div>
         </div>
 
-        <!-- Day List (Draggable) -->
+        <!-- 일정 목록 (드래그 가능) -->
         <div class="space-y-6">
           <div
             v-for="(dayPlan, dayIndex) in plan.days"
             :key="dayIndex"
-            class="bg-white rounded-xl border border-gray-100 shadow-sm p-4"
+            class="bg-white rounded-xl border border-gray-100 shadow-sm p-4 cursor-pointer hover:shadow-md transition-all duration-300"
+            :class="{
+              'ring-2 ring-blue-500 border-transparent':
+                expandedDayIndex === dayIndex,
+            }"
+            @click="toggleFocus(dayIndex)"
           >
-            <!-- Date Headers -->
+            <!-- 날짜 헤더 -->
             <div
               class="flex items-center justify-between mb-4 pb-2 border-b border-gray-50"
             >
               <div class="flex items-center gap-3">
                 <span
-                  class="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-sm cursor-pointer transition-colors"
+                  class="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-sm transition-all duration-300 transform active:scale-95 cursor-pointer"
                   :class="
                     currentFocusIndex === dayIndex
                       ? 'bg-blue-500 text-white shadow-md scale-110'
                       : 'bg-blue-100 text-blue-600 hover:bg-blue-200'
                   "
-                  @click="toggleFocus(dayIndex)"
+                  @click.stop="toggleMapFocusOnly(dayIndex)"
                   title="지도를 이 일정에만 집중하기"
                   >{{ dayPlan.dayNumber }}</span
                 >
@@ -498,20 +639,21 @@ onMounted(() => {
                     v-model="dayPlan.title"
                     class="font-bold text-lg bg-transparent border border-transparent rounded-md px-1 -ml-1 hover:bg-gray-100 hover:border-gray-200 focus:bg-white focus:border-blue-300 focus:ring-2 focus:ring-blue-100 focus:outline-none transition-all w-40 text-gray-800 placeholder-gray-300"
                     placeholder="일정 제목"
+                    @click.stop
                   />
                   <div class="flex items-center gap-1">
                     <input
                       type="date"
                       v-model="dayPlan.date"
                       class="block text-xs font-medium text-gray-400 bg-transparent border border-transparent rounded px-1 -ml-1 hover:bg-gray-100 hover:text-gray-600 focus:bg-white focus:text-gray-800 focus:border-blue-300 focus:ring-1 focus:ring-blue-100 focus:outline-none transition-all cursor-pointer"
-                      @click="(e: any) => e.target.showPicker && e.target.showPicker()"
+                      @click.stop="(e: any) => e.target.showPicker && e.target.showPicker()"
                     />
                   </div>
                 </div>
               </div>
               <button
                 v-if="plan.days.length > 1"
-                @click="deleteDay(dayIndex)"
+                @click.stop="deleteDay(dayIndex)"
                 class="text-gray-400 hover:text-red-600 hover:bg-red-50 p-1 rounded-md transition-colors"
                 title="일정 삭제"
               >
@@ -519,34 +661,56 @@ onMounted(() => {
               </button>
             </div>
 
-            <!-- Places List -->
-            <VueDraggable
-              v-model="dayPlan.places"
-              group="places"
-              item-key="id"
-              class="space-y-3"
-              ghost-class="ghost"
-              handle=".handle"
-              @start="drag = true"
-              @end="drag = false"
-            >
-              <template #item="{ element: place, index: placeIdx }">
-                <PlaceBlock
-                  :place="place"
-                  :index="placeIdx"
-                  @delete="() => deletePlace(dayIndex, place.id)"
-                  @edit="openEditModal(place, dayIndex, placeIdx)"
-                  class="mb-3 last:mb-0 cursor-pointer hover:shadow-md transition-all"
-                  @click="openEditModal(place, dayIndex, placeIdx)"
-                />
-              </template>
-            </VueDraggable>
-
+            <!-- 장소 목록 (아코디언 본문: expandedDayIndex에 따라 표시) -->
             <div
-              v-if="dayPlan.places.length === 0"
-              class="text-center py-4 text-gray-400 text-xs border border-dashed border-gray-200 rounded-lg"
+              v-show="
+                expandedDayIndex === null || expandedDayIndex === dayIndex
+              "
             >
-              장소를 추가해보세요
+              <VueDraggable
+                v-model="dayPlan.places"
+                group="places"
+                item-key="id"
+                class="space-y-3"
+                ghost-class="ghost"
+                handle=".handle"
+                @start="drag = true"
+                @end="drag = false"
+              >
+                <template #item="{ element: place, index: placeIdx }">
+                  <PlaceBlock
+                    :place="place"
+                    :index="placeIdx"
+                    @delete="() => deletePlace(dayIndex, place.id)"
+                    @edit="openEditModal(place, dayIndex, placeIdx)"
+                    class="mb-3 last:mb-0 cursor-pointer hover:shadow-md transition-all"
+                    @click.stop="openEditModal(place, dayIndex, placeIdx)"
+                  />
+                </template>
+              </VueDraggable>
+
+              <div
+                v-if="dayPlan.places.length === 0"
+                class="text-center py-4 text-gray-400 text-xs border border-dashed border-gray-200 rounded-lg"
+              >
+                장소를 추가해보세요
+              </div>
+            </div>
+
+            <!-- 접힌 상태 메시지 -->
+            <div
+              v-show="
+                expandedDayIndex !== null && expandedDayIndex !== dayIndex
+              "
+              class="py-3 px-4 text-center text-gray-600 bg-gray-50 hover:bg-gray-100 transition-colors text-sm font-semibold flex items-center justify-center gap-2 rounded-lg mt-2 cursor-pointer"
+            >
+              <MapPin class="w-4 h-4 text-blue-500" />
+              <span
+                >총
+                <span class="text-blue-600">{{ dayPlan.places.length }}</span
+                >개 장소</span
+              >
+              <ChevronDown class="w-4 h-4 text-gray-400" />
             </div>
           </div>
 
@@ -560,12 +724,12 @@ onMounted(() => {
       </div>
     </div>
 
-    <!-- Right Panel: Search & Results (Responsive Tooltip) -->
-    <!-- Mobile: Top Center / Desktop: Top Right Floating -->
+    <!-- 우측 패널: 검색 및 결과 (반응형 툴팁) -->
+    <!-- 모바일: 상단 중앙 / 데스크탑: 우측 상단 플로팅 -->
     <div
       class="absolute z-20 flex flex-col gap-2 pointer-events-none transition-all duration-300 ease-in-out w-[90%] left-1/2 -translate-x-1/2 top-4 md:w-auto md:left-auto md:translate-x-0 md:top-4 md:right-4 md:items-end"
     >
-      <!-- Search Bar (Always Visible, pointer-events-auto) -->
+      <!-- 검색바 (항상 표시, 클릭 가능) -->
       <div
         class="pointer-events-auto w-full md:w-[360px] lg:w-[440px] 2xl:w-[520px] shadow-xl rounded-xl overflow-hidden transition-all duration-300"
       >
@@ -575,7 +739,7 @@ onMounted(() => {
         />
       </div>
 
-      <!-- Collapsed State: Show Results Button -->
+      <!-- 접힌 상태: 결과 보기 버튼 -->
       <div
         v-if="searchResults.length > 0 && !isRightPanelOpen"
         class="pointer-events-auto"
@@ -590,13 +754,13 @@ onMounted(() => {
         </button>
       </div>
 
-      <!-- Expanded State: Results List (Collapsible, pointer-events-auto) -->
+      <!-- 펼친 상태: 검색 결과 목록 (접기 가능) -->
       <transition name="slide-fade">
         <div
           v-if="searchResults.length > 0 && isRightPanelOpen"
           class="pointer-events-auto w-full md:w-[360px] lg:w-[440px] 2xl:w-[520px] bg-white/90 backdrop-blur-md rounded-xl shadow-2xl border border-white/50 flex flex-col max-h-[60vh] md:max-h-[calc(100vh-280px)] transition-all duration-300"
         >
-          <!-- Header (Larger) -->
+          <!-- 헤더 -->
           <div
             class="p-4 bg-white/50 border-b border-gray-100/50 flex justify-between items-center backdrop-blur-sm sticky top-0 z-10"
           >
@@ -606,7 +770,7 @@ onMounted(() => {
               >
             </div>
             <div class="flex items-center gap-2">
-              <!-- Minimize Button -->
+              <!-- 접기 버튼 -->
               <button
                 @click="isRightPanelOpen = false"
                 class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-lg text-sm font-bold transition-colors flex items-center gap-1.5"
@@ -614,7 +778,7 @@ onMounted(() => {
                 <ChevronUp class="w-4 h-4" />
                 접기
               </button>
-              <!-- Clear Button -->
+              <!-- 초기화 버튼 -->
               <button
                 @click="searchResults = []"
                 class="px-4 py-2 bg-red-50 hover:bg-red-100 text-red-500 rounded-lg text-sm font-bold transition-colors flex items-center gap-1.5"

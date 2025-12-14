@@ -60,62 +60,74 @@ const plan = ref<CommunityTravelPlan>({
     {
       id: "1",
       name: "성산일출봉",
-      type: "attraction",
-      location: "제주특별자치도 서귀포시 성산읍 성산리",
-      budget: 5000,
-      notes: "일출 시간에 맞춰 방문하면 최고! 약 30분 소요",
+      kakaoId: "1",
+      contentTypeId: 12,
+      address: "제주특별자치도 서귀포시 성산읍 성산리",
+      cost: 5000,
+      memo: "일출 시간에 맞춰 방문하면 최고! 약 30분 소요",
       tags: ["유네스코", "일출", "트레킹"],
-      coordinates: { lat: 33.4589, lng: 126.9425 },
+      latitude: 33.4589,
+      longitude: 126.9425,
     },
     {
       id: "2",
       name: "섭지코지",
-      type: "attraction",
-      location: "제주특별자치도 서귀포시 성산읍 고성리",
-      budget: 0,
-      notes: "드라마 촬영지로 유명. 산책하기 좋음",
+      kakaoId: "2",
+      contentTypeId: 12,
+      address: "제주특별자치도 서귀포시 성산읍 고성리",
+      cost: 0,
+      memo: "드라마 촬영지로 유명. 산책하기 좋음",
       tags: ["해안", "산책", "포토스팟"],
-      coordinates: { lat: 33.4249, lng: 126.9298 },
+      latitude: 33.4249,
+      longitude: 126.9298,
     },
     {
       id: "3",
       name: "우도",
-      type: "attraction",
-      location: "제주특별자치도 제주시 우도면",
-      budget: 15000,
-      notes: "배 탑승료 포함. 자전거 대여 추천 (1만원)",
+      kakaoId: "3",
+      contentTypeId: 12,
+      address: "제주특별자치도 제주시 우도면",
+      cost: 15000,
+      memo: "배 탑승료 포함. 자전거 대여 추천 (1만원)",
       tags: ["섬", "자전거", "해변"],
-      coordinates: { lat: 33.5013, lng: 126.954 },
+      latitude: 33.5013,
+      longitude: 126.954,
     },
     {
       id: "4",
       name: "올레국수",
-      type: "restaurant",
-      location: "제주특별자치도 제주시 구좌읍",
-      budget: 25000,
-      notes: "현지인 추천 맛집! 고기국수 필수",
+      kakaoId: "4",
+      contentTypeId: 39,
+      address: "제주특별자치도 제주시 구좌읍",
+      cost: 25000,
+      memo: "현지인 추천 맛집! 고기국수 필수",
       tags: ["국수", "현지맛집", "점심"],
-      coordinates: { lat: 33.4562, lng: 126.8321 },
+      latitude: 33.4562,
+      longitude: 126.8321,
     },
     {
       id: "5",
       name: "한라산 등반",
-      type: "activity",
-      location: "제주특별자치도 제주시 해안동",
-      budget: 0,
-      notes: "백록담 코스 약 5시간. 사전 예약 필수!",
+      kakaoId: "5",
+      contentTypeId: 28,
+      address: "제주특별자치도 제주시 해안동",
+      cost: 0,
+      memo: "백록담 코스 약 5시간. 사전 예약 필수!",
       tags: ["등산", "자연", "체험"],
-      coordinates: { lat: 33.3617, lng: 126.5292 },
+      latitude: 33.3617,
+      longitude: 126.5292,
     },
     {
       id: "6",
       name: "제주 그랜드 호텔",
-      type: "accommodation",
-      location: "제주특별자치도 제주시 노형동",
-      budget: 450000,
-      notes: "3박 기준. 오션뷰 객실. 조식 포함",
+      kakaoId: "6",
+      contentTypeId: 32,
+      address: "제주특별자치도 제주시 노형동",
+      cost: 450000,
+      memo: "3박 기준. 오션뷰 객실. 조식 포함",
       tags: ["호텔", "오션뷰", "조식포함"],
-      coordinates: { lat: 33.489, lng: 126.4983 },
+      latitude: 33.489,
+      longitude: 126.4983,
     },
   ],
   tags: ["제주도", "가족여행", "힐링", "3박4일", "자연", "맛집"],
@@ -130,7 +142,7 @@ const plan = ref<CommunityTravelPlan>({
 });
 
 const totalBudget = computed(() =>
-  plan.value.places.reduce((sum, place) => sum + (place.budget || 0), 0)
+  plan.value.places.reduce((sum, place) => sum + (place.cost || 0), 0)
 );
 
 const handleLike = () => {
@@ -144,6 +156,14 @@ const handleFork = () => {
 
 const handleBack = () => {
   router.push("/community");
+};
+
+const getPlaceType = (contentTypeId: number) => {
+  if (contentTypeId === 12) return "attraction";
+  if (contentTypeId === 39) return "restaurant";
+  if (contentTypeId === 32) return "accommodation";
+  if (contentTypeId === 28) return "activity";
+  return "other";
 };
 
 const getPlaceTypeInfo = (type: string) => {
@@ -179,12 +199,12 @@ const getPlaceTypeInfo = (type: string) => {
 
 const mapLocations = computed(() =>
   plan.value.places
-    .filter((place) => place.coordinates)
+    .filter((place) => place.latitude && place.longitude)
     .map((place) => ({
-      lat: place.coordinates!.lat,
-      lng: place.coordinates!.lng,
+      lat: place.latitude,
+      lng: place.longitude,
       name: place.name,
-      address: place.location,
+      address: place.address,
     }))
 );
 
@@ -192,11 +212,13 @@ const categoryBudgets = computed(() => {
   const categories = ["attraction", "restaurant", "accommodation", "activity"];
   return categories
     .map((type) => {
-      const categoryPlaces = plan.value.places.filter((p) => p.type === type);
+      const categoryPlaces = plan.value.places.filter(
+        (p) => getPlaceType(p.contentTypeId) === type
+      );
       if (categoryPlaces.length === 0) return null;
 
       const categoryTotal = categoryPlaces.reduce(
-        (sum, p) => sum + (p.budget || 0),
+        (sum, p) => sum + (p.cost || 0),
         0
       );
       const percentage = ((categoryTotal / totalBudget.value) * 100).toFixed(1);
@@ -409,28 +431,37 @@ const categoryBudgets = computed(() => {
                       <h3 class="text-xl font-semibold">{{ place.name }}</h3>
                       <span
                         class="text-xs px-2 py-0.5 rounded flex items-center gap-1"
-                        :class="getPlaceTypeInfo(place.type).color"
+                        :class="
+                          getPlaceTypeInfo(getPlaceType(place.contentTypeId))
+                            .color
+                        "
                       >
-                        {{ getPlaceTypeInfo(place.type).icon }}
-                        {{ getPlaceTypeInfo(place.type).label }}
+                        {{
+                          getPlaceTypeInfo(getPlaceType(place.contentTypeId))
+                            .icon
+                        }}
+                        {{
+                          getPlaceTypeInfo(getPlaceType(place.contentTypeId))
+                            .label
+                        }}
                       </span>
                     </div>
                     <div class="flex items-center gap-2 text-gray-600 text-sm">
                       <MapPin class="w-4 h-4" />
-                      <span>{{ place.location }}</span>
+                      <span>{{ place.address }}</span>
                     </div>
                   </div>
                   <div class="text-right">
                     <div class="text-2xl text-purple-600 mb-1 font-bold">
-                      ₩{{ (place.budget || 0).toLocaleString() }}
+                      ₩{{ (place.cost || 0).toLocaleString() }}
                     </div>
                     <div class="text-xs text-gray-500">예상 비용</div>
                   </div>
                 </div>
 
                 <!-- 메모 -->
-                <div v-if="place.notes" class="bg-gray-50 rounded-lg p-4 mb-3">
-                  <p class="text-sm text-gray-700">💡 {{ place.notes }}</p>
+                <div v-if="place.memo" class="bg-gray-50 rounded-lg p-4 mb-3">
+                  <p class="text-sm text-gray-700">💡 {{ place.memo }}</p>
                 </div>
 
                 <!-- 태그 -->

@@ -43,6 +43,7 @@ let planMarkers: any[] = [];
 let searchMarkers: any[] = [];
 let planPolylines: Map<number, any> = new Map(); // 경로 선 객체들 (Key: dayIndex)
 
+let activeOverlay: any = null; // 현재 열려있는 커스텀 오버레이
 // [Methods] 지도 초기화 및 마커 업데이트
 const initMap = () => {
   if (!mapContainer.value) {
@@ -181,10 +182,14 @@ const updateSearchMarkers = (attractions: any[]) => {
       place.longitude
     );
 
-    // 기본 일반 마커
     const marker = new window.kakao.maps.Marker({
       position: markerPosition,
       zIndex: 2, // 검색 마커는 계획 마커 아래에 표시
+    });
+
+    // 마커 클릭 시 커스텀 오버레이 표시
+    window.kakao.maps.event.addListener(marker, "click", () => {
+      openOverlay(place, marker);
     });
 
     marker.setMap(map);
@@ -195,6 +200,104 @@ const updateSearchMarkers = (attractions: any[]) => {
   if (attractions.length > 0) {
     map.setBounds(bounds);
   }
+};
+
+// [Methods] 커스텀 오버레이 열기
+const openOverlay = (place: any, marker: any) => {
+  // 1. 기존 오버레이 닫기
+  if (activeOverlay) {
+    activeOverlay.setMap(null);
+  }
+
+  // 2. 오버레이 컨텐츠 생성 (HTML Element)
+  const content = document.createElement("div");
+  content.className =
+    "relative bg-white rounded-xl shadow-xl border border-gray-200 w-64 p-3 z-50 animate-fade-in-up transform transition-all duration-200 ease-out";
+
+  // 닫기 버튼
+  const closeBtn = document.createElement("button");
+  closeBtn.className =
+    "absolute top-2 right-2 text-gray-400 hover:text-gray-600 focus:outline-none";
+  closeBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
+  closeBtn.onclick = () => {
+    overlay.setMap(null);
+    activeOverlay = null;
+  };
+  content.appendChild(closeBtn);
+
+  // 내용 컨테이너
+  const infoContainer = document.createElement("div");
+  infoContainer.className = "flex gap-3 items-start mt-1";
+
+  // 이미지 (검색결과: firstImage, 내일정: imageUrl, 없으면 기본값)
+  const imgUrl = place.firstImage || place.imageUrl;
+  if (imgUrl) {
+    const img = document.createElement("img");
+    img.className = "w-12 h-12 rounded-lg object-cover bg-gray-100 shrink-0";
+    img.src = imgUrl;
+    infoContainer.appendChild(img);
+  } else {
+    // 이미지가 없을 경우 아이콘 표시 (옵션)
+    const noImg = document.createElement("div");
+    noImg.className =
+      "w-12 h-12 rounded-lg bg-gray-100 flex items-center justify-center text-gray-400 text-xs shrink-0";
+    noImg.innerText = "No Img";
+    infoContainer.appendChild(noImg);
+  }
+
+  // 텍스트 정보
+  const textDiv = document.createElement("div");
+  textDiv.className = "flex-1 min-w-0";
+
+  // 타입/태그 (있으면)
+  const typeName =
+    place.contentTypeId === 12
+      ? "관광지"
+      : place.contentTypeId === 39
+      ? "음식점"
+      : place.contentTypeId === 32
+      ? "숙박"
+      : "장소";
+  const typeBadge = document.createElement("div");
+  typeBadge.className = "text-xs font-bold text-blue-500 mb-0.5";
+  typeBadge.innerText = typeName;
+  textDiv.appendChild(typeBadge);
+
+  // 제목
+  const titleDiv = document.createElement("div");
+  titleDiv.className =
+    "font-bold text-gray-800 text-sm truncate leading-tight mb-1";
+  titleDiv.innerText = place.title || place.name;
+  textDiv.appendChild(titleDiv);
+
+  // 주소
+  const addrDiv = document.createElement("div");
+  addrDiv.className = "text-xs text-gray-500 truncate";
+  addrDiv.innerText = place.addr1 || place.address || "";
+  textDiv.appendChild(addrDiv);
+
+  infoContainer.appendChild(textDiv);
+  content.appendChild(infoContainer);
+
+  // 말풍선 꼬리
+  const tail = document.createElement("div");
+  tail.className =
+    "absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-white rotate-45 border-b border-r border-gray-200";
+  content.appendChild(tail);
+
+  // 3. 오버레이 생성 및 표시
+  const overlay = new window.kakao.maps.CustomOverlay({
+    content: content,
+    map: map,
+    position: marker.getPosition(),
+    yAnchor: 1.15, // 마커 바로 위 (조정값)
+    zIndex: 10,
+  });
+
+  activeOverlay = overlay;
+
+  // 지도 중심 이동 (선택 사항: 클릭 시 해당 위치로 부드럽게 이동)
+  map.panTo(marker.getPosition());
 };
 
 // [Methods] 유효 좌표 검증

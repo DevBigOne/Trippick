@@ -1,29 +1,22 @@
 <script setup lang="ts">
 // --- Imports ------------------------------------------
-import { ref, computed, onMounted } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { computed, ref, onMounted } from "vue";
+import { useRoute } from "vue-router";
 import {
   Plus,
-  Save,
-  Users,
-  Calendar,
-  Image as ImageIcon,
-  Upload,
-  CheckCircle2,
-  Trash2,
 } from "lucide-vue-next";
 import KakaoMap from "../../components/map/KakaoMap.vue";
 import AttractionSearchForm from "../../components/map/AttractionSearchForm.vue";
 import PlaceBlock from "../../components/PlaceBlock.vue";
 import TagSelector from "../../components/TagSelector.vue";
-import Modal from "../../components/Modal.vue";
+
 import draggable from "vuedraggable";
-import type { Place, DayPlan, TravelPlan } from "../../types/planner";
+import type { Place, TravelPlan } from "../../types/planner";
 import { listAttractions } from "../../api/attraction";
 
 // --- Route Setup --------------------------------------
 const route = useRoute();
-const router = useRouter();
+
 
 const planId = route.params.id as string;
 const isNew = planId === "new";
@@ -50,6 +43,8 @@ const calculateDate = (startDate: string, dayOffset: number) => {
 const plan = ref<TravelPlan>({
   title: "",
   description: "",
+  startDate: getToday(),
+  endDate: getToday(),
   totalCost: 0,
   tags: [],
   days: [
@@ -364,7 +359,7 @@ onMounted(() => {
                   :place="place"
                   :index="index"
                   @update="
-                    (updates) => updatePlace(dayIndex, place.id, updates)
+                    (updates: any) => updatePlace(dayIndex, place.id, updates)
                   "
                   @delete="() => deletePlace(dayIndex, place.id)"
                 />

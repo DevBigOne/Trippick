@@ -32,6 +32,8 @@ export interface TravelPlan {
   title: string; // 여행 계획 제목
   description?: string; // 여행 설명
   thumbnailUrl?: string; // 커버 이미지 URL
+  startDate: string; // 여행 시작일 (YYYY-MM-DD)
+  endDate: string; // 여행 종료일 (YYYY-MM-DD)
 
   // 통계 및 메타 데이터
   totalCost: number; // 총 예상 비용 (각 장소 cost 합계)
