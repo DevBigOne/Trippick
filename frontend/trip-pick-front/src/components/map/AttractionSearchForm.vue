@@ -112,7 +112,7 @@
           id="keyword-input"
           type="text"
           v-model="keyword"
-          placeholder="검색어를 입력하세요 (예: 맛집, 해변)"
+          placeholder="검색어를 입력하세요 (예: 공원, 해변)"
           class="w-full bg-transparent text-sm font-bold text-gray-800 placeholder:text-gray-400 focus:outline-none"
           @keyup.enter="search"
         />
