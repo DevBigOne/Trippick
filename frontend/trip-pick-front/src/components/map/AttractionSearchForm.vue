@@ -125,6 +125,15 @@
       >
         검색
       </button>
+
+      <!-- 초기화 버튼 -->
+      <button
+        @click="reset"
+        class="px-3 rounded-xl bg-blue-100 text-blue-600 font-bold text-sm shadow-sm hover:bg-blue-200 transition-all flex items-center justify-center transform active:scale-95 duration-200 border border-blue-200"
+        title="검색 조건 초기화"
+      >
+        <RefreshCcw class="w-4 h-4" />
+      </button>
     </div>
   </div>
 </template>
@@ -132,10 +141,17 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
 import { listSidos, listGuguns, listContentTypes } from "../../api/attraction";
-import { MapPin, Navigation, Grid, Search, ChevronDown } from "lucide-vue-next";
+import {
+  MapPin,
+  Navigation,
+  Grid,
+  Search,
+  ChevronDown,
+  RefreshCcw,
+} from "lucide-vue-next";
 
-const emit = defineEmits(["search"]);
-
+const emit = defineEmits(["search", "reset"]);
+// [State]
 const sidoCode = ref<number | null>(null);
 const gugunCode = ref<number | null>(null);
 const contentTypeId = ref<number | null>(null);
@@ -145,6 +161,7 @@ const sidos = ref<{ code: number; name: string }[]>([]);
 const guguns = ref<{ code: number; name: string }[]>([]);
 const contentTypes = ref<{ id: number; name: string }[]>([]);
 
+// [Methods] 데이터 포맷팅 및 로드
 // 시도 이름 포맷팅 함수
 const formatSidoName = (name: string) => {
   // 4글자인 경우 (예: 충청북도 -> 충북, 경상남도 -> 경남)
@@ -192,6 +209,7 @@ const loadContentTypes = async () => {
   }
 };
 
+// [Methods] 이벤트 핸들러 (검색, 초기화)
 const search = () => {
   emit("search", {
     sidoCode: sidoCode.value,
@@ -201,6 +219,15 @@ const search = () => {
   });
 };
 
+const reset = () => {
+  sidoCode.value = null;
+  gugunCode.value = null;
+  contentTypeId.value = null;
+  keyword.value = "";
+  emit("reset");
+};
+
+// [Lifecycle]
 onMounted(() => {
   loadSidos();
   loadContentTypes();

@@ -22,7 +22,7 @@ import AttractionSearchForm from "../../components/map/AttractionSearchForm.vue"
 import PlaceBlock from "../../components/PlaceBlock.vue";
 import PlaceDetailModal from "../../components/planner/PlaceDetailModal.vue"; // Import Modal
 import TagSelector from "../../components/TagSelector.vue";
-import draggable from "vuedraggable";
+import VueDraggable from "vuedraggable";
 import type { Place, TravelPlan } from "../../types/planner";
 import { listAttractions } from "../../api/attraction";
 
@@ -53,16 +53,16 @@ const calculateDate = (startDate: string, dayOffset: number) => {
 // [UI State]
 const isLeftPanelOpen = ref(true); // 좌측 패널(일정) 토글
 const isRightPanelOpen = ref(true); // 우측 패널(검색) 토글
-const isMobile = ref(false); // 모바일 화면 여부 감지
+const isMobile = ref(false); // 모바일 화면 감지
 
 const checkMobile = () => {
-  isMobile.value = window.innerWidth < 768; // Tailwind 'md' breakpoint
+  isMobile.value = window.innerWidth < 768; // Tailwind md 브레이크포인트 기준
 };
 
-// Watch for mobile switch to auto-collapse panels
+// 모바일 전환 시 패널 자동 닫기
 watch(isMobile, (newVal) => {
   if (newVal) {
-    // Mobile: Collapse both panels to show map
+    // 모바일: 지도를 보여주기 위해 양쪽 패널 닫기
     isLeftPanelOpen.value = false;
     isRightPanelOpen.value = false;
   }
@@ -103,9 +103,9 @@ onMounted(() => {
     ];
   }
 
-  // (Optional) Fetch plan data if ID exists
+  // (선택사항) ID가 존재하면 계획 데이터 불러오기
   if (!isNew) {
-    // Using the existing `isNew` flag
+    // 기존 isNew 플래그 사용
     console.log("Edit mode for plan:", planId);
   }
 });
@@ -130,18 +130,22 @@ const thumbnailFile = ref<File | null>(null);
 // --- Modal State ---
 const isDetailModalOpen = ref(false);
 const targetPlaceForModal = ref<any>(null);
-const targetDayIndex = ref(0); // 현재 선택된 Day 인덱스 (기본 0)
+// [State]
+const targetDayIndex = ref(0); // 현재 선택된 Day
 const isEditingMode = ref(false);
 const editingDayIndex = ref(-1);
 const editingPlaceIndex = ref(-1);
+const currentFocusIndex = ref<number | null>(null); // 포커스된 Day (null: 전체)
+const drag = ref(false); // 드래그 상태 관리
 
-// 지도로 보낼 데이터 가공
+// [Computed] 지도 표시 데이터 가공
 const mapPlaces = computed(() => {
-  return plan.value.days.flatMap((day) =>
+  return plan.value.days.flatMap((day, index) =>
     day.places.map((place) => ({
       ...place,
       dayNumber: day.dayNumber,
       dayTitle: day.title,
+      dayIndex: index, // 색상 구분용 인덱스
     }))
   );
 });
@@ -212,41 +216,52 @@ const deleteDay = (index: number) => {
   }
 };
 
-// [Planner Logic]
-// 1. "추가" 버튼 클릭 -> 모달 열기
+// [Focus Mode] 지도 포커스 토글
+const toggleFocus = (dayIndex: number) => {
+  if (currentFocusIndex.value === dayIndex) {
+    currentFocusIndex.value = null; // 이미 선택된 Day면 포커스 해제
+  } else {
+    currentFocusIndex.value = dayIndex; // 해당 Day 포커스 (나머지 숨김)
+  }
+};
+
+// [Modal] 장소 추가 모달 열기
 const openAddModal = (place: any) => {
   isEditingMode.value = false;
   targetPlaceForModal.value = place;
   isDetailModalOpen.value = true;
 };
 
-// 2. "장소" 클릭 -> 모달 열기 (Edit Mode)
+// 장소 클릭 시 모달 열기 (Update Mode)
 const openEditModal = (place: Place, dayIdx: number, placeIdx: number) => {
   isEditingMode.value = true;
   editingDayIndex.value = dayIdx;
   editingPlaceIndex.value = placeIdx;
-  // Clone place to avoid direct reactive mutation during edit cancel
+  // 수정 취소 시 반응형 변이가 직접 일어나지 않도록 복제본 사용
   targetPlaceForModal.value = { ...place };
   isDetailModalOpen.value = true;
 };
 
-// 3. 모달에서 "저장" 클릭 -> 실제 리스트에 추가 또는 수정
+// 모달에서 저장 클릭 시 실제 리스트에 추가 또는 수정
 const handleModalSave = (enrichedPlace: any) => {
   if (isEditingMode.value) {
     // [UPDATE]
     const day = plan.value.days[editingDayIndex.value];
     const targetPlace = day?.places[editingPlaceIndex.value];
     if (day && targetPlace) {
-       Object.assign(targetPlace, {
-         memo: enrichedPlace.memo,
-         cost: enrichedPlace.cost,
-         tags: enrichedPlace.tags
-       });
+      Object.assign(targetPlace, {
+        memo: enrichedPlace.memo,
+        cost: enrichedPlace.cost,
+        tags: enrichedPlace.tags,
+      });
     }
   } else {
     // [CREATE]
-    // Use selected Day from modal or default to current targetDayIndex
-    const destinationDayIndex = enrichedPlace.targetDayIndex !== undefined ? Number(enrichedPlace.targetDayIndex) : targetDayIndex.value;
+    // 모달에서 선택한 Day 또는 현재 타겟 Day 사용
+    const destinationDayIndex =
+      enrichedPlace.targetDayIndex !== undefined
+        ? Number(enrichedPlace.targetDayIndex)
+        : targetDayIndex.value;
 
     if (plan.value.days[destinationDayIndex]) {
       const newPlace: Place = {
@@ -255,9 +270,16 @@ const handleModalSave = (enrichedPlace: any) => {
         name: enrichedPlace.name || enrichedPlace.title,
         contentTypeId: enrichedPlace.contentTypeId || 12,
         address: enrichedPlace.address || enrichedPlace.addr1,
-        latitude: Number(enrichedPlace.latitude || enrichedPlace.y || enrichedPlace.mapy),
-        longitude: Number(enrichedPlace.longitude || enrichedPlace.x || enrichedPlace.mapx),
-        imageUrl: enrichedPlace.imageUrl || enrichedPlace.firstImage || enrichedPlace.first_image,
+        latitude: Number(
+          enrichedPlace.latitude || enrichedPlace.y || enrichedPlace.mapy
+        ),
+        longitude: Number(
+          enrichedPlace.longitude || enrichedPlace.x || enrichedPlace.mapx
+        ),
+        imageUrl:
+          enrichedPlace.imageUrl ||
+          enrichedPlace.firstImage ||
+          enrichedPlace.first_image,
         memo: enrichedPlace.memo || "",
         cost: enrichedPlace.cost || 0,
         tags: enrichedPlace.tags || [],
@@ -267,7 +289,7 @@ const handleModalSave = (enrichedPlace: any) => {
     }
   }
 
-  // Reset
+  // 초기화
   isDetailModalOpen.value = false;
   targetPlaceForModal.value = null;
   isEditingMode.value = false;
@@ -320,21 +342,22 @@ onMounted(() => {
 
 <template>
   <div class="relative w-full h-[calc(100vh-64px)] overflow-hidden bg-gray-100">
-    <!-- 1. Background Map (Full Screen) -->
+    <!-- Background Map (Full Screen) -->
     <div class="absolute inset-0 z-0">
       <KakaoMap
         :attractions="searchResults"
         :places="mapPlaces"
+        :focus-day-index="currentFocusIndex"
         class="w-full h-full"
       />
     </div>
 
-    <!-- 2. Header Overlay (Top Gradient) -->
+    <!-- Header Overlay (Top Gradient) -->
     <div
       class="absolute top-0 left-0 right-0 h-32 bg-gradient-to-b from-white/90 via-white/50 to-transparent z-10 pointer-events-none"
     ></div>
 
-    <!-- 3. Planner Editor Panel (Responsive) -->
+    <!-- Planner Editor Panel (Responsive) -->
     <!-- Desktop: Floating Left Panel / Mobile: Bottom Sheet -->
     <div
       class="z-20 flex flex-col bg-white/90 backdrop-blur-md shadow-2xl transition-all duration-300 ease-in-out border border-white/50 /* Mobile: Bottom Sheet */ fixed bottom-0 left-0 right-0 w-full rounded-t-3xl max-h-[85vh] /* Desktop: Floating Left Panel (Responsive Widths) */ md:absolute md:top-4 md:left-4 md:bottom-4 md:right-auto md:w-[360px] lg:w-[410px] 2xl:w-[480px] md:h-auto md:max-h-none md:rounded-2xl md:rounded-bl-2xl"
@@ -454,13 +477,20 @@ onMounted(() => {
             :key="dayIndex"
             class="bg-white rounded-xl border border-gray-100 shadow-sm p-4"
           >
-            <!-- Day Header -->
+            <!-- Date Headers -->
             <div
               class="flex items-center justify-between mb-4 pb-2 border-b border-gray-50"
             >
               <div class="flex items-center gap-3">
                 <span
-                  class="w-8 h-8 bg-blue-100 text-blue-600 rounded-lg flex items-center justify-center font-bold text-sm"
+                  class="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-sm cursor-pointer transition-colors"
+                  :class="
+                    currentFocusIndex === dayIndex
+                      ? 'bg-blue-500 text-white shadow-md scale-110'
+                      : 'bg-blue-100 text-blue-600 hover:bg-blue-200'
+                  "
+                  @click="toggleFocus(dayIndex)"
+                  title="지도를 이 일정에만 집중하기"
                   >{{ dayPlan.dayNumber }}</span
                 >
                 <div>
@@ -482,39 +512,41 @@ onMounted(() => {
               <button
                 v-if="plan.days.length > 1"
                 @click="deleteDay(dayIndex)"
-                class="text-gray-300 hover:text-red-500"
+                class="text-gray-400 hover:text-red-600 hover:bg-red-50 p-1 rounded-md transition-colors"
+                title="일정 삭제"
               >
                 <Trash2 class="w-4 h-4" />
               </button>
             </div>
 
-            <!-- Places -->
-            <div class="space-y-3 min-h-[50px]">
-              <draggable
-                v-model="dayPlan.places"
-                group="places"
-                item-key="id"
-                ghost-class="opacity-50"
-                animation="200"
-                handle=".drag-handle"
-              >
-                <template #item="{ element: place, index: idx }">
-                  <PlaceBlock
-                    :place="place"
-                    :index="idx"
-                    @delete="() => deletePlace(dayIndex, place.id)"
-                    @edit="openEditModal(place, dayIndex, idx)"
-                    class="mb-3 last:mb-0"
-                  />
-                </template>
-              </draggable>
+            <!-- Places List -->
+            <VueDraggable
+              v-model="dayPlan.places"
+              group="places"
+              item-key="id"
+              class="space-y-3"
+              ghost-class="ghost"
+              handle=".handle"
+              @start="drag = true"
+              @end="drag = false"
+            >
+              <template #item="{ element: place, index: placeIdx }">
+                <PlaceBlock
+                  :place="place"
+                  :index="placeIdx"
+                  @delete="() => deletePlace(dayIndex, place.id)"
+                  @edit="openEditModal(place, dayIndex, placeIdx)"
+                  class="mb-3 last:mb-0 cursor-pointer hover:shadow-md transition-all"
+                  @click="openEditModal(place, dayIndex, placeIdx)"
+                />
+              </template>
+            </VueDraggable>
 
-              <div
-                v-if="dayPlan.places.length === 0"
-                class="text-center py-4 text-gray-400 text-xs border border-dashed border-gray-200 rounded-lg"
-              >
-                장소를 추가해보세요
-              </div>
+            <div
+              v-if="dayPlan.places.length === 0"
+              class="text-center py-4 text-gray-400 text-xs border border-dashed border-gray-200 rounded-lg"
+            >
+              장소를 추가해보세요
             </div>
           </div>
 
@@ -528,7 +560,7 @@ onMounted(() => {
       </div>
     </div>
 
-    <!-- 4. Right Panel: Search & Results (Responsive Tooltip) -->
+    <!-- Right Panel: Search & Results (Responsive Tooltip) -->
     <!-- Mobile: Top Center / Desktop: Top Right Floating -->
     <div
       class="absolute z-20 flex flex-col gap-2 pointer-events-none transition-all duration-300 ease-in-out w-[90%] left-1/2 -translate-x-1/2 top-4 md:w-auto md:left-auto md:translate-x-0 md:top-4 md:right-4 md:items-end"
@@ -537,7 +569,10 @@ onMounted(() => {
       <div
         class="pointer-events-auto w-full md:w-[360px] lg:w-[440px] 2xl:w-[520px] shadow-xl rounded-xl overflow-hidden transition-all duration-300"
       >
-        <AttractionSearchForm @search="handleSearch" />
+        <AttractionSearchForm
+          @search="handleSearch"
+          @reset="searchResults = []"
+        />
       </div>
 
       <!-- Collapsed State: Show Results Button -->
@@ -610,17 +645,20 @@ onMounted(() => {
                   {{ item.addr1 }}
                 </div>
               </div>
-                    <!-- Add Button (Right Side) -->
-                    <button @click.stop="openAddModal(item)" class="ml-auto shrink-0 w-10 h-10 bg-blue-50 text-blue-600 rounded-full hover:bg-blue-500 hover:text-white transition-all flex items-center justify-center shadow-sm">
-                        <Plus class="w-5 h-5" />
-                    </button>
+              <!-- Add Button (Right Side) -->
+              <button
+                @click.stop="openAddModal(item)"
+                class="ml-auto shrink-0 w-10 h-10 bg-blue-50 text-blue-600 rounded-full hover:bg-blue-500 hover:text-white transition-all flex items-center justify-center shadow-sm"
+              >
+                <Plus class="w-5 h-5" />
+              </button>
             </div>
           </div>
         </div>
       </transition>
     </div>
 
-    <!-- 5. Scroll Navigation Controls (Remote) - Bottom Center (Absolute) -->
+    <!-- Scroll Navigation Controls (Remote) - Bottom Center (Absolute) -->
     <div
       class="hidden md:flex absolute bottom-6 left-1/2 -translate-x-1/2 z-50 items-center gap-1 bg-gray-900/90 backdrop-blur-md p-1.5 rounded-full shadow-2xl border border-white/20 hover:scale-105 transition-transform duration-200"
     >
@@ -646,7 +684,7 @@ onMounted(() => {
       </button>
     </div>
 
-    <!-- 6. Place Detail Modal -->
+    <!-- Place Detail Modal -->
     <PlaceDetailModal
       v-if="isDetailModalOpen && targetPlaceForModal"
       :place="targetPlaceForModal"
