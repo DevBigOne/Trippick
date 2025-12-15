@@ -19,7 +19,9 @@ import {
   MapPin,
   Eye,
   EyeOff,
+  Save,
 } from "lucide-vue-next";
+import { createTravelPlan, updateTravelPlan } from "../../api/planner";
 import KakaoMap from "../../components/map/KakaoMap.vue";
 import AttractionSearchForm from "../../components/map/AttractionSearchForm.vue";
 import PlaceBlock from "../../components/PlaceBlock.vue";
@@ -441,7 +443,35 @@ const handleModalSave = (enrichedPlace: any) => {
 const deletePlace = (dayIndex: number, placeId: string) => {
   const dayPlan = plan.value.days[dayIndex];
   if (!dayPlan) return;
+
+
   dayPlan.places = dayPlan.places.filter((p) => p.id !== placeId);
+};
+
+// [Save] 여행 계획 저장 (API 호출)
+const savePlan = async () => {
+  if (!plan.value.title) {
+    alert("여행 제목을 입력해주세요.");
+    return;
+  }
+
+  try {
+    const payload = { ...plan.value };
+    // API 호출
+    if (isNew) {
+      await createTravelPlan(payload);
+      alert("여행 계획이 저장되었습니다! ✈️");
+      // TODO: 저장 후 목록 페이지로 이동 or ID 할당 후 Edit 모드 전환
+    } else {
+      if (planId) {
+        await updateTravelPlan(planId, payload);
+        alert("여행 계획이 수정되었습니다! ✏️");
+      }
+    }
+  } catch (error) {
+    console.error("저장 실패:", error);
+    alert("저장에 실패했습니다. 잠시 후 다시 시도해주세요.");
+  }
 };
 
 // [UI/Image Logic]
@@ -541,7 +571,7 @@ onMounted(() => {
       </button>
 
       <!-- 패널 내용 -->
-      <div class="flex-1 overflow-y-auto p-6 scrollbar-hide pt-2 md:pt-6">
+      <div class="flex-1 overflow-y-auto p-6 scrollbar-hide pt-2 md:pt-6 pb-24">
         <!-- 커버 이미지 및 제목 영역 -->
         <div
           :class="{ 'hidden md:block': !isLeftPanelOpen }"
@@ -599,7 +629,6 @@ onMounted(() => {
             class="flex flex-wrap items-center justify-center md:justify-start gap-2 mb-4"
           >
             <TagSelector
-              mode="input"
               :selected-tags="plan.tags"
               @update:selectedTags="plan.tags = $event"
             />
@@ -736,7 +765,19 @@ onMounted(() => {
             <Plus class="w-5 h-5" /> 일정 추가
           </button>
         </div>
+
+
       </div>
+
+      <!-- 저장 버튼 (FAB: Floating Action Button) -->
+      <button
+        @click="savePlan"
+        class="absolute bottom-6 right-6 h-14 px-6 bg-blue-600 hover:bg-blue-700 text-white rounded-full font-bold shadow-2xl shadow-blue-400/50 transition-all flex items-center justify-center gap-2 active:scale-95 z-20 hover:-translate-y-1"
+        title="여행 계획 저장"
+      >
+        <Save class="w-6 h-6" />
+        <span class="hidden md:inline">저장</span>
+      </button>
     </div>
 
     <!-- 우측 패널: 검색 및 결과 (반응형 툴팁) -->
