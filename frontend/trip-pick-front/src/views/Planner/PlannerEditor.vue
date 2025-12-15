@@ -22,7 +22,7 @@ import {
   Save,
 } from "lucide-vue-next";
 import { createTravelPlan, updateTravelPlan } from "../../api/planner";
-import KakaoMap from "../../components/map/KakaoMap.vue";
+import CommonMap from "../../components/map/CommonMap.vue";
 import AttractionSearchForm from "../../components/map/AttractionSearchForm.vue";
 import PlaceBlock from "../../components/PlaceBlock.vue";
 import PlaceDetailModal from "../../components/planner/PlaceDetailModal.vue"; // Import Modal
@@ -34,6 +34,9 @@ import {
   listSidos,
   listContentTypes,
 } from "../../api/attraction";
+
+// --- Refs ---------------------------------------------
+const mapRef = ref<InstanceType<typeof CommonMap> | null>(null);
 
 // --- Route Setup --------------------------------------
 const route = useRoute();
@@ -54,7 +57,7 @@ const calculateDate = (startDate: string, dayOffset: number) => {
   date.setDate(date.getDate() + dayOffset);
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
+  const day = String(date.getDate() + 1).padStart(2, "0");
   return `${year}-${month}-${day}`;
 };
 
@@ -145,7 +148,6 @@ const targetPlaceForModal = ref<any>(null);
 // 지역 및 콘텐츠 타입 상태
 const sidos = ref<any[]>([]);
 const contentTypes = ref<any[]>([]);
-const kakaoMapRef = ref<any>(null); // 자식 컴포넌트(Map) 제어용 Ref
 
 // 에디터 및 포커스 상태
 const targetDayIndex = ref(0); // 현재 선택된 Day
@@ -494,11 +496,13 @@ const removeThumbnail = () => {
 };
 
 // [Method] 검색 결과 클릭 시 지도 마커 활성화
-const handlePlaceClick = (place: any) => {
-  // 1. 패널이 모바일 상태라면 닫아줄 수도 있음 (선택 사항)
-  // 2. 지도 마커 선택 함수 호출
-  if (kakaoMapRef.value) {
-    kakaoMapRef.value.selectMarker(place.no);
+const handlePlaceClick = (item: any) => {
+  // 1. 지도에서 해당 마커 선택 (Overlay 열기 + 이동)
+  mapRef.value?.selectMarker(item.no);
+
+  // 2. 모바일인 경우: 패널을 닫아야 지도가 보임 (UX 선택)
+  if (isMobile.value) {
+    isRightPanelOpen.value = false;
   }
 };
 
@@ -524,8 +528,8 @@ onMounted(() => {
   <div class="relative w-full h-[calc(100vh-64px)] overflow-hidden bg-gray-100">
     <!-- 배경 지도 (전체 화면) -->
     <div class="absolute inset-0 z-0">
-      <KakaoMap
-        ref="kakaoMapRef"
+      <CommonMap
+        ref="mapRef"
         :attractions="isSearchMarkersVisible ? searchResults : []"
         :places="mapPlaces"
         :focusDayIndex="currentFocusIndex"

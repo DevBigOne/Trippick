@@ -11,7 +11,7 @@ import {
   Bookmark,
   MessageCircle,
 } from "lucide-vue-next";
-import NaverMap from "../components/NaverMap.vue";
+import CommonMap from "../components/map/CommonMap.vue";
 import type { Place } from "../types/planner";
 
 const route = useRoute();
@@ -197,16 +197,7 @@ const getPlaceTypeInfo = (type: string) => {
   }
 };
 
-const mapLocations = computed(() =>
-  plan.value.places
-    .filter((place) => place.latitude && place.longitude)
-    .map((place) => ({
-      lat: place.latitude,
-      lng: place.longitude,
-      name: place.name,
-      address: place.address,
-    }))
-);
+
 
 const categoryBudgets = computed(() => {
   const categories = ["attraction", "restaurant", "accommodation", "activity"];
@@ -481,12 +472,8 @@ const categoryBudgets = computed(() => {
 
         <!-- 지도 탭 -->
         <div v-if="activeTab === 'map'">
-          <div class="bg-white rounded-lg shadow-xl overflow-hidden">
-            <NaverMap
-              :locations="mapLocations"
-              :show-search="false"
-              height="600px"
-            />
+          <div class="bg-white rounded-lg shadow-xl overflow-hidden h-[600px] relative">
+            <CommonMap :places="plan.places" :attractions="[]" />
           </div>
         </div>
 
