@@ -56,6 +56,14 @@ const initMap = () => {
   };
 
   map = new window.kakao.maps.Map(mapContainer.value, options);
+
+  // [Fix] 초기 데이터가 잇는 경우 즉시 렌더링 (상세 페이지 등 Read-Only 모드 대응)
+  if (props.places && props.places.length > 0) {
+    updatePlanMarkers(toRaw(props.places));
+  }
+  if (props.attractions && props.attractions.length > 0) {
+    updateSearchMarkers(toRaw(props.attractions), toRaw(props.places));
+  }
 };
 
 const updatePlanMarkers = (places: any[]) => {

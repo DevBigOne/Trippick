@@ -27,7 +27,11 @@ interface CommunityTravelPlan {
     avatar?: string;
   };
   thumbnailUrl?: string;
-  places: Place[];
+  days: {
+    dayNumber: number;
+    date: string;
+    places: Place[];
+  }[];
   tags: string[];
   stats: {
     views: number;
@@ -56,78 +60,96 @@ const plan = ref<CommunityTravelPlan>({
   },
   thumbnailUrl:
     "https://images.unsplash.com/photo-1654785189827-70828f7ab80a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxqZWp1JTIwaXNsYW5kJTIwYmVhY2h8ZW58MXx8fHwxNzYzMzA3ODc1fDA&ixlib=rb-4.1.0&q=80&w=1080",
-  places: [
+  days: [
     {
-      id: "1",
-      name: "성산일출봉",
-      contentId: "1",
-      contentTypeId: 12,
-      address: "제주특별자치도 서귀포시 성산읍",
-      cost: 5000,
-      memo: "일출 시간에 맞춰 방문하면 최고! 약 30분 소요",
-      tags: ["유네스코", "일출", "트레킹"],
-      latitude: 33.4589,
-      longitude: 126.9425,
+      dayNumber: 1,
+      date: "2025-11-20",
+      places: [
+        {
+          id: "1",
+          name: "성산일출봉",
+          contentId: "1",
+          contentTypeId: 12,
+          address: "제주특별자치도 서귀포시 성산읍",
+          cost: 5000,
+          memo: "일출 시간에 맞춰 방문하면 최고! 약 30분 소요",
+          tags: ["유네스코", "일출", "트레킹"],
+          latitude: 33.4589,
+          longitude: 126.9425,
+        },
+        {
+          id: "2",
+          name: "섭지코지",
+          contentId: "2",
+          contentTypeId: 12,
+          address: "제주특별자치도 서귀포시 성산읍 고성리",
+          cost: 0,
+          memo: "드라마 촬영지로 유명. 산책하기 좋음",
+          tags: ["해안", "산책", "포토스팟"],
+          latitude: 33.4249,
+          longitude: 126.9298,
+        },
+      ],
     },
     {
-      id: "2",
-      name: "섭지코지",
-      contentId: "2",
-      contentTypeId: 12,
-      address: "제주특별자치도 서귀포시 성산읍 고성리",
-      cost: 0,
-      memo: "드라마 촬영지로 유명. 산책하기 좋음",
-      tags: ["해안", "산책", "포토스팟"],
-      latitude: 33.4249,
-      longitude: 126.9298,
+      dayNumber: 2,
+      date: "2025-11-21",
+      places: [
+        {
+          id: "3",
+          name: "협재 해수욕장",
+          contentId: "3",
+          contentTypeId: 12,
+          address: "제주특별자치도 제주시 한림읍",
+          cost: 0,
+          memo: "에메랄드빛 바다와 고운 모래. 여름철 물놀이 최고!",
+          tags: ["해변", "물놀이", "포토스팟"],
+          latitude: 33.4007,
+          longitude: 126.2363,
+        },
+        {
+          id: "4",
+          name: "맛나식당",
+          contentId: "4",
+          contentTypeId: 39,
+          address: "제주특별자치도 서귀포시 성산읍",
+          cost: 35000,
+          memo: "현지인 추천 맛집! 갈치조림, 고등어조림 전문",
+          tags: ["한식", "맛집", "점심"],
+          latitude: 33.4562,
+          longitude: 126.8321,
+        },
+      ],
     },
     {
-      id: "3",
-      name: "협재 해수욕장",
-      contentId: "3",
-      contentTypeId: 12,
-      address: "제주특별자치도 제주시 한림읍",
-      cost: 0,
-      memo: "에메랄드빛 바다와 고운 모래. 여름철 물놀이 최고!",
-      tags: ["해변", "물놀이", "포토스팟"],
-      latitude: 33.4007,
-      longitude: 126.2363,
-    },
-    {
-      id: "4",
-      name: "맛나식당",
-      contentId: "4",
-      contentTypeId: 39,
-      address: "제주특별자치도 서귀포시 성산읍",
-      cost: 35000,
-      memo: "현지인 추천 맛집! 갈치조림, 고등어조림 전문",
-      tags: ["한식", "맛집", "점심"],
-      latitude: 33.4562,
-      longitude: 126.8321,
-    },
-    {
-      id: "5",
-      name: "한라산 등반",
-      contentId: "5",
-      contentTypeId: 28,
-      address: "제주특별자치도 제주시 해안동",
-      cost: 0,
-      memo: "백록담 코스 약 5시간. 사전 예약 필수!",
-      tags: ["등산", "자연", "체험"],
-      latitude: 33.3617,
-      longitude: 126.5292,
-    },
-    {
-      id: "6",
-      name: "제주 그랜드 호텔",
-      contentId: "126081",
-      contentTypeId: 32,
-      address: "제주특별자치도 제주시 노형동",
-      cost: 450000,
-      memo: "3박 기준. 오션뷰 객실. 조식 포함",
-      tags: ["호텔", "오션뷰", "조식포함"],
-      latitude: 33.489,
-      longitude: 126.4983,
+      dayNumber: 3,
+      date: "2025-11-22",
+      places: [
+        {
+          id: "5",
+          name: "한라산 등반",
+          contentId: "5",
+          contentTypeId: 12,
+          address: "제주특별자치도 제주시 해안동",
+          cost: 0,
+          memo: "백록담 코스 약 5시간. 사전 예약 필수!",
+          tags: ["등산", "자연", "체험"],
+          latitude: 33.3617,
+          longitude: 126.5292,
+        },
+        {
+          id: "6",
+          name: "제주 그랜드 호텔",
+          contentId: "126081",
+          contentTypeId: 32,
+          address: "제주특별자치도 제주시 노형동",
+          cost: 450000,
+          memo: "3박 기준. 오션뷰 객실. 조식 포함",
+          tags: ["호텔", "오션뷰", "조식포함"],
+          latitude: 33.489,
+          longitude: 126.4983,
+        },
+      ],
     },
   ],
   tags: ["제주도", "가족여행", "힐링", "3박4일", "자연", "맛집"],
@@ -141,8 +163,18 @@ const plan = ref<CommunityTravelPlan>({
   updatedAt: "2025-11-15",
 });
 
+// [Computed] Flattened places for Map and Budget
+const allPlaces = computed(() => {
+  return plan.value.days.flatMap((day, index) =>
+    day.places.map((place) => ({
+      ...place,
+      dayIndex: index, // Add dayIndex for map coloring
+    }))
+  );
+});
+
 const totalBudget = computed(() =>
-  plan.value.places.reduce((sum, place) => sum + (place.cost || 0), 0)
+  allPlaces.value.reduce((sum, place) => sum + (place.cost || 0), 0)
 );
 
 const handleLike = () => {
@@ -203,7 +235,7 @@ const categoryBudgets = computed(() => {
   const categories = ["attraction", "restaurant", "accommodation", "activity"];
   return categories
     .map((type) => {
-      const categoryPlaces = plan.value.places.filter(
+      const categoryPlaces = allPlaces.value.filter(
         (p) => getPlaceType(p.contentTypeId) === type
       );
       if (categoryPlaces.length === 0) return null;
@@ -392,7 +424,7 @@ const categoryBudgets = computed(() => {
           >
             {{
               tab === "places"
-                ? `장소 목록 (${plan.places.length})`
+                ? `장소 목록 (${allPlaces.length})`
                 : tab === "map"
                 ? "지도로 보기"
                 : "예산 상세"
@@ -400,70 +432,86 @@ const categoryBudgets = computed(() => {
           </button>
         </div>
 
-        <!-- 장소 목록 탭 -->
-        <div v-if="activeTab === 'places'" class="space-y-4">
+        <!-- 장소 목록 탭 (Accordion Style) -->
+        <div v-if="activeTab === 'places'" class="space-y-6">
           <div
-            v-for="(place, index) in plan.places"
-            :key="place.id"
-            class="bg-white rounded-lg shadow-md hover:shadow-lg transition-all p-6"
+            v-for="(day, dayIndex) in plan.days"
+            :key="day.dayNumber"
+            class="bg-white rounded-xl shadow-md overflow-hidden border border-gray-100"
           >
-            <div class="flex items-start gap-4">
-              <!-- 순서 번호 -->
-              <div
-                class="flex-shrink-0 w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white shadow-lg"
-              >
-                <span class="text-xl font-bold">{{ index + 1 }}</span>
+            <!-- Day Header -->
+            <div class="px-6 py-4 bg-gray-50 border-b border-gray-100 flex items-center justify-between">
+              <div>
+                <h3 class="text-lg font-bold text-gray-900">
+                  Day {{ day.dayNumber }}
+                </h3>
+                <p class="text-sm text-gray-500">{{ day.date }}</p>
               </div>
+              <span class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">
+                {{ day.places.length }}개 장소
+              </span>
+            </div>
 
-              <div class="flex-1">
-                <div class="flex items-start justify-between mb-3">
-                  <div>
-                    <div class="flex items-center gap-2 mb-2">
-                      <h3 class="text-xl font-semibold">{{ place.name }}</h3>
+            <!-- Places List -->
+            <div class="divide-y divide-gray-100">
+              <div
+                v-for="(place, index) in day.places"
+                :key="place.id"
+                class="p-6 hover:bg-gray-50/50 transition-colors"
+              >
+                <div class="flex items-start gap-4">
+                  <!-- 순서 번호 -->
+                  <div
+                    class="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-md"
+                    :class="dayIndex === 0 ? 'bg-red-500' : dayIndex === 1 ? 'bg-blue-500' : dayIndex === 2 ? 'bg-emerald-500' : 'bg-purple-500'"
+                  >
+                    <span>{{ index + 1 }}</span>
+                  </div>
+
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-start justify-between mb-2">
+                      <div>
+                        <div class="flex items-center gap-2 mb-1">
+                          <h4 class="text-lg font-semibold truncate">{{ place.name }}</h4>
+                          <span
+                            class="text-[10px] px-1.5 py-0.5 rounded border"
+                            :class="
+                              getPlaceTypeInfo(getPlaceType(place.contentTypeId)).color
+                            "
+                          >
+                            {{
+                              getPlaceTypeInfo(getPlaceType(place.contentTypeId)).label
+                            }}
+                          </span>
+                        </div>
+                        <div class="flex items-center gap-1 text-gray-500 text-sm">
+                          <MapPin class="w-3.5 h-3.5" />
+                          <span class="truncate">{{ place.address }}</span>
+                        </div>
+                      </div>
+                      <div class="text-right flex-shrink-0 ml-4">
+                        <div class="text-lg font-bold text-gray-900">
+                          ₩{{ (place.cost || 0).toLocaleString() }}
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- 메모 -->
+                    <div v-if="place.memo" class="bg-gray-50 rounded p-3 text-sm text-gray-600 mt-3">
+                      {{ place.memo }}
+                    </div>
+
+                    <!-- 태그 -->
+                    <div v-if="place.tags.length > 0" class="flex flex-wrap gap-1 mt-3">
                       <span
-                        class="text-xs px-2 py-0.5 rounded flex items-center gap-1"
-                        :class="
-                          getPlaceTypeInfo(getPlaceType(place.contentTypeId))
-                            .color
-                        "
+                        v-for="tag in place.tags"
+                        :key="tag"
+                        class="text-[10px] px-2 py-0.5 bg-gray-100 text-gray-600 rounded-full"
                       >
-                        {{
-                          getPlaceTypeInfo(getPlaceType(place.contentTypeId))
-                            .icon
-                        }}
-                        {{
-                          getPlaceTypeInfo(getPlaceType(place.contentTypeId))
-                            .label
-                        }}
+                        #{{ tag }}
                       </span>
                     </div>
-                    <div class="flex items-center gap-2 text-gray-600 text-sm">
-                      <MapPin class="w-4 h-4" />
-                      <span>{{ place.address }}</span>
-                    </div>
                   </div>
-                  <div class="text-right">
-                    <div class="text-2xl text-purple-600 mb-1 font-bold">
-                      ₩{{ (place.cost || 0).toLocaleString() }}
-                    </div>
-                    <div class="text-xs text-gray-500">예상 비용</div>
-                  </div>
-                </div>
-
-                <!-- 메모 -->
-                <div v-if="place.memo" class="bg-gray-50 rounded-lg p-4 mb-3">
-                  <p class="text-sm text-gray-700">💡 {{ place.memo }}</p>
-                </div>
-
-                <!-- 태그 -->
-                <div v-if="place.tags.length > 0" class="flex flex-wrap gap-1">
-                  <span
-                    v-for="tag in place.tags"
-                    :key="tag"
-                    class="border border-gray-200 text-gray-600 text-xs px-2 py-0.5 rounded-full"
-                  >
-                    #{{ tag }}
-                  </span>
                 </div>
               </div>
             </div>
@@ -473,7 +521,7 @@ const categoryBudgets = computed(() => {
         <!-- 지도 탭 -->
         <div v-if="activeTab === 'map'">
           <div class="bg-white rounded-lg shadow-xl overflow-hidden h-[600px] relative">
-            <CommonMap :places="plan.places" :attractions="[]" />
+            <CommonMap :places="allPlaces" :attractions="[]" />
           </div>
         </div>
 
