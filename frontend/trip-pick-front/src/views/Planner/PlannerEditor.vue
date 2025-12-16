@@ -2,7 +2,7 @@
 <script setup lang="ts">
 // --- Imports ------------------------------------------
 import { ref, computed, onMounted, onUnmounted, watch } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import {
   Plus,
   Trash2,
@@ -40,6 +40,7 @@ const mapRef = ref<InstanceType<typeof CommonMap> | null>(null);
 
 // --- Route Setup --------------------------------------
 const route = useRoute();
+const router = useRouter();
 const planId = route.params.id as string;
 const isNew = planId === "new";
 
@@ -177,6 +178,16 @@ const mapPlaces = computed(() => {
       dayIndex: index,
     }))
   );
+});
+
+// 총 비용 자동 계산 (Computed)
+const calculatedTotalCost = computed(() => {
+  return plan.value.days.reduce((total, day) => {
+    return (
+      total +
+      day.places.reduce((dayTotal, place) => dayTotal + (place.cost || 0), 0)
+    );
+  }, 0);
 });
 
 // --- Methods ----------------------------------------
@@ -458,16 +469,19 @@ const savePlan = async () => {
   }
 
   try {
+    // 저장 전 총 비용 최신화
+    plan.value.totalCost = calculatedTotalCost.value;
     const payload = { ...plan.value };
     // API 호출
     if (isNew) {
       await createTravelPlan(payload);
-      alert("여행 계획이 저장되었습니다! ✈️");
-      // TODO: 저장 후 목록 페이지로 이동 or ID 할당 후 Edit 모드 전환
+      alert("여행 계획이 저장되었습니다.");
+      router.push("/planner");
     } else {
       if (planId) {
         await updateTravelPlan(planId, payload);
-        alert("여행 계획이 수정되었습니다! ✏️");
+        alert("여행 계획이 수정되었습니다.");
+        router.push("/planner");
       }
     }
   } catch (error) {
@@ -629,6 +643,16 @@ onMounted(() => {
             />
           </div>
 
+          <!-- 여행 설명 -->
+          <div class="flex items-center justify-center md:block mb-4">
+            <textarea
+              v-model="plan.description"
+              placeholder="이 여행에 대한 간단한 설명을 남겨주세요."
+              class="w-full bg-gray-50 border border-gray-100 rounded-xl p-3 text-gray-700 hover:bg-white hover:border-gray-200 focus:bg-white focus:border-blue-300 focus:ring-4 focus:ring-blue-50/50 focus:outline-none placeholder-gray-400 resize-none text-center md:text-left text-sm transition-all duration-200 shadow-sm"
+              rows="2"
+            ></textarea>
+          </div>
+
           <div
             class="flex flex-wrap items-center justify-center md:justify-start gap-2 mb-4"
           >
@@ -649,7 +673,7 @@ onMounted(() => {
             <div class="w-px h-3 bg-gray-300"></div>
             <div class="flex items-center gap-1">
               <span class="font-bold text-green-600">₩</span>
-              <span>{{ (plan.totalCost / 10000).toFixed(0) }}만원</span>
+              <span>{{ calculatedTotalCost.toLocaleString() }}원</span>
             </div>
           </div>
         </div>

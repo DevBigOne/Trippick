@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.trippick.mapper.PlannerMapper">
+
+	<!-- 여행 계획 저장 -->
+	<insert id="insertTravelPlan" parameterType="com.trippick.dto.request.TravelPlanRequest"
+			useGeneratedKeys="true" keyProperty="id">
+		INSERT INTO travel_plans (
+			user_id, title, description, start_date, end_date, total_cost, tags
+		) VALUES (
+			#{userId}, #{title}, #{description}, #{startDate}, #{endDate}, #{totalCost},
+			#{tags, typeHandler=com.trippick.handler.JsonTypeHandler}
+		)
+	</insert>
+
+	<!-- 여행 일자 저장 -->
+	<insert id="insertPlanDays">
+		INSERT INTO plan_days (plan_id, day_number, date, title)
+		VALUES
+		<foreach collection="days" item="day" separator=",">
+			(#{planId}, #{day.dayNumber}, #{day.date}, #{day.title})
+		</foreach>
+	</insert>
+
+	<!-- 여행 장소 저장 -->
+	<insert id="insertPlanPlaces" parameterType="map">
+		INSERT INTO plan_places (plan_id, day_number, attraction_id, order_index, memo, cost)
+		VALUES
+		<foreach collection="places" item="place" separator="," index="index">
+			(#{planId}, #{dayNumber}, #{place.attractionId}, #{index}, #{place.memo}, #{place.cost})
+		</foreach>
+	</insert>
+
+</mapper>

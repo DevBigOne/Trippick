@@ -90,6 +90,7 @@ CREATE TABLE IF NOT EXISTS `trip_pick`.`attractions` (
   `homepage` VARCHAR(1000) NULL DEFAULT NULL COMMENT '홈페이지',
   `overview` VARCHAR(10000) NULL DEFAULT NULL COMMENT '설명',
   PRIMARY KEY (`no`),
+  UNIQUE KEY `uk_content_id` (`content_id`),
   INDEX `attractions_typeid_to_types_typeid_fk_idx` (`content_type_id` ASC) VISIBLE,
   INDEX `attractions_sido_to_sidos_code_fk_idx` (`sido_code` ASC) VISIBLE,
   INDEX `attractions_sigungu_to_guguns_gugun_fk_idx` (`gugun_code` ASC) VISIBLE,
