@@ -3,9 +3,14 @@ package com.trippick.service;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.TransactionCallbackWithoutResult;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -25,6 +30,7 @@ public class TourApiService {
 	// https://www.data.go.kr/tcs/dss/selectApiDataDetailView.do?publicDataPk=15101578#/
 	
 	private final AttractionMapper attractionMapper;
+	private final PlatformTransactionManager transactionManager;
 	
 	@Value("${tour.api.key}")
 	private String serviceKey;
@@ -34,12 +40,15 @@ public class TourApiService {
 	
 	private String encodedKey;
 	private RestClient restClient;
+	// 트랜잭션 템플릿
+	private TransactionTemplate transactionTemplate;
 	
 	@PostConstruct
 	public void init() {
 		// Decoding 키를 받아서 코드에서 직접 인코딩 (한국관광공사_국문 관광정보 서비스_GW 매뉴얼 준수)
 		this.encodedKey = URLEncoder.encode(serviceKey, StandardCharsets.UTF_8);
 		this.restClient = RestClient.create();
+		this.transactionTemplate = new TransactionTemplate(transactionManager);
 	}
 	
 	
@@ -47,6 +56,8 @@ public class TourApiService {
 	public void fetchAndSaveAttractions() {
 		// 선행 처리: 지역 코드 동기화
 		syncAreaCodes();
+		// 선행 처리: 콘텐츠 타입 동기화
+		syncContentTypes();
 		
 		log.info("공공데이터 동기화 시작...");
 		
@@ -85,14 +96,24 @@ public class TourApiService {
 						log.info("전체 데이터 개수: {}개)", totalCount);
 					}
 					
-					for (TourApiResponse.Item item : response.getResponse().getBody().getItems().getItem()) {
-						// DB에 저장 (Upsert)
-						try {
-							attractionMapper.upsertAttraction(item);
-						} catch (Exception e) {
-							log.error("데이터 저장 실패 (Title: {}): {}", item.getTitle(), e.getMessage());
-						}
-					}
+					List<TourApiResponse.Item> items = response.getResponse().getBody().getItems().getItem();
+
+                    // TransactionTemplate을 사용하여 1000개의 저장을 하나의 트랜잭션으로 묶음
+                    // 커넥션을 1번만 열고 닫으므로 'CannotGetJdbcConnectionException' 방지
+                    transactionTemplate.execute(new TransactionCallbackWithoutResult() {
+                        @Override
+                        protected void doInTransactionWithoutResult(TransactionStatus status) {
+                            for (TourApiResponse.Item item : items) {
+                                try {
+                                	// DB 저장
+                                    // 이 루프 안의 모든 DB 작업은 하나의 커넥션을 공유함
+                                    attractionMapper.upsertAttraction(item);
+                                } catch (Exception e) {
+                                    log.error("데이터 저장 실패 (Title: {}): {}", item.getTitle(), e.getMessage());
+                                }
+                            }
+                        }
+                    });
 					
 					log.info("{}페이지 저장 완료 ({}개)", pageNo, response.getResponse().getBody().getItems().getItem().size());
 					
@@ -137,7 +158,10 @@ public class TourApiService {
 					.build(true)
 					.toUri();
 			
-			TourApiResponse sidoResponse = restClient.get().uri(sidoUri).retrieve().body(TourApiResponse.class);
+			TourApiResponse sidoResponse = restClient.get()
+					.uri(sidoUri)
+					.retrieve()
+					.body(TourApiResponse.class);
 			
 			if (sidoResponse != null && sidoResponse.getResponse().getBody().getItems().getItem() != null) {
 				for (TourApiResponse.Item sido : sidoResponse.getResponse().getBody().getItems().getItem()) {
@@ -162,7 +186,10 @@ public class TourApiService {
 							.toUri();
 					
 					try {
-						TourApiResponse gugunResponse = restClient.get().uri(gugunUri).retrieve().body(TourApiResponse.class);
+						TourApiResponse gugunResponse = restClient.get()
+								.uri(gugunUri)
+								.retrieve()
+								.body(TourApiResponse.class);
 						
 						if (gugunResponse != null && gugunResponse.getResponse().getBody().getItems().getItem() != null) {
 							for (TourApiResponse.Item gugun : gugunResponse.getResponse().getBody().getItems().getItem()) {
@@ -185,4 +212,35 @@ public class TourApiService {
 		}
 	}
 	
+	
+	public void syncContentTypes() {
+		log.info("콘텐츠 타입 동기화 시작...");
+		
+		// TourAPI 4.3 표준 ContentTypeId (총 8개)
+		// 12:관광지, 14:문화시설, 15:행사/공연/축제, 25:여행코스, 28:레포츠, 32:숙박, 38:쇼핑, 39:음식점
+		int[] codes = {12, 14, 15, 25, 28, 32, 38, 39};
+		String[] names = {"관광지", "문화시설", "행사/공연/축제", "여행코스", "레포츠", "숙박", "쇼핑", "음식점"};
+		
+		try {
+			for (int i = 0; i < codes.length; i++) {
+				// Mapper가 TourApiResponse.Item을 요구하므로 빈 객체를 만들어 값만 채워줍니다
+				TourApiResponse.Item item = new TourApiResponse.Item();
+				item.setCode(codes[i]);
+				item.setName(names[i]);
+				
+				try {	
+					// DB 저장 (Upsert)
+					attractionMapper.upsertContentType(item);
+					log.info("콘텐츠 타입 저장: {} ({})", item.getName(), item.getCode());
+				} catch (Exception e) {
+					log.error("콘텐츠 타입 저장 실패 (Code: {}): {}", item.getCode(), e.getMessage());
+				}
+			}
+			
+			log.info("콘텐츠 타입 동기화 완료.");
+			
+		} catch (Exception e) {
+			log.error("콘텐츠 타입 동기화 중 에러 발생: {}", e.getMessage());
+		}
+	}
 }

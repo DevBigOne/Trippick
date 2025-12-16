@@ -6,7 +6,7 @@
 	<select id="searchAttractions"
 		parameterType="com.trippick.dto.request.AttractionSearchRequest"
 		resultType="com.trippick.dto.response.AttractionResponse">
-		SELECT 
+		SELECT
 			no,
 			title,
 			addr1,
@@ -18,10 +18,10 @@
 		FROM attractions
 		<where>
 			<if test="sidoCode != null">
-				AND area_code = #{sidoCode}
+				AND sido_code = #{sidoCode}
 			</if>
 			<if test="gugunCode != null">
-				AND si_gun_gu_code = #{gugunCode}
+				AND gugun_code = #{gugunCode}
 			</if>
 			<if test="contentTypeId != null">
 				AND content_type_id = #{contentTypeId}
@@ -32,11 +32,11 @@
 		</where>
 		LIMIT 100
 	</select>
-	
+
 	<!-- 공공데이터 Upsert -->
 	<insert id="upsertAttraction" parameterType="com.trippick.dto.response.TourApiResponse$Item">
 		INSERT INTO attractions (
-			content_id, title, content_type_id, area_code, si_gun_gu_code,
+			content_id, title, content_type_id, sido_code, gugun_code,
 			first_image1, first_image2, map_level, latitude, longitude, tel, addr1, addr2
 		) VALUES (
 			#{contentId}, #{title}, #{contentTypeId}, #{areaCode}, #{siGunGuCode},
@@ -46,8 +46,8 @@
 		ON DUPLICATE KEY UPDATE
 			title = #{title},
 			content_type_id = #{contentTypeId},
-			area_code = #{areaCode},
-			si_gun_gu_code = #{siGunGuCode},
+			sido_code = #{areaCode},
+			gugun_code = #{siGunGuCode},
 			first_image1 = #{firstImage1},
 			first_image2 = #{firstImage2},
 			map_level = #{mapLevel},
@@ -57,7 +57,7 @@
 			addr1 = #{addr1},
 			addr2 = #{addr2}
 	</insert>
-	
+
 	<!-- 시도 정보 Upsert -->
 	<insert id="upsertSido" parameterType="com.trippick.dto.response.TourApiResponse$Item">
 		INSERT INTO sidos (sido_code, sido_name)
@@ -65,7 +65,7 @@
 		ON DUPLICATE KEY UPDATE
 			sido_name = #{name}
 	</insert>
-	
+
 	<!-- 구군 정보 Upsert -->
 	<insert id="upsertGugun">
 		INSERT INTO guguns (sido_code, gugun_code, gugun_name)
@@ -74,13 +74,21 @@
 			gugun_name = #{item.name}
 	</insert>
 	
+	<!-- 콘텐츠 타입 정보 Upsert -->
+	<insert id="upsertContentType" parameterType="com.trippick.dto.response.TourApiResponse$Item">
+		INSERT INTO content_types (content_type_id, content_type_name)
+		VALUES (#{code}, #{name})
+		ON DUPLICATE KEY
+		UPDATE content_type_name = #{name}
+	</insert>
+
 	<!-- 시도 목록 조회 -->
 	<select id="selectSidos" resultType="com.trippick.dto.response.SidoResponse">
 		SELECT sido_code as code, sido_name as name
 		FROM sidos
 		ORDER BY sido_code
 	</select>
-	
+
 	<!-- 구군 목록 조회 -->
 	<select id="selectGuguns" parameterType="int" resultType="com.trippick.dto.response.GugunResponse">
 		SELECT gugun_code as code, gugun_name as name
@@ -88,11 +96,11 @@
 		WHERE sido_code = #{sidoCode}
 		ORDER BY gugun_name
 	</select>
-	
-	<!-- 관광지 타입 목록 조회 -->
+
+	<!-- 콘텐츠 타입 목록 조회 -->
 	<select id="selectContentTypes" resultType="com.trippick.dto.response.ContentTypeResponse">
 		SELECT content_type_id as id, content_type_name as name
-		FROM contenttypes
+		FROM content_types
 		ORDER BY content_type_id
 	</select>
 </mapper>

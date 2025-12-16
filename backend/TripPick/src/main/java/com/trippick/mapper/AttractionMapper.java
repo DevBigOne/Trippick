@@ -26,12 +26,15 @@ public interface AttractionMapper {
 	// 구군 정보 저장
 	void upsertGugun(@Param("sidoCode") Integer sidoCode, TourApiResponse.Item item);
 	
+	// 콘텐츠 타입 정보 저장
+	void upsertContentType(TourApiResponse.Item item);
+	
 	// 시도 정보 조회
 	List<SidoResponse> selectSidos();
 	
 	// 구군 정보 조회
 	List<GugunResponse> selectGuguns(int sidoCode);
 	
-	// 관광지 타입 목록 조회
+	// 콘텐츠 타입 목록 조회
 	List<ContentTypeResponse> selectContentTypes();
 }
