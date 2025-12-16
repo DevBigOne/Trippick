@@ -61,6 +61,10 @@ const handleCreateNew = () => {
   router.push("/planner/new");
 };
 
+const handleViewPlan = (planId: string) => {
+  router.push(`/plans/${planId}`);
+};
+
 const handleSelectPlan = (planId: string) => {
   router.push(`/planner/${planId}`);
 };
@@ -124,7 +128,7 @@ const handleSelectPlan = (planId: string) => {
           v-for="plan in myPlans"
           :key="plan.id"
           class="group bg-white rounded-lg border border-gray-200 shadow-md overflow-hidden hover:shadow-xl transition-all hover:-translate-y-1 cursor-pointer"
-          @click="plan.id && handleSelectPlan(plan.id)"
+          @click="plan.id && handleViewPlan(plan.id)"
         >
           <!-- 썸네일 -->
           <div

@@ -260,7 +260,7 @@ const clearAllTags = () => {
 };
 
 const handleViewDetail = (planId: string) => {
-  router.push(`/community/${planId}`);
+  router.push(`/plans/${planId}`);
 };
 
 const handleForkPlan = (e: Event, planId: string) => {
