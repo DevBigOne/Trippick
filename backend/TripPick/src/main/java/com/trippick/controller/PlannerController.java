@@ -21,7 +21,9 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/plans")
 @RequiredArgsConstructor
@@ -41,7 +43,7 @@ public class PlannerController {
 			return ResponseEntity.ok()
 					.body(Map.of("status", "success", "message", "여행 계획이 저장되었습니다."));
 		} catch (Exception e) {
-			e.printStackTrace();
+			log.error("여행 계획 저장 실패", e);
 			return ResponseEntity.internalServerError()
 					.body(Map.of("status", "error", "message", e.getMessage()));
 		}
@@ -61,7 +63,7 @@ public class PlannerController {
 			List<TravelPlanResponse> plans = plannerService.getMyTravelPlans(userId);
 			return ResponseEntity.ok(plans);
 		} catch (Exception e) {
-			e.printStackTrace();
+			log.error("내 여행 계획 조회 실패", e);
 			return ResponseEntity.internalServerError().build();
 		}
 	}
@@ -81,7 +83,7 @@ public class PlannerController {
 			}
 			return ResponseEntity.ok(detail);
 		} catch (Exception e) {
-			e.printStackTrace();
+			log.error("여행 계획 상세 조회 실패", e);
 			return ResponseEntity.internalServerError().build();
 		}
 	}

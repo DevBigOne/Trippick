@@ -77,13 +77,13 @@ onMounted(() => {
   fetchDetail();
 });
 
-// [Computed] Flattened places for Map and Budget
+// [Computed] 지도 표시 및 예산 계산을 위한 장소 목록 평탄화 (Flatten)
 const allPlaces = computed(() => {
   if (!plan.value) return [];
   return plan.value.days.flatMap((day, index) =>
     day.places.map((place) => ({
       ...place,
-      dayIndex: index, // Add dayIndex for map coloring
+      dayIndex: index, // 지도 색상 구분을 위한 dayIndex 추가
     }))
   );
 });

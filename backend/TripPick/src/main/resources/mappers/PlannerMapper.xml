@@ -108,17 +108,17 @@
 	<!-- 상세 조회 쿼리 -->
 	<select id="selectTravelPlanDetail" parameterType="long" resultMap="TravelPlanDetailMap">
 		SELECT
-			/* Plan Info */
+			/* 여행 계획 정보 */
 			tp.id AS plan_id, tp.user_id, tp.title AS plan_title, tp.description AS plan_desc,
 			tp.thumbnail_url, tp.start_date, tp.end_date, tp.total_cost, tp.tags AS plan_tags, tp.created_at,
 
-			/* Day Info */
+			/* 일자 정보 */
 			pd.id AS day_id, pd.day_number, pd.date AS day_date, pd.title AS day_title,
 
-			/* Place Info */
+			/* 장소 정보 */
 			pp.id AS place_id, pp.attraction_id, pp.memo AS place_memo, pp.cost AS place_cost, pp.order_index, pp.tags AS place_tags,
 
-			/* Attraction Info (For Display) */
+			/* 관광지 정보 (화면 표시용) */
 			a.title AS place_title, a.content_type_id, a.addr1, a.latitude, a.longitude, a.first_image1 AS first_image
 
 		FROM travel_plans tp
@@ -144,14 +144,14 @@
 		<result property="tags" column="plan_tags" typeHandler="com.trippick.handler.JsonTypeHandler" />
 		<result property="createdAt" column="created_at" />
 
-		<!-- Collection: Days (1:N) -->
+		<!-- 일자 목록 (1:N) -->
 		<collection property="days" ofType="com.trippick.dto.response.TravelPlanDetailResponse$PlanDayResponse">
 			<id property="id" column="day_id" />
 			<result property="dayNumber" column="day_number" />
 			<result property="date" column="day_date" />
 			<result property="title" column="day_title" />
 
-			<!-- Collection: Places (1:N) -->
+			<!-- 장소 목록 (1:N) -->
 			<collection property="places" ofType="com.trippick.dto.response.TravelPlanDetailResponse$PlanPlaceResponse">
 				<id property="id" column="place_id" />
 				<result property="attractionId" column="attraction_id" />

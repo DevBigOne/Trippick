@@ -9,19 +9,19 @@
 import { onMounted, watch, toRaw, ref } from "vue";
 
 // [Type Definition] Kakao Map 타입 정의 (간소화)
-declare global {
+ declare global {
   interface Window {
     kakao: any;
   }
 }
-// [Props]
+// [Props] 프롭스 정의
 const props = defineProps<{
   attractions: any[]; // 검색 결과 (Pin Marker)
   places?: any[]; // 내 일정 (Numbered Marker + Polyline)
   focusDayIndex?: number | null; // Focus Mode: 특정 Day만 보기 (null=전체)
 }>();
 
-// [State]
+// [State] 상태 변수
 const mapContainer = ref<HTMLElement | null>(null);
 // Day별 색상 팔레트 (Tailwind CSS)
 const DAY_COLORS = [
@@ -37,7 +37,7 @@ const DAY_COLORS = [
   "#14B8A6", // Teal (Day 10)
 ];
 
-// [State] Map Objects
+// [State] 지도 객체 및 마커 관리
 let map: any = null;
 let planMarkers: any[] = [];
 let searchMarkers: any[] = [];
@@ -210,11 +210,11 @@ const updateSearchMarkers = (attractions: any[], latestPlaces?: any[]) => {
       if (!planId || !searchId) return false;
 
       // 문자열로 변환하여 비교 (Type Mismatch 방지)
-      // 1. ID 비교 (우선순위)
+      // ID 비교 (우선순위)
       const idMatch = String(planId) === String(searchId);
       if (idMatch) return true;
 
-      // 2. 좌표 비교 (Fallback: ID가 다를 경우 위치로 판단)
+      // 좌표 비교 (Fallback: ID가 다를 경우 위치로 판단)
       // 소수점 오차를 무시하기 위해 일정 수준 이하의 차이는 같은 장소로 간주
       const latDiff = Math.abs(planPlace.latitude - place.latitude);
       const lngDiff = Math.abs(planPlace.longitude - place.longitude);
@@ -259,12 +259,12 @@ const updateSearchMarkers = (attractions: any[], latestPlaces?: any[]) => {
 
 // [Methods] 커스텀 오버레이 열기
 const openOverlay = (place: any, marker: any) => {
-  // 1. 기존 오버레이 닫기
+  // 기존 오버레이 닫기
   if (activeOverlay) {
     activeOverlay.setMap(null);
   }
 
-  // 2. 오버레이 컨텐츠 생성 (HTML Element)
+  // 오버레이 컨텐츠 생성 (HTML Element)
   const content = document.createElement("div");
   content.className =
     "relative bg-white rounded-xl shadow-xl border border-gray-200 w-64 p-3 z-50 animate-fade-in-up transform transition-all duration-200 ease-out";
@@ -340,7 +340,7 @@ const openOverlay = (place: any, marker: any) => {
     "absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-white rotate-45 border-b border-r border-gray-200";
   content.appendChild(tail);
 
-  // 3. 오버레이 생성 및 표시
+  // 오버레이 생성 및 표시
   const overlay = new window.kakao.maps.CustomOverlay({
     content: content,
     map: map,
@@ -376,7 +376,7 @@ const updateVisibility = () => {
 
   const currentFocus = props.focusDayIndex;
 
-  // 1. 마커 필터링
+  // 마커 필터링
   planMarkers.forEach((marker: any) => {
     // null(전체)이거나 해당 Day와 일치하면 표시
     if (
@@ -390,7 +390,7 @@ const updateVisibility = () => {
     }
   });
 
-  // 2. 경로(Polyline) 필터링
+  // 경로(Polyline) 필터링
   planPolylines.forEach((line, dayIndex) => {
     if (
       currentFocus === undefined ||
@@ -404,8 +404,8 @@ const updateVisibility = () => {
   });
 };
 
-// [Watchers]
-// 1. attractions prop이 변경되면 검색 마커 다시 그리기
+// [Watchers] 감시자 정의
+// attractions prop이 변경되면 검색 마커 다시 그리기
 watch(
   () => props.attractions,
   (newVal) => {
@@ -416,7 +416,7 @@ watch(
   { deep: true }
 );
 
-// 2. places prop이 변경되면 계획 마커 및 경로 다시 그리기
+// places prop이 변경되면 계획 마커 및 경로 다시 그리기
 watch(
   () => props.places,
   (newVal) => {
@@ -439,7 +439,7 @@ watch(
   { deep: true }
 );
 
-// 3. focusDayIndex prop이 변경되면 가시성 업데이트
+// focusDayIndex prop이 변경되면 가시성 업데이트
 watch(
   () => props.focusDayIndex,
   () => {
@@ -447,7 +447,7 @@ watch(
   }
 );
 
-// [Lifecycle]
+// [Lifecycle] 라이프사이클 훅
 onMounted(() => {
   const apiKey = import.meta.env.VITE_KAKAO_MAP_API_KEY;
 
@@ -465,7 +465,7 @@ onMounted(() => {
 });
 
 
-// [Expose] 부모 컴포넌트에서 호출 가능한 메서드 (목록 클릭 시 연동)
+// [Expose] 외부 노출 메서드
 const selectMarker = (contentId: string) => {
   const targetMarker = searchMarkers.find(
     (m: any) => m.contentId === String(contentId)
