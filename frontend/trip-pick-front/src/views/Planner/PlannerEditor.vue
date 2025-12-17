@@ -20,6 +20,7 @@ import {
   Eye,
   EyeOff,
   Save,
+  Zap,
 } from "lucide-vue-next";
 import { createTravelPlan, updateTravelPlan } from "../../api/planner";
 import CommonMap from "../../components/map/CommonMap.vue";
@@ -529,13 +530,47 @@ const removeThumbnail = () => {
 
 // [Method] 검색 결과 클릭 시 지도 마커 활성화
 const handlePlaceClick = (item: any) => {
-  // 1. 지도에서 해당 마커 선택 (Overlay 열기 + 이동)
+  // 지도에서 해당 마커 선택 (Overlay 열기 + 이동)
   mapRef.value?.selectMarker(item.no);
 
-  // 2. 모바일인 경우: 패널을 닫아야 지도가 보임 (UX 선택)
+  // 모바일인 경우: 패널을 닫아야 지도가 보임 (UX 선택)
   if (isMobile.value) {
     isRightPanelOpen.value = false;
   }
+};
+
+// [Quick Add] 장소 바로 추가 로직
+const handleQuickAdd = (item: any) => {
+  // 타겟 Day 결정 (현재 포커스된 Day 우선)
+  let targetIdx = 0;
+  if (currentFocusIndex.value !== null) {
+    targetIdx = currentFocusIndex.value;
+  } else if (expandedDayIndex.value !== null) {
+    targetIdx = expandedDayIndex.value;
+  }
+
+  // Day 존재 여부 확인
+  const targetDay = plan.value.days[targetIdx];
+  if (!targetDay) return;
+
+  // Place 객체 생성 (기본값 매핑)
+  const newPlace: Place = {
+    id: Date.now().toString(),
+    contentId: item.contentId || item.no,
+    name: item.title,
+    contentTypeId: item.contentTypeId || 12,
+    address: item.addr1,
+    latitude: Number(item.latitude || item.mapy),
+    longitude: Number(item.longitude || item.mapx),
+    imageUrl: item.firstImage || item.first_image,
+    memo: "", // 기본값
+    cost: 0, // 기본값
+    tags: [], // 기본값
+  };
+
+  // 추가 및 패널 열기
+  targetDay.places.push(newPlace);
+  if (!isLeftPanelOpen.value) isLeftPanelOpen.value = true;
 };
 
 // --- Lifecycle ---------------------------------------
@@ -916,24 +951,37 @@ onMounted(() => {
                   {{ item.addr1 }}
                 </div>
               </div>
-              <!-- Add Button (Right Side) -->
-              <button
-                @click.stop="openAddModal(item)"
-                class="ml-auto shrink-0 w-10 h-10 bg-blue-50 text-blue-600 rounded-full hover:bg-blue-500 hover:text-white transition-all flex items-center justify-center shadow-sm"
-              >
-                <Plus class="w-5 h-5" />
-              </button>
+              <!-- 추가 버튼 (우측) -->
+              <div class="ml-auto shrink-0 flex items-center gap-1">
+                <!-- 장소 바로 담기 버튼 -->
+                <button
+                  @click.stop="handleQuickAdd(item)"
+                  class="w-8 h-8 bg-gray-100 text-gray-700 rounded-full hover:bg-black hover:text-white transition-all flex items-center justify-center shadow-sm"
+                  title="바로 담기"
+                >
+                  <Zap class="w-4 h-4" />
+                </button>
+
+                <!-- 기존 상세 입력 후 담기 버튼 -->
+                <button
+                  @click.stop="openAddModal(item)"
+                  class="w-10 h-10 bg-blue-50 text-blue-600 rounded-full hover:bg-blue-500 hover:text-white transition-all flex items-center justify-center shadow-sm"
+                  title="상세 입력 후 담기"
+                >
+                  <Plus class="w-5 h-5" />
+                </button>
+              </div>
             </div>
           </div>
         </div>
       </transition>
     </div>
 
-    <!-- Scroll Navigation Controls (Remote) - Bottom Center (Absolute) -->
+    <!-- 스크롤 내비게이션 컨트롤 (리모컨) - 하단 중앙 -->
     <div
       class="hidden md:flex absolute bottom-6 left-1/2 -translate-x-1/2 z-50 items-center gap-1 bg-gray-900/90 backdrop-blur-md p-1.5 rounded-full shadow-2xl border border-white/20 hover:scale-105 transition-transform duration-200"
     >
-      <!-- Scroll to Top -->
+      <!-- 맨 위로 -->
       <button
         @click="scrollToTop"
         class="w-10 h-10 flex items-center justify-center rounded-full text-white hover:bg-white/20 transition-colors"
@@ -942,10 +990,10 @@ onMounted(() => {
         <ArrowUp class="w-5 h-5" />
       </button>
 
-      <!-- Divider -->
+      <!-- 구분선 -->
       <div class="w-px h-5 bg-white/20"></div>
 
-      <!-- Scroll to Bottom -->
+      <!-- 맨 아래로 -->
       <button
         @click="scrollToBottom"
         class="w-10 h-10 flex items-center justify-center rounded-full text-white hover:bg-white/20 transition-colors"
@@ -955,7 +1003,7 @@ onMounted(() => {
       </button>
     </div>
 
-    <!-- Place Detail Modal -->
+    <!-- 장소 상세 모달 -->
     <PlaceDetailModal
       v-if="isDetailModalOpen && targetPlaceForModal"
       :place="targetPlaceForModal"
