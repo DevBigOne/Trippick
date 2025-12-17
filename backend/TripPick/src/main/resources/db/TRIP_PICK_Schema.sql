@@ -297,6 +297,7 @@ CREATE TABLE IF NOT EXISTS `trip_pick`.`plan_places` (
     `order_index` INT NOT NULL COMMENT '해당 일차 내 순서 (0, 1, 2...)',
     `memo` VARCHAR(500) NULL COMMENT '장소 메모',
     `cost` INT DEFAULT 0 COMMENT '예상 비용 (원)',
+    `tags` JSON NULL COMMENT '장소별 태그 목록 (JSON 배열)',
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
     FOREIGN KEY (`plan_id`) REFERENCES `trip_pick`.`travel_plans`(`id`) ON DELETE CASCADE,
