@@ -50,12 +50,19 @@ public class PlannerService {
 
 	/**
 	 * 여행 계획 상세 조회
-	 * 
+	 *
 	 * @param planId 계획 ID
 	 * @return 계층 구조화된 상세 정보
 	 */
 	@Transactional(readOnly = true)
 	public TravelPlanDetailResponse getTravelPlanDetail(Long planId) {
 		return plannerMapper.selectTravelPlanDetail(planId);
+	}
+
+	// 공개 여행 계획 목록(커뮤니티) 조회
+	@Transactional(readOnly = true)
+	public List<TravelPlanResponse> getPublicTravelPlans(String keyword, String sort) {
+		// 현재는 검색/정렬 없이 기본 목록만 반환 (추후 Mapper XML에 동적 쿼리 추가 시 연동)
+		return plannerMapper.selectPublicTravelPlans();
 	}
 }

@@ -85,4 +85,15 @@ public class PlannerController {
 			return ResponseEntity.internalServerError().build();
 		}
 	}
+
+	@Operation(summary = "커뮤니티 여행 계획 목록 조회", description = "공개된 여행 계획 목록을 조회합니다.")
+	@GetMapping("/public")
+	public ResponseEntity<List<TravelPlanResponse>> getPublicPlans(
+	// @RequestParam(required = false) String keyword,
+	// @RequestParam(required = false) String sort
+	) {
+		// 현재는 파라미터 없이 호출
+		List<TravelPlanResponse> plans = plannerService.getPublicTravelPlans(null, null);
+		return ResponseEntity.ok(plans);
+	}
 }

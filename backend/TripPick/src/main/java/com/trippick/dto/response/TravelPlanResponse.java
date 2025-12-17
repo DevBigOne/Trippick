@@ -18,6 +18,18 @@ public class TravelPlanResponse {
 	@Schema(description = "여행 계획 ID (Primary Key)", example = "1")
 	private Long id;
 
+	@Schema(description = "작성자 닉네임", example = "여행러버")
+	private String author;
+
+	@Schema(description = "조회수", example = "100")
+	private Integer viewCount;
+
+	@Schema(description = "좋아요 수", example = "10")
+	private Integer likeCount;
+
+	@Schema(description = "스크랩(Fork) 수", example = "5")
+	private Integer forkCount;
+
 	@Schema(description = "여행 계획 제목", example = "제주도 3박 4일 여행")
 	private String title;
 

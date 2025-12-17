@@ -59,7 +59,7 @@ const calculateDate = (startDate: string, dayOffset: number) => {
   date.setDate(date.getDate() + dayOffset);
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 };
 
@@ -385,6 +385,16 @@ const toggleMapFocusOnly = (dayIndex: number) => {
 const openAddModal = (place: any) => {
   isEditingMode.value = false;
   targetPlaceForModal.value = place;
+
+  // 현재 포커스된 Day를 감지하여 기본값으로 설정
+  if (currentFocusIndex.value !== null) {
+    targetDayIndex.value = currentFocusIndex.value;
+  } else if (expandedDayIndex.value !== null) {
+    targetDayIndex.value = expandedDayIndex.value;
+  } else {
+    targetDayIndex.value = 0;
+  }
+
   isDetailModalOpen.value = true;
 };
 

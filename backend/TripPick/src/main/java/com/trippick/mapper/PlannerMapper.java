@@ -32,4 +32,7 @@ public interface PlannerMapper {
 	// 여행 계획 수정
 	void updateTravelPlan(TravelPlanRequest request);
 
+	// 공개 여행 계획 목록(커뮤니티) 조회
+	List<TravelPlanResponse> selectPublicTravelPlans();
+
 }
