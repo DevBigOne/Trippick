@@ -5,10 +5,73 @@
 
 // API 엔드포인트
 export const API_ENDPOINTS = {
-  HOT_PLACES: "/api/hot-places",
-  HOT_PLACES_RANKING: "/api/hot-places/ranking",
-  HOT_PLACES_STATS: "/api/hot-places/stats",
+  // prettier-ignore
+  "HOT_PLACES": "/api/hot-places",
+  // prettier-ignore
+  "HOT_PLACES_RANKING": "/api/hot-places/ranking",
+  // prettier-ignore
+  "HOT_PLACES_STATS": "/api/hot-places/stats",
+  // prettier-ignore
+  "SIGNUP": "/api/auth/signup",
+  // prettier-ignore
+  "LOGIN": "/api/auth/login",
+  // prettier-ignore
+  "FIND_ID": "/api/auth/find-id",
+  // prettier-ignore
+  "RESET_PASSWORD": "/api/auth/reset-password",
+  // prettier-ignore
+  "SEND_VERIFICATION_CODE": "/api/auth/send-verification-code",
+  // prettier-ignore
+  "VERIFY_EMAIL": "/api/auth/verify-email",
+  // prettier-ignore
+  "UPDATE_MY_PROFILE": "/api/user/profile",
 };
+
+// =======================================================================================
+// 데이터 타입
+// =======================================================================================
+
+// 사용자 인증 관련 타입
+export interface UserSignUpDto {
+  username: string;
+  email: string;
+  password: string;
+  nickname: string;
+}
+
+export interface UserLoginDto {
+  username: string;
+  password: string;
+}
+
+export interface JwtAuthenticationResponse {
+  accessToken: string;
+  tokenType: string;
+}
+
+export interface FindIdRequestDto {
+  email: string;
+}
+
+export interface FindIdResponseDto {
+  username: string;
+}
+
+export interface ResetPasswordRequestDto {
+  username: string;
+  email: string;
+}
+
+export interface EmailVerificationRequestDto {
+  email: string;
+  code: string;
+}
+
+// 프로필 업데이트 관련 타입
+export interface UserUpdateDto {
+  nickname?: string;
+  profileImage?: string;
+}
 
 // 핫플레이스 데이터 타입
 export interface HotPlace {
@@ -42,6 +105,165 @@ export interface ApiResponse<T> {
   data: T;
   message?: string;
   lastUpdated?: string;
+}
+
+// =======================================================================================
+// API 함수
+// =======================================================================================
+import { useUserStore } from "@/stores/user";
+
+/**
+ * 회원가입
+ */
+export async function signupUser(userData: UserSignUpDto) {
+  const response = await fetch(API_ENDPOINTS.SIGNUP, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(userData),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(errorText || "회원가입에 실패했습니다.");
+  }
+
+  return response.text(); // "회원가입 성공적으로 완료되었습니다." 메시지 반환
+}
+
+/**
+ * 로그인
+ */
+export async function loginUser(
+  loginData: UserLoginDto
+): Promise<JwtAuthenticationResponse> {
+  const response = await fetch(API_ENDPOINTS.LOGIN, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(loginData),
+  });
+
+  if (!response.ok) {
+    // 401 Unauthorized 와 같은 에러를 포함하여 처리
+    throw new Error("아이디 또는 비밀번호가 올바르지 않습니다.");
+  }
+
+  return response.json();
+}
+
+/**
+ * 내 프로필 정보 업데이트
+ */
+export async function updateMyProfile(
+  profileData: UserUpdateDto
+): Promise<string> {
+  const userStore = useUserStore();
+  const token = userStore.token;
+
+  if (!token) {
+    throw new Error("인증 토큰이 없습니다. 로그인이 필요합니다.");
+  }
+
+  const response = await fetch(API_ENDPOINTS.UPDATE_MY_PROFILE, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(profileData),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(errorText || "프로필 업데이트에 실패했습니다.");
+  }
+
+  return response.text();
+}
+
+/**
+ * 아이디 찾기
+ */
+export async function findId(email: string): Promise<FindIdResponseDto> {
+  const response = await fetch(API_ENDPOINTS.FIND_ID, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email }),
+  });
+
+  if (!response.ok) {
+    throw new Error("해당 이메일로 가입된 계정을 찾을 수 없습니다.");
+  }
+
+  return response.json();
+}
+
+/**
+ * 비밀번호 재설정 요청
+ */
+export async function resetPassword(
+  resetData: ResetPasswordRequestDto
+): Promise<string> {
+  const response = await fetch(API_ENDPOINTS.RESET_PASSWORD, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(resetData),
+  });
+
+  if (!response.ok) {
+    throw new Error("입력하신 정보와 일치하는 계정을 찾을 수 없습니다.");
+  }
+
+  return response.text();
+}
+
+/**
+ * 이메일 인증 코드 발송
+ */
+export async function sendVerificationCode(email: string): Promise<string> {
+  const response = await fetch(API_ENDPOINTS.SEND_VERIFICATION_CODE, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(errorText || "인증 코드 발송에 실패했습니다.");
+  }
+
+  return response.text();
+}
+
+/**
+ * 이메일 인증 코드 확인
+ */
+export async function verifyEmail(
+  verificationData: EmailVerificationRequestDto
+): Promise<string> {
+  const response = await fetch(API_ENDPOINTS.VERIFY_EMAIL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(verificationData),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(errorText || "이메일 인증에 실패했습니다.");
+  }
+
+  return response.text();
 }
 
 /**

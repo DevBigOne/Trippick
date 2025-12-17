@@ -2,30 +2,45 @@
 import { Map, Users, Home, User, LogOut } from "lucide-vue-next";
 import { ref, computed } from "vue";
 import { useRoute } from "vue-router";
-
-defineProps<{
-  currentUser: { username: string; email: string } | null;
-}>();
+import { useUserStore } from "@/stores/user";
+import { storeToRefs } from "pinia";
 
 const emit = defineEmits<{
   (e: "navigate", page: string): void;
-  (e: "logout"): void;
   (e: "myPageClick"): void;
 }>();
+
+const userStore = useUserStore();
+const { currentUser, isLoggedIn } = storeToRefs(userStore);
 
 const route = useRoute();
 const currentPage = computed(() => route.name as string);
 
-const navItems = [
-  { id: "home", label: "홈", icon: Home },
-  { id: "planner", label: "여행 플래너", icon: Map },
-  { id: "community", label: "커뮤니티", icon: Users },
-];
+const navItems = computed(() => {
+  const baseItems = [
+    { id: "home", label: "홈", icon: Home },
+    { id: "community", label: "커뮤니티", icon: Users },
+  ];
+
+  if (isLoggedIn.value) {
+    // '홈'과 '커뮤니티' 사이에 '여행 플래너' 삽입
+    baseItems.splice(1, 0, { id: "planner", label: "여행 플래너", icon: Map });
+  }
+
+  return baseItems;
+});
 
 const isDropdownOpen = ref(false);
 
 const toggleDropdown = () => {
   isDropdownOpen.value = !isDropdownOpen.value;
+};
+
+const handleLogout = () => {
+  userStore.logout();
+  isDropdownOpen.value = false;
+  // Optional: redirect to home page after logout
+  emit("navigate", "home");
 };
 </script>
 
@@ -67,7 +82,7 @@ const toggleDropdown = () => {
             <span class="hidden sm:inline">{{ item.label }}</span>
           </button>
 
-          <div v-if="currentUser" class="relative">
+          <div v-if="isLoggedIn && currentUser" class="relative">
             <button
               @click="toggleDropdown"
               class="flex items-center gap-2 px-4 py-2 rounded-lg transition-all border"
@@ -78,21 +93,14 @@ const toggleDropdown = () => {
               "
             >
               <User class="w-4 h-4" />
-              <span class="hidden sm:inline">{{ currentUser.username }}</span>
+              <span class="hidden sm:inline">{{ currentUser.nickname }}</span>
             </button>
 
             <div
               v-if="isDropdownOpen"
               class="absolute right-0 mt-2 w-56 bg-white rounded-md shadow-lg py-1 z-[100] border border-gray-200"
             >
-              <div class="px-4 py-2 border-b border-gray-100">
-                <p class="text-sm font-medium text-gray-900">
-                  {{ currentUser.username }}
-                </p>
-                <p class="text-xs text-gray-500 truncate">
-                  {{ currentUser.email }}
-                </p>
-              </div>
+              <!-- User info header removed -->
               <a
                 href="#"
                 @click.prevent="
@@ -106,10 +114,7 @@ const toggleDropdown = () => {
               </a>
               <a
                 href="#"
-                @click.prevent="
-                  $emit('logout');
-                  isDropdownOpen = false;
-                "
+                @click.prevent="handleLogout"
                 class="flex items-center px-4 py-2 text-sm text-red-600 hover:bg-gray-100"
               >
                 <LogOut class="w-4 h-4 mr-2" />

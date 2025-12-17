@@ -17,6 +17,10 @@ export default defineConfig({
         target: "http://localhost:8080",
         changeOrigin: true,
       },
+      "/api": {
+        target: "http://localhost:8080", // 백엔드 서버 주소
+        changeOrigin: true,
+      },
     },
   },
 });

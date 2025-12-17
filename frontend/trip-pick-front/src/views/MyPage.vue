@@ -2,6 +2,7 @@
 import { ref, computed } from "vue";
 import { useRouter } from "vue-router";
 import { useUserStore } from "../stores/user";
+import ProfileSettingsModal from '../components/ProfileSettingsModal.vue';
 import {
   MapPin,
   Heart,
@@ -14,6 +15,7 @@ import {
 
 const router = useRouter();
 const userStore = useUserStore();
+const isProfileModalOpen = ref(false);
 
 // Mock Data
 const myPlans = ref([
@@ -102,7 +104,7 @@ const currentUser = computed(() => userStore.currentUser);
                 {{ currentUser?.username || "여행러버" }}
               </h1>
               <p class="text-gray-600 mb-3">
-                {{ currentUser?.email || "user@example.com" }} | 여행을 사랑하는
+                {{ currentUser?.email }} | 여행을 사랑하는
                 플래너
               </p>
               <div class="flex flex-wrap gap-2 justify-center sm:justify-start">
@@ -124,6 +126,7 @@ const currentUser = computed(() => userStore.currentUser);
 
           <div class="sm:mt-16">
             <button
+              @click="isProfileModalOpen = true"
               class="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-10 px-4 py-2 gap-2 shadow-sm hover:shadow-md"
             >
               <Settings class="w-4 h-4" />
@@ -217,5 +220,10 @@ const currentUser = computed(() => userStore.currentUser);
         </div>
       </div>
     </div>
+    
+    <ProfileSettingsModal 
+      :isOpen="isProfileModalOpen" 
+      @close="isProfileModalOpen = false"
+    />
   </div>
 </template>

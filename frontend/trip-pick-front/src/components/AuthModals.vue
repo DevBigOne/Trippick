@@ -3,24 +3,41 @@ import { ref } from "vue";
 import { Mail, Lock, User, Eye, EyeOff } from "lucide-vue-next";
 import Modal from "./Modal.vue";
 import { useUserStore } from "../stores/user";
+import { useNotificationStore } from "../stores/notification";
+import {
+  signupUser,
+  loginUser,
+  findId,
+  resetPassword,
+  sendVerificationCode,
+  verifyEmail,
+  type UserSignUpDto,
+  type UserLoginDto,
+  type ResetPasswordRequestDto,
+  type EmailVerificationRequestDto,
+} from "../utils/api";
 
-defineProps<{
-  isOpen: boolean;
-}>();
+defineProps({
+  isOpen: {
+    type: Boolean,
+    required: true,
+  },
+});
 
-const emit = defineEmits<{
-  (e: "close"): void;
-  (e: "loginSuccess", username: string): void;
-}>();
+const emit = defineEmits({
+  close: null,
+  loginSuccess: (username: string) => typeof username === 'string',
+});
 
 const userStore = useUserStore();
+const notificationStore = useNotificationStore();
 
 type ModalType = "login" | "signup" | "findId" | "findPassword";
 const currentModal = ref<ModalType>("login");
 const showPassword = ref(false);
 
 // Login form
-const loginEmail = ref("");
+const loginUsername = ref("");
 const loginPassword = ref("");
 
 // Signup form
@@ -30,7 +47,6 @@ const signupEmail = ref("");
 const signupPassword = ref("");
 const signupPasswordConfirm = ref("");
 const verificationCode = ref("");
-const generatedCode = ref("");
 const isEmailVerified = ref(false);
 const emailSent = ref(false);
 
@@ -43,131 +59,139 @@ const findPwEmail = ref("");
 const findPwId = ref("");
 const resetSuccess = ref(false);
 
-const handleLogin = () => {
-  const users = JSON.parse(localStorage.getItem("trippick_users") || "[]");
-  const user = users.find(
-    (u: any) =>
-      u.email === loginEmail.value && u.password === loginPassword.value
-  );
+const handleLogin = async () => {
+  const loginData: UserLoginDto = {
+    username: loginUsername.value,
+    password: loginPassword.value,
+  };
 
-  if (user) {
-    userStore.login(user);
-    emit("loginSuccess", user.username);
-    handleClose();
-  } else {
-    alert("아이디 또는 비밀번호가 올바르지 않습니다.");
+  try {
+    const response = await loginUser(loginData);
+    userStore.login(response.accessToken);
+
+    if (userStore.currentUser) {
+      emit("loginSuccess", userStore.currentUser.nickname);
+      handleClose();
+    } else {
+       throw new Error("로그인 후 사용자 정보를 가져오는데 실패했습니다.");
+    }
+
+  } catch (error: any) {
+    console.error("Login failed:", error);
+    notificationStore.show("로그인 실패", error.message || "로그인 중 오류가 발생했습니다.");
   }
 };
 
-const handleSignup = () => {
+const handleSignup = async () => {
   if (!isEmailVerified.value) {
-    alert("이메일 인증을 완료해주세요.");
+    notificationStore.show("인증 필요", "이메일 인증을 완료해주세요.");
     return;
   }
 
   if (signupPassword.value !== signupPasswordConfirm.value) {
-    alert("비밀번호가 일치하지 않습니다.");
+    notificationStore.show("오류", "비밀번호가 일치하지 않습니다.");
     return;
   }
 
-  // 비밀번호 검증: 8자 이상, 영어와 특수문자 필수
   const passwordRegex =
     /^(?=.*[A-Za-z])(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]).{8,}$/;
   if (!passwordRegex.test(signupPassword.value)) {
-    alert("비밀번호는 8자 이상이며, 영어와 특수문자를 포함해야 합니다.");
+    notificationStore.show("오류", "비밀번호는 8자 이상이며, 영어와 특수문자를 포함해야 합니다.");
     return;
   }
 
-  const users = JSON.parse(localStorage.getItem("trippick_users") || "[]");
-
-  if (users.some((u: any) => u.email === signupEmail.value)) {
-    alert("이미 존재하는 이메일입니다.");
-    return;
-  }
-
-  const newUser = {
-    id: signupId.value,
+  const signupData: UserSignUpDto = {
+    username: signupId.value,
+    nickname: signupUsername.value,
     email: signupEmail.value,
     password: signupPassword.value,
-    username: signupUsername.value,
-    createdAt: new Date().toISOString(),
   };
 
-  users.push(newUser);
-  localStorage.setItem("trippick_users", JSON.stringify(users));
-
-  alert("회원가입이 완료되었습니다!");
-  currentModal.value = "login";
-  resetForms();
-};
-
-const handleFindId = () => {
-  const users = JSON.parse(localStorage.getItem("trippick_users") || "[]");
-  const user = users.find((u: any) => u.email === findIdEmail.value);
-
-  if (user) {
-    foundId.value = user.email; // Using email as ID for now based on React code logic which seemed to mix them or use email as ID
-  } else {
-    alert("해당 이메일로 가입된 계정을 찾을 수 없습니다.");
+  try {
+    const successMessage = await signupUser(signupData);
+    notificationStore.show("회원가입 성공", successMessage || "회원가입이 완료되었습니다!");
+    currentModal.value = "login";
+    resetForms();
+  } catch (error: any) {
+    console.error("Signup failed:", error);
+    notificationStore.show("회원가입 실패", error.message || "회원가입 중 오류가 발생했습니다.");
   }
 };
 
-const handleFindPassword = () => {
-  const users = JSON.parse(localStorage.getItem("trippick_users") || "[]");
-  const userIndex = users.findIndex(
-    (u: any) => u.email === findPwId.value && u.email === findPwEmail.value
-  );
+const handleFindId = async () => {
+  if (!findIdEmail.value) {
+    notificationStore.show("알림", "이메일을 입력해주세요.");
+    return;
+  }
+  try {
+    const response = await findId(findIdEmail.value);
+    foundId.value = response.username;
+  } catch (error: any) {
+    console.error("Find ID failed:", error);
+    notificationStore.show("아이디 찾기 실패", error.message || "아이디 찾기 중 오류가 발생했습니다.");
+  }
+};
 
-  if (userIndex !== -1) {
-    const tempPassword = Math.random().toString(36).slice(-8);
-    users[userIndex].password = tempPassword;
-    localStorage.setItem("trippick_users", JSON.stringify(users));
+const handleFindPassword = async () => {
+  const resetData: ResetPasswordRequestDto = {
+    username: findPwId.value,
+    email: findPwEmail.value,
+  };
 
-    alert(`임시 비밀번호: ${tempPassword}\n로그인 후 비밀번호를 변경해주세요.`);
+  if (!resetData.username || !resetData.email) {
+    notificationStore.show("알림", "아이디와 이메일을 모두 입력해주세요.");
+    return;
+  }
+
+  try {
+    await resetPassword(resetData);
+    notificationStore.show("성공", "임시 비밀번호가 이메일로 발송되었습니다. 확인 후 로그인해주세요.");
     resetSuccess.value = true;
     setTimeout(() => {
       currentModal.value = "login";
       resetSuccess.value = false;
+      resetForms();
     }, 2000);
-  } else {
-    alert("입력하신 정보와 일치하는 계정을 찾을 수 없습니다.");
+  } catch (error: any) {
+    console.error("Find Password failed:", error);
+    notificationStore.show("비밀번호 찾기 실패", error.message || "비밀번호 찾기 중 오류가 발생했습니다.");
   }
 };
 
-const handleSendVerificationCode = () => {
+const handleSendVerificationCode = async () => {
   if (!signupEmail.value) {
-    alert("이메일을 입력해주세요.");
+    notificationStore.show("알림", "이메일을 입력해주세요.");
     return;
   }
-
-  const users = JSON.parse(localStorage.getItem("trippick_users") || "[]");
-  if (users.some((u: any) => u.email === signupEmail.value)) {
-    alert("이미 존재하는 이메일입니다.");
-    return;
+  try {
+    const message = await sendVerificationCode(signupEmail.value);
+    notificationStore.show("성공", message);
+    emailSent.value = true;
+  } catch (error: any) {
+    notificationStore.show("인증 코드 전송 실패", error.message || "인증 코드 전송에 실패했습니다.");
   }
-
-  // 6자리 인증 코드 생성
-  const code = Math.floor(100000 + Math.random() * 900000).toString();
-  generatedCode.value = code;
-  emailSent.value = true;
-
-  // 실제로는 이메일로 전송되지만, 데모이므로 alert로 표시
-  alert(
-    `인증 코드가 발송되었습니다.\n\n[데모 모드] 인증 코드: ${code}\n\n실제 서비스에서는 이메일로 발송됩니다.`
-  );
 };
 
-const handleVerifyCode = () => {
-  if (verificationCode.value === generatedCode.value) {
+const handleVerifyCode = async () => {
+  if (!verificationCode.value) {
+    notificationStore.show("알림", "인증 코드를 입력해주세요.");
+    return;
+  }
+  const verificationData: EmailVerificationRequestDto = {
+    email: signupEmail.value,
+    code: verificationCode.value,
+  };
+  try {
+    const message = await verifyEmail(verificationData);
+    notificationStore.show("성공", message);
     isEmailVerified.value = true;
-    alert("이메일 인증이 완료되었습니다!");
-  } else {
-    alert("인증 코드가 일치하지 않습니다.");
+  } catch (error: any) {
+    notificationStore.show("인증 실패", error.message || "인증 코드 확인에 실패했습니다.");
   }
 };
 
 const resetForms = () => {
-  loginEmail.value = "";
+  loginUsername.value = "";
   loginPassword.value = "";
   signupId.value = "";
   signupEmail.value = "";
@@ -182,7 +206,6 @@ const resetForms = () => {
   isEmailVerified.value = false;
   emailSent.value = false;
   verificationCode.value = "";
-  generatedCode.value = "";
 };
 
 const handleClose = () => {
@@ -207,18 +230,18 @@ const handleClose = () => {
 
       <form @submit.prevent="handleLogin" class="space-y-4">
         <div class="space-y-2">
-          <label for="email" class="text-sm font-medium text-gray-700"
-            >이메일</label
+          <label for="login-username" class="text-sm font-medium text-gray-700"
+            >아이디</label
           >
           <div class="relative">
-            <Mail
+            <User
               class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400"
             />
             <input
-              id="email"
-              type="email"
-              placeholder="이메일을 입력하세요"
-              v-model="loginEmail"
+              id="login-username"
+              type="text"
+              placeholder="아이디를 입력하세요"
+              v-model="loginUsername"
               class="w-full pl-10 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
               required
             />
@@ -377,8 +400,7 @@ const handleClose = () => {
 
         <div v-if="emailSent && !isEmailVerified" class="space-y-2">
           <label
-            for="verification-code"
-            class="text-sm font-medium text-gray-700"
+            for="verification-code" class="text-sm font-medium text-gray-700"
             >인증 코드</label
           >
           <div class="flex gap-2">
@@ -431,8 +453,7 @@ const handleClose = () => {
 
         <div class="space-y-2">
           <label
-            for="signup-password-confirm"
-            class="text-sm font-medium text-gray-700"
+            for="signup-password-confirm" class="text-sm font-medium text-gray-700"
             >비밀번호 확인</label
           >
           <div class="relative">
@@ -552,7 +573,7 @@ const handleClose = () => {
       <form @submit.prevent="handleFindPassword" class="space-y-4">
         <div class="space-y-2">
           <label for="find-pw-id" class="text-sm font-medium text-gray-700"
-            >아이디 (이메일)</label
+            >아이디</label
           >
           <div class="relative">
             <Mail
@@ -560,8 +581,8 @@ const handleClose = () => {
             />
             <input
               id="find-pw-id"
-              type="email"
-              placeholder="아이디(이메일)를 입력하세요"
+              type="text"
+              placeholder="가입하신 아이디를 입력하세요"
               v-model="findPwId"
               class="w-full pl-10 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
               required

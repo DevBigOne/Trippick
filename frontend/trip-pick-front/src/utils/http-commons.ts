@@ -9,6 +9,21 @@ function localAxios() {
       "Content-Type": "application/json;charset=utf-8",
     },
   });
+
+  // Request Interceptor: 요청 전에 토큰을 헤더에 추가
+  instance.interceptors.request.use(
+    (config) => {
+      const token = localStorage.getItem("trippick_token");
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+      }
+      return config;
+    },
+    (error) => {
+      return Promise.reject(error);
+    }
+  );
+
   return instance;
 }
 
