@@ -13,6 +13,7 @@ import {
   TrendingUp,
   Loader2,
 } from "lucide-vue-next";
+import { getPublicPlans } from "@/api/planner";
 
 const router = useRouter();
 
@@ -29,12 +30,6 @@ interface TravelPlan {
   forks: number;
   views: number;
   thumbnailUrl?: string;
-  locations?: Array<{
-    name: string;
-    location: string;
-    lat: number;
-    lng: number;
-  }>;
 }
 
 const searchQuery = ref("");
@@ -43,186 +38,53 @@ const showFilters = ref(false);
 const popularTags = ref<string[]>([]);
 const isLoadingTags = ref(true);
 
-const mockPlans: TravelPlan[] = [
-  {
-    id: "1",
-    title: "제주도 힐링 3박 4일",
-    author: "여행러버",
-    description:
-      "가족과 함께 떠나는 제주도 여행. 아이들과 함께 즐길 수 있는 코스로 구성했습니다.",
-    places: 12,
-    budget: 1500000,
-    duration: "3박 4일",
-    tags: ["제주도", "가족여행", "힐링", "자연"],
-    likes: 234,
-    forks: 45,
-    views: 1230,
-    thumbnailUrl:
-      "https://images.unsplash.com/photo-1654785189827-70828f7ab80a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxqZWp1JTIwaXNsYW5kJTIwYmVhY2h8ZW58MXx8fHwxNzYzMzA3ODc1fDA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral",
-    locations: [
-      {
-        name: "성산일출봉",
-        location: "제주특별자치도 서귀포시",
-        lat: 33.4587,
-        lng: 126.9426,
-      },
-      {
-        name: "한라산",
-        location: "제주특별자치도",
-        lat: 33.3616,
-        lng: 126.5289,
-      },
-      {
-        name: "우도",
-        location: "제주특별자치도 제주시",
-        lat: 33.5012,
-        lng: 126.9549,
-      },
-    ],
-  },
-  {
-    id: "2",
-    title: "부산 맛집 투어 2박 3일",
-    author: "푸디맨",
-    description:
-      "부산 현지인 추천 맛집과 카페를 중심으로 구성한 미식 여행 코스입니다.",
-    places: 15,
-    budget: 800000,
-    duration: "2박 3일",
-    tags: ["부산", "맛집", "카페", "미식"],
-    likes: 567,
-    forks: 89,
-    views: 2340,
-    thumbnailUrl:
-      "https://images.unsplash.com/photo-1701951710448-4a9f9a4fb271?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxidXNhbiUyMGZvb2QlMjBzdHJlZXR8ZW58MXx8fHwxNzYzMzA3ODc2fDA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral",
-    locations: [
-      {
-        name: "해운대 해수욕장",
-        location: "부산광역시 해운대구",
-        lat: 35.1587,
-        lng: 129.1603,
-      },
-      {
-        name: "광안리 해수욕장",
-        location: "부산광역시 수영구",
-        lat: 35.1532,
-        lng: 129.1189,
-      },
-      {
-        name: "감천문화마을",
-        location: "부산광역시 사하구",
-        lat: 35.0976,
-        lng: 129.0104,
-      },
-    ],
-  },
-  {
-    id: "3",
-    title: "서울 야경 데이트 코스",
-    author: "로맨틱가이",
-    description:
-      "연인과 함께하는 서울 야경 명소 투어. 분위기 좋은 루프탑과 야경 스팟 포함.",
-    places: 8,
-    budget: 300000,
-    duration: "1박 2일",
-    tags: ["서울", "데이트", "야경", "로맨틱"],
-    likes: 892,
-    forks: 156,
-    views: 3450,
-    thumbnailUrl:
-      "https://images.unsplash.com/photo-1648085689183-4eeaacdaa710?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxzZW91bCUyMG5pZ2h0JTIwY2l0eXxlbnwxfHx8fDE3NjMyNTYxMzN8MA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral",
-    locations: [
-      {
-        name: "남산타워",
-        location: "서울특별시 용산구",
-        lat: 37.5512,
-        lng: 126.9882,
-      },
-      {
-        name: "한강공원",
-        location: "서울특별시 영등포구",
-        lat: 37.5294,
-        lng: 126.9368,
-      },
-      {
-        name: "북악스카이웨이",
-        location: "서울특별시 종로구",
-        lat: 37.6015,
-        lng: 126.9816,
-      },
-    ],
-  },
-  {
-    id: "4",
-    title: "경주 역사 탐방 여행",
-    author: "히스토리안",
-    description:
-      "천년 고도 경주의 역사 유적지를 둘러보는 문화 여행 코스입니다.",
-    places: 10,
-    budget: 600000,
-    duration: "2박 3일",
-    tags: ["경주", "역사", "문화", "유적"],
-    likes: 345,
-    forks: 67,
-    views: 1890,
-    thumbnailUrl:
-      "https://images.unsplash.com/photo-1572608957298-845202fad05d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxneWVvbmdqdSUyMHRlbXBsZSUyMGtvcmVhfGVufDF8fHx8MTc2MzM1NDk1MXww&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral",
-    locations: [
-      {
-        name: "불국사",
-        location: "경상북도 경주시",
-        lat: 35.7898,
-        lng: 129.332,
-      },
-      {
-        name: "석굴암",
-        location: "경상북도 경주시",
-        lat: 35.7948,
-        lng: 129.3471,
-      },
-      {
-        name: "첨성대",
-        location: "경상북도 경주시",
-        lat: 35.8347,
-        lng: 129.2194,
-      },
-    ],
-  },
-  {
-    id: "5",
-    title: "강릉 바다 여행",
-    author: "바다사랑",
-    description: "동해안 최고의 해변을 누비는 여유로운 여행",
-    places: 7,
-    budget: 500000,
-    duration: "2박 3일",
-    tags: ["강릉", "바다", "힐링", "카페"],
-    likes: 456,
-    forks: 78,
-    views: 1560,
-    thumbnailUrl:
-      "https://images.unsplash.com/photo-1669303215070-151cc2e5887e?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxnYW5nbmV1bmclMjBiZWFjaCUyMGtvcmVhfGVufDF8fHx8MTc2MzM1NDk1Mnww&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral",
-    locations: [
-      {
-        name: "경포대",
-        location: "강원도 강릉시",
-        lat: 37.7958,
-        lng: 128.8964,
-      },
-      {
-        name: "주문진항",
-        location: "강원도 강릉시",
-        lat: 37.9033,
-        lng: 128.8189,
-      },
-    ],
-  },
-];
+const plans = ref<TravelPlan[]>([]);
+const isLoading = ref(false);
+
+// 날짜 차이로 기간 계산 (예: 2박 3일)
+const calculateDuration = (startDate: string, endDate: string) => {
+  if (!startDate || !endDate) return "미정";
+  const start = new Date(startDate);
+  const end = new Date(endDate);
+  const diffTime = Math.abs(end.getTime() - start.getTime());
+  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  if (diffDays === 0) return "당일치기";
+  return `${diffDays}박 ${diffDays + 1}일`;
+};
+
+const fetchPlans = async () => {
+  isLoading.value = true;
+  try {
+    const response = await getPublicPlans({
+      keyword: searchQuery.value, // 현재 백엔드는 파라미터 미사용하지만 확장성 고려
+    });
+    // 백엔드 DTO를 프론트엔드 인터페이스로 매핑
+    // 백엔드 응답 예시: { totalCost, placeCount, viewCount, likeCount, forkCount, ... }
+    plans.value = response.data.map((item: any) => ({
+      id: item.id.toString(),
+      title: item.title,
+      author: item.author || "익명",
+      description: item.description || "설명 없음",
+      places: item.placeCount || 0,
+      budget: item.totalCost || 0,
+      duration: calculateDuration(item.startDate, item.endDate),
+      tags: item.tags || [],
+      likes: item.likeCount || 0,
+      forks: item.forkCount || 0,
+      views: item.viewCount || 0,
+      thumbnailUrl: item.thumbnailUrl,
+    }));
+  } catch (error) {
+    console.error("여행 계획 목록 로드 실패:", error);
+  } finally {
+    isLoading.value = false;
+  }
+};
 
 const fetchPopularTags = async () => {
   isLoadingTags.value = true;
   try {
-    // Mock API call
+    // API 호출 (가상)
     await new Promise((resolve) => setTimeout(resolve, 500));
     popularTags.value = [
       "제주도",
@@ -244,6 +106,7 @@ const fetchPopularTags = async () => {
 };
 
 onMounted(() => {
+  fetchPlans();
   fetchPopularTags();
 });
 
@@ -260,17 +123,17 @@ const clearAllTags = () => {
 };
 
 const handleViewDetail = (planId: string) => {
-  router.push(`/community/${planId}`);
+  router.push(`/plans/${planId}`);
 };
 
 const handleForkPlan = (e: Event, planId: string) => {
   e.stopPropagation();
-  router.push(`/planner/${planId}/fork`); // Assuming fork route or logic
+  router.push(`/planner/${planId}/fork`); // 포크 라우트 또는 로직 가정
 };
 
-// Filtered plans logic could be added here
+// 필터링 로직
 const filteredPlans = computed(() => {
-  return mockPlans.filter((plan) => {
+  return plans.value.filter((plan) => {
     const matchesSearch =
       plan.title.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
       plan.description.toLowerCase().includes(searchQuery.value.toLowerCase());
@@ -423,7 +286,12 @@ const filteredPlans = computed(() => {
     </div>
 
     <!-- 검색 결과 -->
+    <div v-if="isLoading" class="flex justify-center p-10">
+      <Loader2 class="w-8 h-8 animate-spin text-purple-600" />
+    </div>
+
     <div
+      v-else
       class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
     >
       <div
@@ -433,16 +301,26 @@ const filteredPlans = computed(() => {
         @click="handleViewDetail(plan.id)"
       >
         <!-- Thumbnail Image -->
-        <div
-          v-if="plan.thumbnailUrl"
-          class="relative w-full h-40 overflow-hidden"
-        >
-          <img
-            :src="plan.thumbnailUrl"
-            :alt="plan.title"
-            class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
-            @error="(e) => (e.target as HTMLImageElement).src = 'https://via.placeholder.com/400x300?text=No+Image'"
-          />
+        <div class="relative w-full h-40 overflow-hidden">
+          <template v-if="plan.thumbnailUrl">
+            <img
+              :src="plan.thumbnailUrl"
+              :alt="plan.title"
+              class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
+              @error="
+                (e) =>
+                  ((e.target as HTMLImageElement).style.display = 'none') // 이미지 로드 실패 시 숨김 처리 (Placeholder가 보이게 하려면 로직 추가 필요)
+              "
+            />
+          </template>
+          <!-- Placeholder (썸네일 없거나 로드 실패 시) -->
+          <div
+            v-else
+            class="w-full h-full bg-gradient-to-br from-blue-50 to-purple-50 flex items-center justify-center group-hover:scale-110 transition-transform duration-300"
+          >
+            <MapPin class="w-8 h-8 text-purple-200" />
+          </div>
+
           <div class="absolute top-2 right-2">
             <button
               class="flex items-center gap-1 bg-white/90 backdrop-blur-sm hover:bg-white hover:text-purple-600 border border-gray-200 hover:border-purple-300 transition-all px-2 py-1 rounded text-xs font-medium shadow-sm"

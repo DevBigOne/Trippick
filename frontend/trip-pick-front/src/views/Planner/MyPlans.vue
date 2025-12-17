@@ -1,45 +1,40 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { Plus, MapPin, Edit, Trash2, FileText } from "lucide-vue-next";
 import Modal from "../../components/Modal.vue";
 import type { TravelPlan } from "../../types/planner";
+import { listMyPlans } from "@/api/planner";
 
 const router = useRouter();
 
 const emit = defineEmits<{
-  (e: "createNew"): void;
+  createNew: [];
 }>();
 
 const deleteConfirmId = ref<string | null>(null);
 
-// Mock 데이터 (백엔드 연동 시 API로 교체)
-const myPlans = ref<TravelPlan[]>([
-  {
-    id: "1",
-    title: "제주도 가족 여행 🏖️",
-    description: "아이들과 함께하는 제주도 힐링 여행",
-    thumbnailUrl:
-      "https://images.unsplash.com/photo-1654785189827-70828f7ab80a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxqZWp1JTIwaXNsYW5kJTIwYmVhY2h8ZW58MXx8fHwxNzYzMzA3ODc1fDA&ixlib=rb-4.1.0&q=80&w=1080",
-    places: 12,
-    budget: 1500000,
-    tags: ["제주도", "가족여행", "힐링"],
-    createdAt: "2025-11-15",
-    updatedAt: "2025-11-17",
-  },
-  {
-    id: "2",
-    title: "부산 맛집 투어 🍜",
-    description: "부산 현지인 추천 맛집 탐방",
-    thumbnailUrl:
-      "https://images.unsplash.com/photo-1701951710448-4a9f9a4fb271?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxidXNhbiUyMGZvb2QlMjBzdHJlZXR8ZW58MXx8fHwxNzYzMzA3ODc2fDA&ixlib=rb-4.1.0&q=80&w=1080",
-    places: 8,
-    budget: 500000,
-    tags: ["부산", "맛집", "미식"],
-    createdAt: "2025-11-10",
-    updatedAt: "2025-11-16",
-  },
-]);
+const myPlans = ref<TravelPlan[]>([]);
+
+// 데이터 로드 함수
+const fetchMyPlans = async () => {
+  try {
+    const { data } = await listMyPlans();
+    console.log("내 여행 계획 로드 성공:", data);
+    myPlans.value = data;
+  } catch (error) {
+    console.error("내 여행 계획 로드 실패:", error);
+  }
+};
+
+// 컴포넌트 마운트 시 데이터 요청
+onMounted(() => {
+  fetchMyPlans();
+});
+
+const getPlaceCount = (plan: TravelPlan) => {
+  return plan.days.reduce((acc, day) => acc + day.places.length, 0);
+};
 
 const handleDelete = (planId: string) => {
   // 백엔드 API 호출
@@ -50,6 +45,10 @@ const handleDelete = (planId: string) => {
 
 const handleCreateNew = () => {
   router.push("/planner/new");
+};
+
+const handleViewPlan = (planId: string) => {
+  router.push(`/plans/${planId}`);
 };
 
 const handleSelectPlan = (planId: string) => {
@@ -115,7 +114,7 @@ const handleSelectPlan = (planId: string) => {
           v-for="plan in myPlans"
           :key="plan.id"
           class="group bg-white rounded-lg border border-gray-200 shadow-md overflow-hidden hover:shadow-xl transition-all hover:-translate-y-1 cursor-pointer"
-          @click="handleSelectPlan(plan.id)"
+          @click="plan.id && handleViewPlan(plan.id)"
         >
           <!-- 썸네일 -->
           <div
@@ -132,14 +131,14 @@ const handleSelectPlan = (planId: string) => {
               class="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-all flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100"
             >
               <button
-                @click.stop="handleSelectPlan(plan.id)"
+                @click.stop="plan.id && handleSelectPlan(plan.id)"
                 class="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border border-input bg-white/90 backdrop-blur-sm hover:bg-white h-9 px-3"
               >
                 <Edit class="w-4 h-4 mr-2" />
                 편집
               </button>
               <button
-                @click.stop="deleteConfirmId = plan.id"
+                @click.stop="deleteConfirmId = plan.id || null"
                 class="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border border-input bg-white/90 backdrop-blur-sm hover:bg-red-50 hover:text-red-600 hover:border-red-300 h-9 px-3"
               >
                 <Trash2 class="w-4 h-4 mr-2" />
@@ -188,18 +187,22 @@ const handleSelectPlan = (planId: string) => {
             <div class="grid grid-cols-2 gap-3 pt-3 border-t border-gray-100">
               <div class="flex items-center gap-2 text-sm text-gray-600">
                 <MapPin class="w-4 h-4" />
-                <span>{{ plan.places }}개 장소</span>
+                <span>{{ plan.placeCount || 0 }}개 장소</span>
               </div>
               <div class="flex items-center gap-2 text-sm text-gray-600">
                 <span class="text-base font-semibold">₩</span>
-                <span>{{ (plan.budget / 10000).toFixed(0) }}만원</span>
+                <span>{{ (plan.totalCost / 10000).toFixed(0) }}만원</span>
               </div>
             </div>
 
             <!-- 날짜 정보 -->
             <div class="text-xs text-gray-500 pt-2">
               최근 수정:
-              {{ new Date(plan.updatedAt).toLocaleDateString("ko-KR") }}
+              {{
+                plan.updatedAt
+                  ? new Date(plan.updatedAt).toLocaleDateString("ko-KR")
+                  : "-"
+              }}
             </div>
           </div>
         </div>

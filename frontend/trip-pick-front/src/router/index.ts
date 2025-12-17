@@ -52,7 +52,7 @@ const router = createRouter({
       component: CommunityPage,
     },
     {
-      path: "/community/:id",
+      path: "/plans/:id",
       name: "TravelPlanDetail",
       component: () => import("../views/TravelPlanDetailPage.vue"),
     },

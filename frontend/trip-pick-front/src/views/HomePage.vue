@@ -3,8 +3,8 @@ import { computed } from "vue";
 import { useRouter } from "vue-router";
 import { Sparkles, RefreshCw, MapPin, TrendingUp } from "lucide-vue-next";
 import { useHotPlacesRanking } from "../composables/useHotPlaces";
-import HotPlacesMap from "../components/HotPlacesMap.vue";
 import HotPlacesStats from "../components/HotPlacesStats.vue";
+import CommonMap from "../components/map/CommonMap.vue";
 
 const router = useRouter();
 
@@ -13,6 +13,18 @@ const { ranking, isLoading, error, refresh } = useHotPlacesRanking(16);
 
 // TOP 6 추출
 const topSix = computed(() => ranking.value.slice(0, 6));
+
+// CommonMap용 데이터 변환 (HotPlace -> Attraction 호환)
+const mapAttractions = computed(() => {
+  return ranking.value.map((place) => ({
+    ...place,
+    latitude: place.lat,
+    longitude: place.lng,
+    title: place.name,
+    contentTypeId: 12, // 관광지로 통일
+    firstImage: place.imageUrl, // 이미지 매핑
+  }));
+});
 
 const onGetStarted = () => {
   router.push("/planner");
@@ -177,12 +189,15 @@ const onPlaceClick = (place: any) => {
         </div>
       </div>
 
-      <HotPlacesMap
+      <div
         v-else
-        :hotPlaces="ranking"
-        height="600px"
-        @placeClick="onPlaceClick"
-      />
+        class="h-[600px] bg-white rounded-lg shadow-lg overflow-hidden border border-gray-100 relative"
+      >
+        <CommonMap
+          :attractions="mapAttractions"
+          :places="[]"
+        />
+      </div>
     </div>
 
     <!-- 실시간 통계 TOP 5 -->

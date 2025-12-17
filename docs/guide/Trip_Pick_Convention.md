@@ -85,7 +85,8 @@
 *   **Method/Variable**: `camelCase` (예: `findUserById`)
 *   **Constant**: `UPPER_SNAKE_CASE` (예: `MAX_LOGIN_RETRY`)
 *   **DB Table/Column**: `snake_case` (예: `user_id`, `created_at`)
-*   **DTO**: 클래스명 뒤에 `Dto`, `Request`, `Response` 명시 (예: `LoginRequestDto`)
+*   **DTO**: 클래스명 뒤에 `Dto`, `Request`, `Response` 중 하나를 명시 (예: `LoginRequest`, `UserResponse`, `MemberDto`)
+    *   `Request`/`Response`가 붙으면 `Dto`는 생략합니다. (예: `LoginRequestDto` (X) -> `LoginRequest` (O))
 *   **Lombok**: DTO와 Entity에는 `@Getter`, `@NoArgsConstructor`, `@ToString` 등을 적극 활용하여 보일러플레이트 코드를 줄입니다. (`@Data`는 무분별한 Setter 사용을 막기 위해 지양 권장)
 
 ### 3.3 프론트엔드 (Vue.js 3 / TypeScript)

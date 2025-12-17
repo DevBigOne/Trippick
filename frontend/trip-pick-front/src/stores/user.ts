@@ -11,7 +11,12 @@ export interface User {
 // A simple JWT decoder without external libraries
 function decodeJwt(token: string): any {
   try {
-    const base64Url = token.split(".")[1];
+    const parts = token.split(".");
+    if (parts.length < 2) return null; // 유효하지 않은 토큰 형식 처리
+
+    const base64Url = parts[1];
+    if (!base64Url) return null; // TypeScript 에러 방지용 명시적 체크
+
     const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
     const jsonPayload = decodeURIComponent(
       atob(base64)
@@ -78,12 +83,12 @@ export const useUserStore = defineStore("user", () => {
   // Check auth status on store initialization
   checkAuth();
 
-      return {
-        currentUser,
-        token,
-        isLoggedIn,
-        login,
-        logout,
-        checkAuth,
-      };
+  return {
+    currentUser,
+    token,
+    isLoggedIn,
+    login,
+    logout,
+    checkAuth,
+  };
 });
