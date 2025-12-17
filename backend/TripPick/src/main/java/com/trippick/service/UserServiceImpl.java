@@ -288,11 +288,7 @@ public class UserServiceImpl implements UserService, UserDetailsService {
             User user = userMapper.findByUsername(username)
                     .orElseThrow(() -> new UsernameNotFoundException("사용자를 찾을 수 없습니다: " + username));
 
-            return new org.springframework.security.core.userdetails.User(
-                    user.getUsername(),
-                    user.getPassword(),
-                    Collections.emptyList()
-            );
+            return user;
 
         } catch (SQLException e) {
             throw new RuntimeException("데이터베이스 조회 중 오류 발생", e);

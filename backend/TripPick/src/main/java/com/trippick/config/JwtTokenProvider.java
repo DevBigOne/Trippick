@@ -44,11 +44,14 @@ public class JwtTokenProvider {
         }
 
         public String generateToken(Authentication authentication) {
-                UserDetails userDetails = (UserDetails) authentication.getPrincipal();
+                com.trippick.model.User user = (com.trippick.model.User) authentication.getPrincipal();
                 Date now = new Date();
                 Date expiryDate = new Date(now.getTime() + expirationInMs);
 
-                return Jwts.builder().subject(userDetails.getUsername())
+                return Jwts.builder()
+                                .subject(user.getUsername())
+                                .claim("nickname", user.getNickname()) // 닉네임 클레임 추가
+                                .claim("user_email", user.getEmail()) // 이메일
                                 .issuedAt(now)
                                 .expiration(expiryDate)
                                 .signWith(secretKey).compact();
