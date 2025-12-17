@@ -203,7 +203,7 @@ const onSidoChange = async () => {
 const loadContentTypes = async () => {
   try {
     const { data } = await listContentTypes();
-    contentTypes.value = data;
+    contentTypes.value = data.filter((type: { id: number }) => type.id !== 25);
   } catch (error) {
     console.error("관광지 타입 목록 로드 실패:", error);
   }

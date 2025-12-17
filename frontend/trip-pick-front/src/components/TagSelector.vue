@@ -125,7 +125,7 @@ onUnmounted(() => {
         <!-- 드롭다운 -->
         <div
           v-if="showDropdown"
-          class="absolute z-50 w-full mt-2 max-h-96 overflow-y-auto shadow-lg border-0 bg-white rounded-lg min-w-[300px] right-0"
+          class="absolute z-50 w-full mt-2 max-h-96 overflow-y-auto shadow-lg border-0 bg-white rounded-lg min-w-full left-0"
         >
           <div class="p-4">
             <div v-if="searchQuery">

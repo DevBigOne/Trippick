@@ -1,50 +1,36 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { Plus, MapPin, Edit, Trash2, FileText } from "lucide-vue-next";
 import Modal from "../../components/Modal.vue";
 import type { TravelPlan } from "../../types/planner";
+import { listMyPlans } from "@/api/planner";
 
 const router = useRouter();
 
 const emit = defineEmits<{
-  (e: "createNew"): void;
+  createNew: [];
 }>();
 
 const deleteConfirmId = ref<string | null>(null);
 
-// Mock 데이터 (백엔드 연동 시 API로 교체)
-// Mock 데이터 (백엔드 연동 시 API로 교체)
-const myPlans = ref<TravelPlan[]>([
-  {
-    id: "1",
-    title: "제주도 가족 여행 🏖️",
-    description: "아이들과 함께하는 제주도 힐링 여행",
-    thumbnailUrl:
-      "https://images.unsplash.com/photo-1654785189827-70828f7ab80a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxqZWp1JTIwaXNsYW5kJTIwYmVhY2h8ZW58MXx8fHwxNzYzMzA3ODc1fDA&ixlib=rb-4.1.0&q=80&w=1080",
-    days: Array(4).fill({ places: Array(3).fill({}) }), // Mock: 3 places/day * 4 days = 12 places
-    totalCost: 1500000,
-    tags: ["제주도", "가족여행", "힐링"],
-    startDate: "2025-11-20",
-    endDate: "2025-11-23",
-    createdAt: "2025-11-15",
-    updatedAt: "2025-11-17",
-  },
-  {
-    id: "2",
-    title: "부산 맛집 투어 🍜",
-    description: "부산 현지인 추천 맛집 탐방",
-    thumbnailUrl:
-      "https://images.unsplash.com/photo-1701951710448-4a9f9a4fb271?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxidXNhbiUyMGZvb2QlMjBzdHJlZXR8ZW58MXx8fHwxNzYzMzA3ODc2fDA&ixlib=rb-4.1.0&q=80&w=1080",
-    days: Array(2).fill({ places: Array(4).fill({}) }), // Mock: 4 places/day * 2 days = 8 places
-    totalCost: 500000,
-    tags: ["부산", "맛집", "미식"],
-    startDate: "2025-12-01",
-    endDate: "2025-12-02",
-    createdAt: "2025-11-10",
-    updatedAt: "2025-11-16",
-  },
-]);
+const myPlans = ref<TravelPlan[]>([]);
+
+// 데이터 로드 함수
+const fetchMyPlans = async () => {
+  try {
+    const { data } = await listMyPlans();
+    console.log("내 여행 계획 로드 성공:", data);
+    myPlans.value = data;
+  } catch (error) {
+    console.error("내 여행 계획 로드 실패:", error);
+  }
+};
+
+// 컴포넌트 마운트 시 데이터 요청
+onMounted(() => {
+  fetchMyPlans();
+});
 
 const getPlaceCount = (plan: TravelPlan) => {
   return plan.days.reduce((acc, day) => acc + day.places.length, 0);
@@ -201,7 +187,7 @@ const handleSelectPlan = (planId: string) => {
             <div class="grid grid-cols-2 gap-3 pt-3 border-t border-gray-100">
               <div class="flex items-center gap-2 text-sm text-gray-600">
                 <MapPin class="w-4 h-4" />
-                <span>{{ getPlaceCount(plan) }}개 장소</span>
+                <span>{{ plan.placeCount || 0 }}개 장소</span>
               </div>
               <div class="flex items-center gap-2 text-sm text-gray-600">
                 <span class="text-base font-semibold">₩</span>

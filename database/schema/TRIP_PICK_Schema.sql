@@ -206,6 +206,7 @@ CREATE TABLE IF NOT EXISTS `trip_pick`.`travel_plans` (
     `original_plan_id` BIGINT NULL COMMENT 'Fork된 원본 플랜 ID (NULL이면 Original)',
     `title` VARCHAR(200) NOT NULL COMMENT '여행 계획 제목',
     `description` TEXT NULL COMMENT '여행 설명',
+    `thumbnail_url` VARCHAR(500) NULL COMMENT '썸네일 이미지 URL',
     `start_date` DATE NOT NULL COMMENT '여행 시작일',
     `end_date` DATE NOT NULL COMMENT '여행 종료일',
     `status` ENUM('PUBLIC', 'PRIVATE', 'SHARED') DEFAULT 'PUBLIC' COMMENT '공개 상태',
@@ -296,6 +297,7 @@ CREATE TABLE IF NOT EXISTS `trip_pick`.`plan_places` (
     `order_index` INT NOT NULL COMMENT '해당 일차 내 순서 (0, 1, 2...)',
     `memo` VARCHAR(500) NULL COMMENT '장소 메모',
     `cost` INT DEFAULT 0 COMMENT '예상 비용 (원)',
+    `tags` JSON NULL COMMENT '장소별 태그 목록 (JSON 배열)',
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
     FOREIGN KEY (`plan_id`) REFERENCES `trip_pick`.`travel_plans`(`id`) ON DELETE CASCADE,

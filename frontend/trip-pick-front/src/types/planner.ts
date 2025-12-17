@@ -44,4 +44,5 @@ export interface TravelPlan {
 
   createdAt?: string; // 생성일
   updatedAt?: string; // 수정일
+  placeCount?: number; // 백엔드에서 오는 장소 개수 필드
 }

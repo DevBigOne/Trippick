@@ -34,6 +34,7 @@ import {
   listSidos,
   listContentTypes,
 } from "../../api/attraction";
+import { uploadImage } from "../../api/file";
 
 // --- Refs ---------------------------------------------
 const mapRef = ref<InstanceType<typeof CommonMap> | null>(null);
@@ -414,15 +415,17 @@ const handleModalSave = (enrichedPlace: any) => {
     // [CREATE]
     // 모달에서 선택한 Day 또는 현재 타겟 Day 사용
     const destinationDayIndex =
-      enrichedPlace.targetDayIndex !== undefined
-        ? Number(enrichedPlace.targetDayIndex)
-        : targetDayIndex.value;
+      enrichedPlace.targetDayIndex === undefined
+        ? targetDayIndex.value
+        : Number(enrichedPlace.targetDayIndex);
 
     if (plan.value.days[destinationDayIndex]) {
       const newPlace: Place = {
         id: Date.now().toString(),
         contentId:
-          enrichedPlace.contentId || enrichedPlace.contentid || enrichedPlace.no,
+          enrichedPlace.contentId ||
+          enrichedPlace.contentid ||
+          enrichedPlace.no,
         name: enrichedPlace.name || enrichedPlace.title,
         contentTypeId: enrichedPlace.contentTypeId || 12,
         address: enrichedPlace.address || enrichedPlace.addr1,
@@ -457,7 +460,6 @@ const deletePlace = (dayIndex: number, placeId: string) => {
   const dayPlan = plan.value.days[dayIndex];
   if (!dayPlan) return;
 
-
   dayPlan.places = dayPlan.places.filter((p) => p.id !== placeId);
 };
 
@@ -477,12 +479,10 @@ const savePlan = async () => {
       await createTravelPlan(payload);
       alert("여행 계획이 저장되었습니다.");
       router.push("/planner");
-    } else {
-      if (planId) {
-        await updateTravelPlan(planId, payload);
-        alert("여행 계획이 수정되었습니다.");
-        router.push("/planner");
-      }
+    } else if (planId) {
+      await updateTravelPlan(planId, payload);
+      alert("여행 계획이 수정되었습니다.");
+      router.push("/planner");
     }
   } catch (error) {
     console.error("저장 실패:", error);
@@ -491,16 +491,24 @@ const savePlan = async () => {
 };
 
 // [UI/Image Logic]
-const handleImageUpload = (e: Event) => {
+const handleImageUpload = async (e: Event) => {
   const file = (e.target as HTMLInputElement).files?.[0];
   if (file) {
-    if (file.size > 5 * 1024 * 1024) return alert("파일 5MB 이하만 가능");
-    thumbnailFile.value = file;
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      thumbnailUrl.value = reader.result as string;
-    };
-    reader.readAsDataURL(file);
+    if (file.size > 10 * 1024 * 1024) return alert("파일 10MB 이하만 가능");
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+      const { data } = await uploadImage(formData);
+      // 서버에서 반환된 URL 저장
+      thumbnailUrl.value = data.url;
+      plan.value.thumbnailUrl = data.url;
+      console.log("업로드 성공:", data.url);
+    } catch (error) {
+      console.error("이미지 업로드 실패:", error);
+      alert("이미지 업로드에 실패했습니다.");
+    }
   }
 };
 
@@ -653,9 +661,7 @@ onMounted(() => {
             ></textarea>
           </div>
 
-          <div
-            class="flex flex-wrap items-center justify-center md:justify-start gap-2 mb-4"
-          >
+          <div class="mb-4 w-full">
             <TagSelector
               :selected-tags="plan.tags"
               @update:selectedTags="plan.tags = $event"
@@ -793,8 +799,6 @@ onMounted(() => {
             <Plus class="w-5 h-5" /> 일정 추가
           </button>
         </div>
-
-
       </div>
 
       <!-- 저장 버튼 (FAB: Floating Action Button) -->
