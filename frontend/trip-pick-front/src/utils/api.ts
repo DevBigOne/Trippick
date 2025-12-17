@@ -23,6 +23,8 @@ export const API_ENDPOINTS = {
   "SEND_VERIFICATION_CODE": "/api/auth/send-verification-code",
   // prettier-ignore
   "VERIFY_EMAIL": "/api/auth/verify-email",
+  // prettier-ignore
+  "UPDATE_MY_PROFILE": "/api/user/profile",
 };
 
 // =======================================================================================
@@ -65,6 +67,12 @@ export interface EmailVerificationRequestDto {
   code: string;
 }
 
+// 프로필 업데이트 관련 타입
+export interface UserUpdateDto {
+  nickname?: string;
+  profileImage?: string;
+}
+
 // 핫플레이스 데이터 타입
 export interface HotPlace {
   id?: string;
@@ -102,6 +110,7 @@ export interface ApiResponse<T> {
 // =======================================================================================
 // API 함수
 // =======================================================================================
+import { useUserStore } from "@/stores/user";
 
 /**
  * 회원가입
@@ -143,6 +152,36 @@ export async function loginUser(
   }
 
   return response.json();
+}
+
+/**
+ * 내 프로필 정보 업데이트
+ */
+export async function updateMyProfile(
+  profileData: UserUpdateDto
+): Promise<string> {
+  const userStore = useUserStore();
+  const token = userStore.token;
+
+  if (!token) {
+    throw new Error("인증 토큰이 없습니다. 로그인이 필요합니다.");
+  }
+
+  const response = await fetch(API_ENDPOINTS.UPDATE_MY_PROFILE, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(profileData),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(errorText || "프로필 업데이트에 실패했습니다.");
+  }
+
+  return response.text();
 }
 
 /**

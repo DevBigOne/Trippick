@@ -16,11 +16,19 @@ const { currentUser, isLoggedIn } = storeToRefs(userStore);
 const route = useRoute();
 const currentPage = computed(() => route.name as string);
 
-const navItems = [
-  { id: "home", label: "홈", icon: Home },
-  { id: "planner", label: "여행 플래너", icon: Map },
-  { id: "community", label: "커뮤니티", icon: Users },
-];
+const navItems = computed(() => {
+  const baseItems = [
+    { id: "home", label: "홈", icon: Home },
+    { id: "community", label: "커뮤니티", icon: Users },
+  ];
+
+  if (isLoggedIn.value) {
+    // '홈'과 '커뮤니티' 사이에 '여행 플래너' 삽입
+    baseItems.splice(1, 0, { id: "planner", label: "여행 플래너", icon: Map });
+  }
+
+  return baseItems;
+});
 
 const isDropdownOpen = ref(false);
 
@@ -92,14 +100,7 @@ const handleLogout = () => {
               v-if="isDropdownOpen"
               class="absolute right-0 mt-2 w-56 bg-white rounded-md shadow-lg py-1 z-[100] border border-gray-200"
             >
-              <div class="px-4 py-2 border-b border-gray-100">
-                <p class="text-sm font-medium text-gray-900">
-                  {{ currentUser.nickname }}
-                </p>
-                <p class="text-xs text-gray-500 truncate">
-                  {{ currentUser.username }}
-                </p>
-              </div>
+              <!-- User info header removed -->
               <a
                 href="#"
                 @click.prevent="

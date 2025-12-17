@@ -3,7 +3,8 @@ import { ref, computed } from "vue";
 
 export interface User {
   username: string; // from JWT 'sub'
-  nickname: string; // This will be fetched separately or added to JWT
+  nickname: string;
+  email: string; // from JWT 'user_email'
   roles: string[]; // from JWT 'auth'
 }
 
@@ -47,10 +48,10 @@ export const useUserStore = defineStore("user", () => {
     setToken(accessToken);
     const payload = decodeJwt(accessToken);
     if (payload) {
-      // Assuming payload has 'sub' for username and 'auth' for roles
       currentUser.value = {
         username: payload.sub,
-        nickname: payload.sub, // Placeholder, ideally fetch from an API
+        nickname: payload.nickname || payload.sub,
+        email: payload.user_email, // JWT에서 'user_email' 클레임 정보 가져오기
         roles: payload.auth ? payload.auth.split(",") : [],
       };
     }
@@ -77,11 +78,12 @@ export const useUserStore = defineStore("user", () => {
   // Check auth status on store initialization
   checkAuth();
 
-  return {
-    currentUser,
-    isLoggedIn,
-    login,
-    logout,
-    checkAuth,
-  };
+      return {
+        currentUser,
+        token,
+        isLoggedIn,
+        login,
+        logout,
+        checkAuth,
+      };
 });
