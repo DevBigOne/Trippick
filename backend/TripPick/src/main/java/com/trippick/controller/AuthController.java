@@ -1,0 +1,119 @@
+package com.trippick.controller;
+
+import java.util.Map;
+
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.trippick.config.JwtTokenProvider;
+import com.trippick.dto.UserLoginDto;
+import com.trippick.dto.UserSignUpDto;
+import com.trippick.dto.request.EmailVerificationRequest;
+import com.trippick.dto.request.FindIdRequest;
+import com.trippick.dto.request.ResetPasswordRequest;
+import com.trippick.dto.response.JwtAuthenticationResponse;
+import com.trippick.service.UserService;
+
+import lombok.RequiredArgsConstructor;
+
+@RestController
+@RequestMapping("api/auth")
+@RequiredArgsConstructor
+public class AuthController {
+
+	private final UserService userService;
+	private final AuthenticationManager authenticationManager;
+	private final JwtTokenProvider tokenProvider;
+
+	/**
+	 * 회원가입
+	 */
+	@PostMapping("/signup")
+	public ResponseEntity<?> signupUser(@RequestBody UserSignUpDto userSignUpDto) {
+		try {
+			userService.registerUser(userSignUpDto);
+			return ResponseEntity.status(HttpStatus.CREATED)
+					.body("회원가입 성공적으로 완료되었습니다.");
+		} catch (IllegalArgumentException e) {
+			return ResponseEntity.badRequest().body(e.getMessage());
+		}
+	}
+
+	/**
+	 * 로그인 → JWT 발급
+	 */
+	@PostMapping("/login")
+	public ResponseEntity<?> authenticateUser(@RequestBody UserLoginDto loginRequest) {
+
+		// 1. 사용자 인증
+		Authentication authentication = authenticationManager.authenticate(
+				new UsernamePasswordAuthenticationToken(
+						loginRequest.getUsername(),
+						loginRequest.getPassword()
+				)
+		);
+
+		// 2. 인증 정보 저장
+		SecurityContextHolder.getContext().setAuthentication(authentication);
+
+		// 3. JWT 생성
+		String jwt = tokenProvider.generateToken(authentication);
+
+		// 4. 응답 반환
+		return ResponseEntity.ok(new JwtAuthenticationResponse(jwt));
+	}
+
+	/**
+	 * 아이디 찾기
+	 */
+	@PostMapping("/find-id")
+	public ResponseEntity<?> findId(@RequestBody FindIdRequest requestDto) {
+		String username = userService.findUsernameByEmail(requestDto.getEmail());
+		return ResponseEntity.ok(Map.of("username", username));
+	}
+
+	/**
+	 * 비밀번호 재설정
+	 */
+	@PostMapping("/reset-password")
+	public ResponseEntity<?> resetPassword(@RequestBody ResetPasswordRequest requestDto) {
+		userService.resetPassword(requestDto.getUsername(), requestDto.getEmail());
+		return ResponseEntity.ok("success");
+	}
+
+	/**
+	 * 인증 코드 발송
+	 */
+	@PostMapping("/send-verification-code")
+	public ResponseEntity<?> sendVerificationCode(@RequestBody Map<String, String> request) {
+		try {
+			String email = request.get("email");
+			userService.sendVerificationCode(email);
+			return ResponseEntity.ok("인증 코드가 이메일로 전송되었습니다.");
+		} catch (IllegalArgumentException e) {
+			return ResponseEntity.badRequest().body(e.getMessage());
+		}
+	}
+
+	/**
+	 * 이메일 인증
+	 */
+	@PostMapping("/verify-email")
+	public ResponseEntity<?> verifyEmail(@RequestBody EmailVerificationRequest requestDto) {
+		boolean isVerified = userService.verifyEmail(requestDto);
+		if (isVerified) {
+			return ResponseEntity.ok("이메일 인증이 성공적으로 완료되었습니다.");
+		} else {
+			return ResponseEntity.badRequest().body("인증 코드가 유효하지 않거나 만료되었습니다.");
+		}
+	}
+}

@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+             "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.trippick.mapper.UserMapper">
+
+	<insert id="insertUser" parameterType="com.trippick.model.User">
+		<!-- user.id는 DB에서 자동 생성되므로, insert 후 user 객체에 주입받을 수 있도록 옵션 추가 (useGeneratedKeys, 
+			keyProperty) -->
+		<selectKey keyProperty="id" resultType="long" order="AFTER">
+			SELECT
+			LAST_INSERT_ID()
+		</selectKey>
+		INSERT INTO users (username, nickname, email, password,
+		email_verified, profile_image, status, created_at, updated_at)
+		VALUES
+		(#{username}, #{nickname}, #{email}, #{password}, #{emailVerified},
+		#{profileImage}, #{status}, NOW(), NOW())
+	</insert>
+
+	<select id="findByUsername" parameterType="string"
+		resultType="com.trippick.model.User">
+		SELECT id, username, nickname, email, password,
+		email_verified,
+		profile_image, status, created_at, updated_at,
+		last_login_at
+		FROM users
+		WHERE username = #{username}
+	</select>
+
+	<select id="findByEmail" parameterType="string"
+		resultType="com.trippick.model.User">
+		SELECT id, username, nickname, email, password,
+		email_verified,
+		profile_image, status, created_at, updated_at,
+		last_login_at
+		FROM users
+		WHERE email = #{email}
+	</select>
+
+	<select id="findById" parameterType="long"
+		resultType="com.trippick.model.User">
+		SELECT id, username, nickname, email, password,
+		email_verified,
+		profile_image, status, created_at, updated_at,
+		last_login_at
+		FROM users
+		WHERE id = #{id}
+	</select>
+
+	<update id="updateUser" parameterType="com.trippick.model.User">
+		UPDATE users
+		SET nickname =
+		#{nickname},
+		email_verified = #{emailVerified},
+		profile_image =
+		#{profileImage},
+		status = #{status},
+		updated_at = NOW(),
+		last_login_at =
+		#{lastLoginAt}
+		WHERE id = #{id}
+	</update>
+
+	<delete id="deleteUser" parameterType="long">
+		DELETE FROM users
+		WHERE id
+		= #{id}
+	</delete>
+
+	<select id="findUsernameByEmail" parameterType="string"
+		resultType="string">
+		SELECT username
+		FROM users
+		WHERE email = #{email}
+	</select>
+
+	<select id="findByUsernameAndEmail"
+		resultType="com.trippick.model.User">
+		SELECT id, username, nickname, email, password,
+		email_verified,
+		profile_image, status, created_at, updated_at,
+		last_login_at
+		FROM users
+		WHERE username = #{username} AND email =
+		#{email}
+	</select>
+
+	<update id="updatePassword">
+		UPDATE users
+		SET password = #{newEncodedPassword},
+		updated_at = NOW()
+		WHERE id = #{id}
+	</update>
+
+	<insert id="saveVerificationCode">
+		INSERT INTO email_verifications (email, verification_code, expires_at)
+		VALUES (#{email}, #{code}, #{expiresAt})
+	</insert>
+
+	<select id="findLatestCodeByEmail" parameterType="string"
+		resultType="string">
+		SELECT verification_code
+		FROM email_verifications
+		WHERE email = #{email} AND verified_at IS NULL AND expires_at > NOW()
+		ORDER BY created_at DESC
+		LIMIT 1
+	</select>
+
+	<!-- 사용자 이메일 인증 상태 업데이트 (email_verified를 true로) -->
+	<update id="updateUserEmailVerified" parameterType="string">
+		UPDATE users
+		SET email_verified = true, updated_at = NOW()
+		WHERE email = #{email}
+	</update>
+
+</mapper>
