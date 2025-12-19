@@ -26,12 +26,30 @@ public class PlannerService {
 		// 여행 계획 기본 정보 저장
 		plannerMapper.insertTravelPlan(request);
 		Long planId = request.getId(); // insert 후 keyProperty에 의해 채워진 ID
+		
+		insertDaysAndPlaces(planId, request);
+	}
 
-		// 여행 일자 정보 저장
+	@Transactional
+	public void updateTravelPlan(Long planId, TravelPlanRequest request) {
+		request.setId(planId);
+
+		// 메인 정보 수정
+		plannerMapper.updateTravelPlan(request);
+
+		// 기존 하위 데이터 삭제
+		plannerMapper.deletePlanPlaces(planId);
+		plannerMapper.deletePlanDays(planId);
+
+		// 새 하위 데이터 등록
+		insertDaysAndPlaces(planId, request);
+	}
+
+	// 하위 데이터(일자, 장소) 등록 공통 로직
+	private void insertDaysAndPlaces(Long planId, TravelPlanRequest request) {
 		if (request.getDays() != null && !request.getDays().isEmpty()) {
 			plannerMapper.insertPlanDays(planId, request.getDays());
 
-			// 각 일자별 장소 정보 저장
 			for (PlanDayRequest day : request.getDays()) {
 				if (day.getPlaces() != null && !day.getPlaces().isEmpty()) {
 					Map<String, Object> params = new HashMap<>();

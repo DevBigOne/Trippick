@@ -29,6 +29,15 @@
 		WHERE id = #{id} AND user_id = #{userId}
 	</update>
 
+	<!-- 하위 데이터 삭제 (수정 시 초기화용) -->
+	<delete id="deletePlanPlaces" parameterType="long">
+		DELETE FROM plan_places WHERE plan_id = #{planId}
+	</delete>
+
+	<delete id="deletePlanDays" parameterType="long">
+		DELETE FROM plan_days WHERE plan_id = #{planId}
+	</delete>
+
 	<!-- 여행 일자 저장 -->
 	<insert id="insertPlanDays">
 		INSERT INTO plan_days (plan_id, day_number, date, title)

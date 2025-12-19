@@ -9,7 +9,7 @@
 import { onMounted, watch, toRaw, ref } from "vue";
 
 // [Type Definition] Kakao Map 타입 정의 (간소화)
- declare global {
+declare global {
   interface Window {
     kakao: any;
   }
@@ -39,7 +39,7 @@ const DAY_COLORS = [
 
 // [State] 지도 객체 및 마커 관리
 let map: any = null;
-let planMarkers: any[] = [];
+let planMarkersMap = new Map<string, any>(); // Key: contentId, Value: Marker Object
 let searchMarkers: any[] = [];
 let planPolylines: Map<number, any> = new Map(); // 경로 선 객체들 (Key: dayIndex)
 
@@ -67,122 +67,178 @@ const initMap = () => {
 };
 
 const updatePlanMarkers = (places: any[]) => {
-  // 기존 계획 마커 제거
-  if (planMarkers.length > 0) {
-    planMarkers.forEach((marker) => marker.setMap(null));
-    planMarkers = [];
-  }
+  // 새로운 데이터 집합 (IDs) 및 위치 정보 준비
+  const newPlaceIds = new Set();
+  const positionMap = new Map<string, number>(); // 중복 좌표 처리용
+  const placesByDay = new Map<number, any[]>(); // Polyline용
+  const bounds = new window.kakao.maps.LatLngBounds(); // 지도 범위 계산
 
-  // 기존 경로 선 제거
-  planPolylines.forEach((line) => line.setMap(null));
-  planPolylines.clear();
-
-  const bounds = new window.kakao.maps.LatLngBounds();
-
-  // 중복 좌표 처리를 위한 맵 (Key: "lat,lng", Value: count)
-  // 중복 좌표 처리를 위한 맵 (Key: "lat,lng", Value: count)
-  const positionMap = new Map<string, number>();
-  // Day별로 좌표를 그룹핑하기 위한 맵
-  const placesByDay = new Map<number, any[]>();
-
-  places.forEach((place, index) => {
-    // 대한민국 범위 내의 좌표만 유효한 것으로 인정 (튀는 현상 방지)
-    // 위도: 33~43, 경도: 124~132
+  // 좌표 계산 및 데이터 전처리 (Offset Logic 포함)
+  places.forEach((place) => {
     if (!isValidCoordinate(place)) return;
 
-    // 중복 방문 시 좌표 미세 조정 (Offset)
-    // 같은 장소를 여러 번 방문할 경우 마커가 겹치지 않도록 경도(Longitude)를 살짝 이동
+    const id = String(place.contentId || place.id);
+    newPlaceIds.add(id);
+
+    // 중복 좌표 계산 (Offset)
     const key = `${place.latitude},${place.longitude}`;
     let count = positionMap.get(key) || 0;
     positionMap.set(key, count + 1);
 
-    // 0.00005도 약 5~6m 정도 차이 (줌 레벨에 따라 적절한 겹침 효과)
     const offsetLng = place.longitude + count * 0.00005;
-    const markerPosition = new window.kakao.maps.LatLng(
-      place.latitude,
-      offsetLng
-    );
+    const finalLat = place.latitude;
+    const finalLng = offsetLng;
 
-    // Day 분류를 위해 좌표 저장
-    if (place.dayIndex !== undefined) {
-      if (!placesByDay.has(place.dayIndex)) placesByDay.set(place.dayIndex, []);
-      placesByDay.get(place.dayIndex)!.push(place);
-      // 저장 시 offset이 적용된 좌표도 함께 저장해야 선이 끊기지 않음
-      place.offsetPosition = markerPosition;
-    } else {
-      // dayIndex가 없는 경우 (예외)
-      if (!placesByDay.has(0)) placesByDay.set(0, []);
-      placesByDay.get(0)!.push(place);
-      place.offsetPosition = markerPosition;
-    }
+    // 계산된 좌표를 place 객체에 임시 저장 (비교용)
+    place._finalLat = finalLat;
+    place._finalLng = finalLng;
 
-    // CSS 커스텀 오버레이 마커 (핀 모양)
-    const color = DAY_COLORS[place.dayIndex % DAY_COLORS.length] || "#3B82F6";
-    const content = document.createElement("div");
-    content.className = "relative group cursor-pointer hover:scale-110 transition-transform duration-200 z-10";
-
-    // 마커 클릭 이벤트 (Card Overlay 열기)
-    content.addEventListener("click", () => {
-      openOverlay(place, { getPosition: () => markerPosition }); // CustomOverlay는 marker 객체가 아니므로 getPosition 메서드를 가진 객체 전달
+    // Day 분류 (Polyline용)
+    const dayIdx = place.dayIndex !== undefined ? place.dayIndex : 0;
+    if (!placesByDay.has(dayIdx)) placesByDay.set(dayIdx, []);
+    placesByDay.get(dayIdx)!.push({
+      ...place,
+      offsetPosition: new window.kakao.maps.LatLng(finalLat, finalLng),
     });
-
-    // 핀 헤드 (원형 + 숫자)
-    const pinHead = document.createElement("div");
-    pinHead.className = "w-8 h-8 rounded-full shadow-lg flex items-center justify-center font-bold text-white text-sm relative z-20 border-2 border-white";
-    pinHead.style.backgroundColor = color;
-    pinHead.innerText = String(index + 1);
-    content.appendChild(pinHead);
-
-    // 핀 꼬리 (역삼각형)
-    const pinTail = document.createElement("div");
-    pinTail.className = "absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 rotate-45 z-10";
-    pinTail.style.backgroundColor = color;
-    content.appendChild(pinTail);
-
-    // 오버레이 생성
-    const customMarker = new window.kakao.maps.CustomOverlay({
-      position: markerPosition,
-      content: content,
-      map: map,
-      yAnchor: 1, // 하단 중심이 좌표에 오도록 설정
-    });
-
-    // 마커에 dayIndex 정보 저장 (for Focus Mode)
-    (customMarker as any).dayIndex =
-      place.dayIndex !== undefined ? place.dayIndex : 0;
-
-    // CustomOverlay는 setMap(map)으로 표시
-    // planMarkers 배열에 저장하여 관리
-    planMarkers.push(customMarker);
-    bounds.extend(markerPosition);
   });
 
-  // Day별로 경로 선 그리기
+  // [DELETE] 처리: 새 목록에 없는 기존 마커 제거
+  for (const [id, marker] of planMarkersMap) {
+    if (!newPlaceIds.has(id)) {
+      marker.setMap(null);
+      planMarkersMap.delete(id);
+    }
+  }
+
+  // NEW] & [UPDATE] & [SKIP] 처리
+  places.forEach((place, index) => {
+    if (!isValidCoordinate(place)) return;
+
+    const id = String(place.contentId || place.id);
+    const existingMarker = planMarkersMap.get(id);
+    const newPosition = new window.kakao.maps.LatLng(
+      place._finalLat,
+      place._finalLng
+    );
+
+    // Bounds 확장
+    bounds.extend(newPosition);
+
+    const dayIndex = place.dayIndex !== undefined ? place.dayIndex : 0;
+    const color = DAY_COLORS[dayIndex % DAY_COLORS.length] || "#3B82F6";
+
+    if (existingMarker) {
+      // [UPDATE] or [SKIP]
+      const oldPos = existingMarker.getPosition();
+      const oldDayIndex = (existingMarker as any).dayIndex;
+      const oldIndex = (existingMarker as any).orderIndex; // 마커 순서(비주얼)
+
+      // 치가 바뀌었으면 이동
+      // 미세 오차(float) 고려하여 비교
+      const isMoved =
+        Math.abs(oldPos.getLat() - place._finalLat) > 0.0000001 ||
+        Math.abs(oldPos.getLng() - place._finalLng) > 0.0000001;
+
+      if (isMoved) {
+        existingMarker.setPosition(newPosition);
+      }
+
+      // Day(색상)나 순서(번호)가 바뀌었으면 DOM + DayIndex 업데이트
+      if (oldDayIndex !== dayIndex || oldIndex !== index) {
+        // 기존 DOM 엘리먼트를 재활용하거나 새로 생성하여 setContent
+        // 편의상 새로 생성 (비용이 크지 않음)
+        const newContent = createMarkerContent(
+          place,
+          index,
+          color,
+          newPosition
+        );
+        existingMarker.setContent(newContent);
+        (existingMarker as any).dayIndex = dayIndex;
+        (existingMarker as any).orderIndex = index;
+
+        // 중요: 커스텀 오버레이는 position 변경 시 다시 그려야 할 수 있음 (Re-set map if needed)
+        // Kakao API는 setContent/setPosition 시 자동 반영됨.
+      } else {
+        // [SKIP] 변경 없음 -> 아무것도 안 함 (최적화 핵심)
+      }
+    } else {
+      // [NEW] 새 마커 생성
+      const content = createMarkerContent(place, index, color, newPosition);
+
+      const customMarker = new window.kakao.maps.CustomOverlay({
+        position: newPosition,
+        content: content,
+        map: map,
+        yAnchor: 1,
+      });
+
+      (customMarker as any).dayIndex = dayIndex;
+      (customMarker as any).orderIndex = index;
+
+      planMarkersMap.set(id, customMarker);
+    }
+  });
+
+  // 경로(Polyline) 업데이트
+  planPolylines.forEach((line) => line.setMap(null));
+  planPolylines.clear();
+
   placesByDay.forEach((dayPlaces, dayIndex) => {
     const linePath = dayPlaces.map((p: any) => p.offsetPosition);
     const color = DAY_COLORS[dayIndex % DAY_COLORS.length] || "#3B82F6";
 
     if (linePath.length > 1) {
       const polyline = new window.kakao.maps.Polyline({
-        path: linePath, // 선을 구성하는 좌표 배열
-        strokeWeight: 4, // 선의 두께 (조금 더 두껍게)
-        strokeColor: color, // Day별 색상 적용
-        strokeOpacity: 0.9, // 선의 불투명도
-        strokeStyle: "solid", // 선의 스타일
+        path: linePath,
+        strokeWeight: 4,
+        strokeColor: color,
+        strokeOpacity: 0.9,
+        strokeStyle: "solid",
       });
       polyline.setMap(map);
       planPolylines.set(dayIndex, polyline);
     }
   });
 
-  // 계획 마커가 있다면 지도 범위를 조정
+  // 가시성 및 범위 업데이트
   if (places.length > 0) {
-    // 모든 마커가 보이도록 지도 범위 재설정 (Auto Focus)
-    map.setBounds(bounds);
+    if (!bounds.isEmpty()) {
+      map.setBounds(bounds);
+    }
   }
-
-  // 가시성 업데이트 (Focus 모드 반영)
   updateVisibility();
+};
+
+// [Helper] 마커 DOM 생성 함수 (분리)
+const createMarkerContent = (
+  place: any,
+  index: number,
+  color: string,
+  position: any
+) => {
+  const content = document.createElement("div");
+  content.className =
+    "relative group cursor-pointer hover:scale-110 transition-transform duration-200 z-10";
+
+  content.addEventListener("click", () => {
+    openOverlay(place, { getPosition: () => position });
+  });
+
+  const pinHead = document.createElement("div");
+  pinHead.className =
+    "w-8 h-8 rounded-full shadow-lg flex items-center justify-center font-bold text-white text-sm relative z-20 border-2 border-white";
+  pinHead.style.backgroundColor = color;
+  pinHead.innerText = String(index + 1);
+  content.appendChild(pinHead);
+
+  const pinTail = document.createElement("div");
+  pinTail.className =
+    "absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 rotate-45 z-10";
+  pinTail.style.backgroundColor = color;
+  content.appendChild(pinTail);
+
+  return content;
 };
 
 const updateSearchMarkers = (attractions: any[], latestPlaces?: any[]) => {
@@ -205,7 +261,8 @@ const updateSearchMarkers = (attractions: any[], latestPlaces?: any[]) => {
       // Plan ID: contentId가 우선, 없으면 id 사용
       const planId = planPlace.contentId || planPlace.id;
       // Search result ID: no, contentid, contentId, id 순서로 확인
-      const searchId = place.no || place.contentid || place.contentId || place.id;
+      const searchId =
+        place.no || place.contentid || place.contentId || place.id;
 
       if (!planId || !searchId) return false;
 
@@ -223,10 +280,6 @@ const updateSearchMarkers = (attractions: any[], latestPlaces?: any[]) => {
     });
 
     if (isAlreadyInPlan) return;
-
-
-
-
 
     const markerPosition = new window.kakao.maps.LatLng(
       place.latitude,
@@ -377,7 +430,7 @@ const updateVisibility = () => {
   const currentFocus = props.focusDayIndex;
 
   // 마커 필터링
-  planMarkers.forEach((marker: any) => {
+  planMarkersMap.forEach((marker: any) => {
     // null(전체)이거나 해당 Day와 일치하면 표시
     if (
       currentFocus === undefined ||
@@ -432,8 +485,6 @@ watch(
       if (props.attractions) {
         updateSearchMarkers(toRaw(props.attractions), rawPlaces);
       }
-
-
     }
   },
   { deep: true }
@@ -463,7 +514,6 @@ onMounted(() => {
     document.head.appendChild(script);
   }
 });
-
 
 // [Expose] 외부 노출 메서드
 const selectMarker = (contentId: string) => {

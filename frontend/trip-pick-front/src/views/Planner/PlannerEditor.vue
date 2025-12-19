@@ -22,7 +22,11 @@ import {
   Save,
   Zap,
 } from "lucide-vue-next";
-import { createTravelPlan, updateTravelPlan } from "../../api/planner";
+import {
+  createTravelPlan,
+  updateTravelPlan,
+  getTravelPlanDetail,
+} from "../../api/planner";
 import CommonMap from "../../components/map/CommonMap.vue";
 import AttractionSearchForm from "../../components/map/AttractionSearchForm.vue";
 import PlaceBlock from "../../components/PlaceBlock.vue";
@@ -102,27 +106,49 @@ const plan = ref<TravelPlan>({
   ],
 });
 
-onMounted(() => {
+const isInitializing = ref(false); // 데이터 로딩 중 감지 플래그
+
+onMounted(async () => {
   checkMobile();
   window.addEventListener("resize", checkMobile);
+  loadSidos();
+  loadContentTypes();
 
-  if (!isNew) {
-    plan.value.title = "제주도 가족 여행 🏖️";
-    plan.value.tags = ["제주도", "가족여행", "힐링"];
-    plan.value.days = [
-      {
-        dayNumber: 1,
-        date: getToday(),
-        title: "Day 1",
-        places: [],
-        isCollapsed: false,
-      },
-    ];
-  }
+  if (!isNew && planId) {
+    try {
+      isInitializing.value = true; // 로딩 시작 (Watcher 차단)
+      const { data } = await getTravelPlanDetail(planId);
 
-  // (선택사항) ID가 존재하면 계획 데이터 불러오기
-  if (!isNew) {
-    // 기존 isNew 플래그 사용
+      // [버그 수정] 백엔드는 'attractionId'를 반환하지만, 프론트엔드/수정 로직은 'contentId'를 사용함
+      if (data.days) {
+        data.days.forEach((day: any) => {
+          if (day.places) {
+            day.places.forEach((place: any) => {
+              // 수정 요청 시 payload에 contentId가 포함되도록 보장
+              place.contentId = place.attractionId;
+            });
+          }
+        });
+      }
+
+      plan.value = data;
+      // 썸네일 URL 동기화 (이미지 업로드 UI용)
+      if (data.thumbnailUrl) {
+        thumbnailUrl.value = data.thumbnailUrl;
+      }
+    } catch (error) {
+      console.error("여행 계획 불러오기 실패:", error);
+      alert("여행 계획을 불러올 수 없습니다.");
+      router.push("/planner");
+    } finally {
+      // 중요: 데이터 세팅 후 약간의 지연을 두어 Watcher가 모두 무시된 뒤 풀리도록 함
+      setTimeout(() => {
+        isInitializing.value = false;
+      }, 100);
+    }
+  } else {
+    // 새 글인 경우 초기화 (필요 시)
+    initDays();
   }
 });
 
@@ -337,19 +363,11 @@ const updateDaysFromDateRange = () => {
   });
 };
 
-// [Lifecycle] - 초기 데이터 로드
-onMounted(() => {
-  loadSidos();
-  loadContentTypes();
-  if (plan.value.days.length === 0) {
-    initDays(); // Day가 없으면 초기화
-  }
-});
-
 // [Watch] - 날짜 변경 감지
 watch(
   () => [plan.value.startDate, plan.value.endDate],
   () => {
+    if (isInitializing.value) return; // 초기 로딩 중에는 반응하지 않음
     updateDaysFromDateRange();
   }
 );
@@ -418,7 +436,7 @@ const handleModalSave = (enrichedPlace: any) => {
     if (day && targetPlace) {
       Object.assign(targetPlace, {
         memo: enrichedPlace.memo,
-        cost: enrichedPlace.cost,
+        cost: Number(enrichedPlace.cost),
         tags: enrichedPlace.tags,
       });
     }
@@ -451,7 +469,7 @@ const handleModalSave = (enrichedPlace: any) => {
           enrichedPlace.firstImage ||
           enrichedPlace.first_image,
         memo: enrichedPlace.memo || "",
-        cost: enrichedPlace.cost || 0,
+        cost: Number(enrichedPlace.cost) || 0,
         tags: enrichedPlace.tags || [],
       };
       plan.value.days[destinationDayIndex].places.push(newPlace);
@@ -572,23 +590,6 @@ const handleQuickAdd = (item: any) => {
   targetDay.places.push(newPlace);
   if (!isLeftPanelOpen.value) isLeftPanelOpen.value = true;
 };
-
-// --- Lifecycle ---------------------------------------
-onMounted(() => {
-  if (!isNew) {
-    plan.value.title = "제주도 가족 여행 🏖️";
-    plan.value.tags = ["제주도", "가족여행", "힐링"];
-    plan.value.days = [
-      {
-        dayNumber: 1,
-        date: getToday(),
-        title: "Day 1",
-        places: [],
-        isCollapsed: false,
-      },
-    ];
-  }
-});
 </script>
 
 <template>

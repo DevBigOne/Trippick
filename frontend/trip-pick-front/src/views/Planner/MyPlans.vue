@@ -116,17 +116,23 @@ const handleSelectPlan = (planId: string) => {
           class="group bg-white rounded-lg border border-gray-200 shadow-md overflow-hidden hover:shadow-xl transition-all hover:-translate-y-1 cursor-pointer"
           @click="plan.id && handleViewPlan(plan.id)"
         >
-          <!-- 썸네일 -->
+          <!-- 썸네일 및 오버레이 컨테이너 -->
           <div
-            v-if="plan.thumbnailUrl"
             class="relative w-full h-48 overflow-hidden bg-gradient-to-br from-blue-100 to-purple-100"
           >
+            <!-- 이미지 -->
             <img
+              v-if="plan.thumbnailUrl"
               :src="plan.thumbnailUrl"
               :alt="plan.title"
               class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
             />
-            <!-- 액션 버튼 오버레이 -->
+            <!-- 대체 아이콘 (이미지 없을 때) -->
+            <div v-else class="w-full h-full flex items-center justify-center">
+              <FileText class="w-16 h-16 text-purple-300" />
+            </div>
+
+            <!-- 액션 버튼 오버레이 (공통) -->
             <div
               class="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-all flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100"
             >
@@ -145,12 +151,6 @@ const handleSelectPlan = (planId: string) => {
                 삭제
               </button>
             </div>
-          </div>
-          <div
-            v-else
-            class="w-full h-48 bg-gradient-to-br from-blue-100 to-purple-100 flex items-center justify-center"
-          >
-            <FileText class="w-16 h-16 text-purple-300" />
           </div>
 
           <div class="p-6 pb-3">
