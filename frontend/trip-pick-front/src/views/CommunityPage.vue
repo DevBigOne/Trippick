@@ -13,7 +13,7 @@ import {
   TrendingUp,
   Loader2,
 } from "lucide-vue-next";
-import { getPublicPlans } from "@/api/planner";
+import { getPublicPlans, forkTravelPlan } from "@/api/planner";
 
 const router = useRouter();
 
@@ -126,9 +126,27 @@ const handleViewDetail = (planId: string) => {
   router.push(`/plans/${planId}`);
 };
 
-const handleForkPlan = (e: Event, planId: string) => {
+const handleForkPlan = async (e: Event, planId: string) => {
   e.stopPropagation();
-  router.push(`/planner/${planId}/fork`); // 포크 라우트 또는 로직 가정
+
+  if (!confirm("이 여행 계획을 내 보관함으로 복사하시겠습니까?")) {
+    return;
+  }
+
+  try {
+    const { data } = await forkTravelPlan(planId);
+    if (
+      confirm(
+        "여행 계획을 가져왔습니다!\n편집(상세) 페이지로 이동하시겠습니까?"
+      )
+    ) {
+      // 확인 시 새 플랜 ID(newPlanId)로 에디터 페이지 이동
+      router.push(`/planner/${data.newPlanId}`);
+    }
+  } catch (error) {
+    console.error("Fork 실패:", error);
+    alert("로그인이 필요하거나 오류가 발생했습니다.");
+  }
 };
 
 // 필터링 로직

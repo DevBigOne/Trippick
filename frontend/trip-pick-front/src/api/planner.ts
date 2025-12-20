@@ -28,10 +28,22 @@ const getPublicPlans = (params?: { keyword?: string; sort?: string }) => {
   return local.get("/plans/public", { params });
 };
 
+// 여행 계획 Fork (복사)
+const forkTravelPlan = (planId: string) => {
+  return local.post(`/plans/${planId}/fork`);
+};
+
+// 여행 계획 삭제
+const deleteTravelPlan = (planId: string) => {
+  return local.delete(`/plans/${planId}`);
+};
+
 export {
   createTravelPlan,
   updateTravelPlan,
   getTravelPlanDetail,
   listMyPlans,
   getPublicPlans,
+  forkTravelPlan,
+  deleteTravelPlan,
 };

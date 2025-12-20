@@ -8,12 +8,10 @@
 		parameterType="com.trippick.dto.request.TravelPlanRequest"
 		useGeneratedKeys="true" keyProperty="id">
 		INSERT INTO travel_plans (
-		user_id, title, description, thumbnail_url, start_date, end_date,
-		total_cost, tags
+			user_id, original_plan_id, title, description, thumbnail_url, start_date, end_date, total_cost, tags
 		) VALUES (
-		#{userId}, #{title}, #{description}, #{thumbnailUrl}, #{startDate}, #{endDate},
-		#{totalCost},
-		#{tags, typeHandler=com.trippick.handler.JsonTypeHandler}
+			#{userId}, #{originalPlanId}, #{title}, #{description}, #{thumbnailUrl}, #{startDate}, #{endDate}, #{totalCost},
+			#{tags, typeHandler=com.trippick.handler.JsonTypeHandler}
 		)
 	</insert>
 
@@ -39,9 +37,15 @@
 		plan_places WHERE plan_id = #{planId}
 	</delete>
 
+	<!-- 하위 데이터 삭제 (일자) -->
 	<delete id="deletePlanDays" parameterType="long">
 		DELETE FROM plan_days
 		WHERE plan_id = #{planId}
+	</delete>
+
+	<!-- 여행 계획 본체 삭제 -->
+	<delete id="deletePlan" parameterType="long">
+		DELETE FROM travel_plans WHERE id = #{planId}
 	</delete>
 
 	<!-- 여행 일자 저장 -->
@@ -66,6 +70,13 @@
 			#{place.tags, typeHandler=com.trippick.handler.JsonTypeHandler})
 		</foreach>
 	</insert>
+
+	<!-- Fork Count 증가 -->
+	<update id="incrementForkCount" parameterType="long">
+		UPDATE travel_plans
+		SET fork_count = fork_count + 1
+		WHERE id = #{planId}
+	</update>
 
 	<!-- 여행 계획 조회 -->
 	<select id="selectMyTravelPlans" parameterType="long"
@@ -220,6 +231,27 @@
 		WHERE user_id = #{userId}
 	</select>
 
+	<!-- TravelPlan Model Mapping -->
+	<resultMap id="TravelPlanModelMap" type="com.trippick.model.TravelPlan">
+		<id property="id" column="id" />
+		<result property="userId" column="user_id" />
+		<result property="originalPlanId" column="original_plan_id" />
+		<result property="title" column="title" />
+		<result property="description" column="description" />
+		<result property="thumbnailUrl" column="thumbnail_url" />
+		<result property="startDate" column="start_date" />
+		<result property="endDate" column="end_date" />
+		<result property="totalCost" column="total_cost" />
+		<result property="tags" column="tags" />
+		<result property="status" column="status" />
+		<result property="viewCount" column="view_count" />
+		<result property="likeCount" column="like_count" />
+		<result property="forkCount" column="fork_count" />
+		<result property="createdAt" column="created_at" />
+		<result property="updatedAt" column="updated_at" />
+	</resultMap>
 
-
+	<select id="findById" parameterType="long" resultMap="TravelPlanModelMap">
+		SELECT * FROM travel_plans WHERE id = #{id}
+	</select>
 </mapper>

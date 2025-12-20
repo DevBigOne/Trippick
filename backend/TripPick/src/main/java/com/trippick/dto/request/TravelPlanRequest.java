@@ -19,6 +19,9 @@ public class TravelPlanRequest {
 	@Schema(description = "작성자 ID (세션 주입)", hidden = true)
 	private Long userId;
 
+	@Schema(description = "원본 계획 ID (Fork 시 사용)", hidden = true)
+	private Long originalPlanId;
+
 	@Schema(description = "여행 제목", example = "제주도 힐링 여행")
 	private String title;
 
