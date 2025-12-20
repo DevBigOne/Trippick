@@ -4,8 +4,9 @@
 <mapper namespace="com.trippick.mapper.PlannerMapper">
 
 	<!-- 여행 계획 저장 -->
-	<insert id="insertTravelPlan" parameterType="com.trippick.dto.request.TravelPlanRequest"
-			useGeneratedKeys="true" keyProperty="id">
+	<insert id="insertTravelPlan"
+		parameterType="com.trippick.dto.request.TravelPlanRequest"
+		useGeneratedKeys="true" keyProperty="id">
 		INSERT INTO travel_plans (
 			user_id, original_plan_id, title, description, thumbnail_url, start_date, end_date, total_cost, tags
 		) VALUES (
@@ -15,28 +16,31 @@
 	</insert>
 
 	<!-- 여행 계획 수정 -->
-	<update id="updateTravelPlan" parameterType="com.trippick.dto.request.TravelPlanRequest">
+	<update id="updateTravelPlan"
+		parameterType="com.trippick.dto.request.TravelPlanRequest">
 		UPDATE travel_plans
 		SET
-			title = #{title},
-			description = #{description},
-			thumbnail_url = #{thumbnailUrl},
-			start_date = #{startDate},
-			end_date = #{endDate},
-			total_cost = #{totalCost},
-			tags = #{tags, typeHandler=com.trippick.handler.JsonTypeHandler},
-			updated_at = NOW()
+		title = #{title},
+		description = #{description},
+		thumbnail_url = #{thumbnailUrl},
+		start_date = #{startDate},
+		end_date = #{endDate},
+		total_cost = #{totalCost},
+		tags = #{tags, typeHandler=com.trippick.handler.JsonTypeHandler},
+		updated_at = NOW()
 		WHERE id = #{id} AND user_id = #{userId}
 	</update>
 
 	<!-- 하위 데이터 삭제 (수정 시 초기화용) -->
 	<delete id="deletePlanPlaces" parameterType="long">
-		DELETE FROM plan_places WHERE plan_id = #{planId}
+		DELETE FROM
+		plan_places WHERE plan_id = #{planId}
 	</delete>
 
 	<!-- 하위 데이터 삭제 (일자) -->
 	<delete id="deletePlanDays" parameterType="long">
-		DELETE FROM plan_days WHERE plan_id = #{planId}
+		DELETE FROM plan_days
+		WHERE plan_id = #{planId}
 	</delete>
 
 	<!-- 여행 계획 본체 삭제 -->
@@ -49,17 +53,21 @@
 		INSERT INTO plan_days (plan_id, day_number, date, title)
 		VALUES
 		<foreach collection="days" item="day" separator=",">
-			(#{planId}, #{day.dayNumber}, #{day.date}, #{day.title})
+			(#{planId},
+			#{day.dayNumber}, #{day.date}, #{day.title})
 		</foreach>
 	</insert>
 
 	<!-- 여행 장소 저장 -->
 	<insert id="insertPlanPlaces" parameterType="map">
-		INSERT INTO plan_places (plan_id, day_number, attraction_id, order_index, memo, cost, tags)
+		INSERT INTO plan_places (plan_id, day_number, attraction_id,
+		order_index, memo, cost, tags)
 		VALUES
-		<foreach collection="places" item="place" separator="," index="index">
-			(#{planId}, #{dayNumber}, #{place.attractionId}, #{index}, #{place.memo}, #{place.cost},
-			 #{place.tags, typeHandler=com.trippick.handler.JsonTypeHandler})
+		<foreach collection="places" item="place" separator=","
+			index="index">
+			(#{planId}, #{dayNumber}, #{place.attractionId}, #{index},
+			#{place.memo}, #{place.cost},
+			#{place.tags, typeHandler=com.trippick.handler.JsonTypeHandler})
 		</foreach>
 	</insert>
 
@@ -71,30 +79,33 @@
 	</update>
 
 	<!-- 여행 계획 조회 -->
-	<select id="selectMyTravelPlans" parameterType="long" resultMap="TravelPlanResultMap">
+	<select id="selectMyTravelPlans" parameterType="long"
+		resultMap="TravelPlanResultMap">
 		SELECT
-			tp.id,
-			tp.title,
-			tp.description,
-			tp.thumbnail_url,
-			tp.start_date,
-			tp.end_date,
-			tp.total_cost,
-			tp.tags,
-			tp.created_at,
-			tp.updated_at,
-			(
-				SELECT COUNT(*)
-				FROM plan_places pp
-				WHERE pp.plan_id = tp.id
-			) AS place_count
+		tp.id,
+		tp.title,
+		tp.description,
+		tp.thumbnail_url,
+		tp.start_date,
+		tp.end_date,
+		tp.total_cost,
+		tp.tags,
+		tp.created_at,
+		tp.updated_at,
+		(
+		SELECT COUNT(*)
+		FROM plan_places pp
+		WHERE pp.plan_id = tp.id
+		) AS place_count
 		FROM travel_plans tp
 		WHERE tp.user_id = #{userId}
-		ORDER BY tp.created_at DESC
+		ORDER
+		BY tp.created_at DESC
 	</select>
 
 	<!-- 여행 계획 목록 조회(요약)용 ResultMap -->
-	<resultMap id="TravelPlanResultMap" type="com.trippick.dto.response.TravelPlanResponse">
+	<resultMap id="TravelPlanResultMap"
+		type="com.trippick.dto.response.TravelPlanResponse">
 		<id property="id" column="id" />
 		<result property="title" column="title" />
 		<result property="description" column="description" />
@@ -102,7 +113,8 @@
 		<result property="startDate" column="start_date" />
 		<result property="endDate" column="end_date" />
 		<result property="totalCost" column="total_cost" />
-		<result property="tags" column="tags" typeHandler="com.trippick.handler.JsonTypeHandler" />
+		<result property="tags" column="tags"
+			typeHandler="com.trippick.handler.JsonTypeHandler" />
 		<result property="createdAt" column="created_at" />
 		<result property="updatedAt" column="updated_at" />
 		<result property="placeCount" column="place_count" />
@@ -113,47 +125,59 @@
 	</resultMap>
 
 	<!-- 공개 여행 계획 목록 조회 (커뮤니티 (검색/필터 포함 가능)) -->
-	<select id="selectPublicTravelPlans" resultMap="TravelPlanResultMap">
+	<select id="selectPublicTravelPlans"
+		resultMap="TravelPlanResultMap">
 		SELECT
-			tp.id, tp.title, tp.description, tp.thumbnail_url,
-			tp.start_date, tp.end_date, tp.total_cost, tp.tags,
-			tp.view_count, tp.like_count, tp.fork_count,
-			tp.created_at, tp.updated_at,
-			u.nickname AS author_name,
-			(SELECT COUNT(*) FROM plan_places pp WHERE pp.plan_id = tp.id) AS place_count
+		tp.id, tp.title, tp.description, tp.thumbnail_url,
+		tp.start_date, tp.end_date, tp.total_cost, tp.tags,
+		tp.view_count, tp.like_count, tp.fork_count,
+		tp.created_at, tp.updated_at,
+		u.nickname AS author_name,
+		(SELECT COUNT(*) FROM plan_places pp WHERE pp.plan_id = tp.id) AS place_count
 		FROM travel_plans tp
 		JOIN users u ON tp.user_id = u.id
-		WHERE tp.status = 'PUBLIC'
+		WHERE tp.status =
+		'PUBLIC'
 		ORDER BY tp.created_at DESC
 	</select>
 
 	<!-- 상세 조회 쿼리 -->
-	<select id="selectTravelPlanDetail" parameterType="long" resultMap="TravelPlanDetailMap">
+	<select id="selectTravelPlanDetail" parameterType="long"
+		resultMap="TravelPlanDetailMap">
 		SELECT
-			/* 여행 계획 정보 */
-			tp.id AS plan_id, tp.user_id, tp.title AS plan_title, tp.description AS plan_desc,
-			tp.thumbnail_url, tp.start_date, tp.end_date, tp.total_cost, tp.tags AS plan_tags, tp.created_at,
+		/* 여행 계획 정보 */
+		tp.id AS plan_id, tp.user_id, tp.title AS plan_title, tp.description AS
+		plan_desc,
+		tp.thumbnail_url, tp.start_date, tp.end_date, tp.total_cost, tp.tags AS plan_tags,
+		tp.created_at,
 
-			/* 일자 정보 */
-			pd.id AS day_id, pd.day_number, pd.date AS day_date, pd.title AS day_title,
+		/* 일자 정보 */
+		pd.id AS day_id, pd.day_number, pd.date AS day_date, pd.title AS day_title,
 
-			/* 장소 정보 */
-			pp.id AS place_id, pp.attraction_id, pp.memo AS place_memo, pp.cost AS place_cost, pp.order_index, pp.tags AS place_tags,
+		/* 장소 정보 */
+		pp.id AS place_id, pp.attraction_id, pp.memo AS place_memo, pp.cost AS
+		place_cost, pp.order_index, pp.tags AS place_tags,
 
-			/* 관광지 정보 (화면 표시용) */
-			a.title AS place_title, a.content_type_id, a.addr1, a.latitude, a.longitude, a.first_image1 AS first_image
+		/* 관광지 정보 (화면 표시용) */
+		a.title AS place_title, a.content_type_id, a.addr1, a.latitude, a.longitude,
+		a.first_image1 AS first_image
 
 		FROM travel_plans tp
-		LEFT JOIN plan_days pd ON tp.id = pd.plan_id
-		LEFT JOIN plan_places pp ON pd.plan_id = pp.plan_id AND pd.day_number = pp.day_number
-		LEFT JOIN attractions a ON pp.attraction_id = a.no
+		LEFT JOIN plan_days
+		pd ON tp.id = pd.plan_id
+		LEFT JOIN plan_places pp ON pd.plan_id =
+		pp.plan_id AND pd.day_number = pp.day_number
+		LEFT JOIN attractions a ON
+		pp.attraction_id = a.no
 
 		WHERE tp.id = #{planId}
-		ORDER BY pd.day_number ASC, pp.order_index ASC
+		ORDER BY pd.day_number
+		ASC, pp.order_index ASC
 	</select>
 
 	<!-- 상세 조회용 ResultMap -->
-	<resultMap id="TravelPlanDetailMap" type="com.trippick.dto.response.TravelPlanDetailResponse">
+	<resultMap id="TravelPlanDetailMap"
+		type="com.trippick.dto.response.TravelPlanDetailResponse">
 		<!-- TravelPlan -->
 		<id property="id" column="plan_id" />
 		<result property="userId" column="user_id" />
@@ -163,18 +187,21 @@
 		<result property="startDate" column="start_date" />
 		<result property="endDate" column="end_date" />
 		<result property="totalCost" column="total_cost" />
-		<result property="tags" column="plan_tags" typeHandler="com.trippick.handler.JsonTypeHandler" />
+		<result property="tags" column="plan_tags"
+			typeHandler="com.trippick.handler.JsonTypeHandler" />
 		<result property="createdAt" column="created_at" />
 
 		<!-- 일자 목록 (1:N) -->
-		<collection property="days" ofType="com.trippick.dto.response.TravelPlanDetailResponse$PlanDayResponse">
+		<collection property="days"
+			ofType="com.trippick.dto.response.TravelPlanDetailResponse$PlanDayResponse">
 			<id property="id" column="day_id" />
 			<result property="dayNumber" column="day_number" />
 			<result property="date" column="day_date" />
 			<result property="title" column="day_title" />
 
 			<!-- 장소 목록 (1:N) -->
-			<collection property="places" ofType="com.trippick.dto.response.TravelPlanDetailResponse$PlanPlaceResponse">
+			<collection property="places"
+				ofType="com.trippick.dto.response.TravelPlanDetailResponse$PlanPlaceResponse">
 				<id property="id" column="place_id" />
 				<result property="attractionId" column="attraction_id" />
 				<result property="name" column="place_title" />
@@ -186,10 +213,23 @@
 				<result property="memo" column="place_memo" />
 				<result property="cost" column="place_cost" />
 				<result property="orderIndex" column="order_index" />
-				<result property="tags" column="place_tags" typeHandler="com.trippick.handler.JsonTypeHandler" />
+				<result property="tags" column="place_tags"
+					typeHandler="com.trippick.handler.JsonTypeHandler" />
 			</collection>
 		</collection>
 	</resultMap>
+
+	<!-- 사용자 통계 조회 (작성 계획 수, 총 좋아요, 총 포크) -->
+	<select id="selectUserStats" parameterType="long"
+		resultType="com.trippick.dto.UserDto">
+		SELECT
+		COUNT(*) as planCount,
+		COALESCE(SUM(like_count), 0) as totalLikes,
+		COALESCE(SUM(fork_count), 0) as totalForks,
+		COALESCE(SUM(DATEDIFF(end_date, start_date) + 1), 0) as totalTravelDays
+		FROM travel_plans
+		WHERE user_id = #{userId}
+	</select>
 
 	<!-- TravelPlan Model Mapping -->
 	<resultMap id="TravelPlanModelMap" type="com.trippick.model.TravelPlan">
@@ -214,5 +254,4 @@
 	<select id="findById" parameterType="long" resultMap="TravelPlanModelMap">
 		SELECT * FROM travel_plans WHERE id = #{id}
 	</select>
-
 </mapper>

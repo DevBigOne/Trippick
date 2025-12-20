@@ -24,7 +24,9 @@ export const API_ENDPOINTS = {
   // prettier-ignore
   "VERIFY_EMAIL": "/api/auth/verify-email",
   // prettier-ignore
-  "UPDATE_MY_PROFILE": "/api/user/profile",
+  "UPDATE_MY_PROFILE": "/api/users/me",
+  //파일 업로드 추가
+  FILE_UPLOAD: "/api/files/upload",
 };
 
 // =======================================================================================
@@ -183,7 +185,38 @@ export async function updateMyProfile(
 
   return response.text();
 }
+/**
+ * 파일 업로드
+ */
+export async function uploadFile(file: File): Promise<string> {
+  const userStore = useUserStore();
+  const token = userStore.token;
 
+  if (!token) {
+    throw new Error("인증 토큰이 없습니다. 로그인이 필요합니다.");
+  }
+
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await fetch(API_ENDPOINTS.FILE_UPLOAD, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      // FormData를 보낼 때는 브라우저가 자동으로 boundary를 포함한
+      // multipart/form-data 헤더를 설정하므로 Content-Type을 명시하지 않습니다.
+    },
+    body: formData,
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(errorText || "파일 업로드에 실패했습니다.");
+  }
+
+  const result = await response.json();
+  return result.url;
+}
 /**
  * 아이디 찾기
  */

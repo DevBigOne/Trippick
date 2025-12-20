@@ -16,6 +16,7 @@ import com.trippick.dto.UserLoginDto;
 import com.trippick.dto.UserSignUpDto;
 import com.trippick.dto.UserUpdateDto;
 import com.trippick.dto.request.EmailVerificationRequest;
+import com.trippick.mapper.PlannerMapper;
 import com.trippick.mapper.UserMapper;
 import com.trippick.model.User;
 
@@ -25,273 +26,266 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class UserServiceImpl implements UserService, UserDetailsService {
 
-    private final UserMapper userMapper;
-    private final PasswordEncoder passwordEncoder;
-    private final EmailService emailService;
+	private final UserMapper userMapper;
+	private final PasswordEncoder passwordEncoder;
+	private final EmailService emailService;
+	private final PlannerMapper plannerMapper;
 
-    @Override
-    @Transactional
-    public Long registerUser(UserSignUpDto userSignUpDto) {
-        try {
-            // 1. 아이디 중복 체크
-            if (userMapper.findByUsername(userSignUpDto.getUsername()).isPresent()) {
-                throw new IllegalArgumentException("이미 사용 중인 아이디입니다.");
-            }
+	@Override
+	@Transactional
+	public Long registerUser(UserSignUpDto userSignUpDto) {
+		try {
+			// 1. 아이디 중복 체크
+			if (userMapper.findByUsername(userSignUpDto.getUsername()).isPresent()) {
+				throw new IllegalArgumentException("이미 사용 중인 아이디입니다.");
+			}
 
-            // 2. 이메일 중복 체크
-            if (userMapper.findByEmail(userSignUpDto.getEmail()).isPresent()) {
-                throw new IllegalArgumentException("이미 사용 중인 이메일입니다.");
-            }
+			// 2. 이메일 중복 체크
+			if (userMapper.findByEmail(userSignUpDto.getEmail()).isPresent()) {
+				throw new IllegalArgumentException("이미 사용 중인 이메일입니다.");
+			}
 
-            // 3. 비밀번호 암호화
-            String encodedPassword = passwordEncoder.encode(userSignUpDto.getPassword());
+			// 3. 비밀번호 암호화
+			String encodedPassword = passwordEncoder.encode(userSignUpDto.getPassword());
 
-            // 4. User 객체 생성
-            User user = new User(
-                    null,
-                    userSignUpDto.getUsername(),
-                    userSignUpDto.getNickname(),
-                    userSignUpDto.getEmail(),
-                    encodedPassword,
-                    false,
-                    null,
-                    "ACTIVE",
-                    LocalDateTime.now(),
-                    LocalDateTime.now(),
-                    null
-            );
+			// 4. User 객체 생성
+			User user = new User(null, userSignUpDto.getUsername(), userSignUpDto.getNickname(),
+					userSignUpDto.getEmail(), encodedPassword, false, null, "ACTIVE", LocalDateTime.now(),
+					LocalDateTime.now(), null);
 
-            // 5. DB 저장
-            userMapper.insertUser(user);
+			// 5. DB 저장
+			userMapper.insertUser(user);
 
-            // 6. 인증 코드 생성
-            String verificationCode = generateVerificationCode();
-            LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(10);
+			// 6. 인증 코드 생성
+			String verificationCode = generateVerificationCode();
+			LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(10);
 
-            // 7. 인증 코드 DB 저장
-            userMapper.saveVerificationCode(user.getEmail(), verificationCode, expiresAt);
+			// 7. 인증 코드 DB 저장
+			userMapper.saveVerificationCode(user.getEmail(), verificationCode, expiresAt);
 
-            // 8. 인증 이메일 발송
-            emailService.sendVerificationEmail(user.getEmail(), verificationCode);
+			// 8. 인증 이메일 발송
+			emailService.sendVerificationEmail(user.getEmail(), verificationCode);
 
-            return user.getId();
+			return user.getId();
 
-        } catch (SQLException e) {
-            throw new RuntimeException("회원가입 중 데이터베이스 오류 발생", e);
-        }
-    }
+		} catch (SQLException e) {
+			throw new RuntimeException("회원가입 중 데이터베이스 오류 발생", e);
+		}
+	}
 
-    @Override
-    public UserDto authenticateUser(UserLoginDto userLoginDto) {
-        try {
-            User user = userMapper.findByUsername(userLoginDto.getUsername())
-                    .orElseThrow(() -> new IllegalArgumentException("가입되지 않은 아이디입니다."));
+	@Override
+	public UserDto authenticateUser(UserLoginDto userLoginDto) {
+		try {
+			User user = userMapper.findByUsername(userLoginDto.getUsername())
+					.orElseThrow(() -> new IllegalArgumentException("가입되지 않은 아이디입니다."));
 
-            if (!passwordEncoder.matches(userLoginDto.getPassword(), user.getPassword())) {
-                throw new IllegalArgumentException("비밀번호가 일치하지 않습니다.");
-            }
+			if (!passwordEncoder.matches(userLoginDto.getPassword(), user.getPassword())) {
+				throw new IllegalArgumentException("비밀번호가 일치하지 않습니다.");
+			}
 
-            // 마지막 로그인 시간 업데이트
-            user.setLastLoginAt(LocalDateTime.now());
-            userMapper.updateUser(user);
+			// 마지막 로그인 시간 업데이트
+			user.setLastLoginAt(LocalDateTime.now());
+			userMapper.updateUser(user);
 
-            return new UserDto(
-                    user.getId(),
-                    user.getUsername(),
-                    user.getEmail(),
-                    user.getNickname(),
-                    user.getProfileImage(),
-                    user.getCreatedAt()
-            );
+			// 통계 정보 조회 (로그인 시에도 필요하다면 추가, 여기선 기본값 0 처리하거나 조회)
+			UserDto stats = plannerMapper.selectUserStats(user.getId());
 
-        } catch (SQLException e) {
-            throw new RuntimeException("로그인 중 데이터베이스 오류 발생", e);
-        }
-    }
+			return UserDto.builder().id(user.getId()).username(user.getUsername()).email(user.getEmail())
+					.nickname(user.getNickname()).profileImage(user.getProfileImage()).createdAt(user.getCreatedAt())
+					.planCount(stats != null ? stats.getPlanCount() : 0)
+					.totalLikes(stats != null ? stats.getTotalLikes() : 0)
+					.totalForks(stats != null ? stats.getTotalForks() : 0)
+					.totalTravelDays(stats != null ? stats.getTotalTravelDays() : 0).build();
 
-    @Override
-    public UserDto getUserProfile(Long id) {
-        try {
-            User user = userMapper.findById(id)
-                    .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
-            return new UserDto(
-                    user.getId(),
-                    user.getUsername(),
-                    user.getEmail(),
-                    user.getNickname(),
-                    user.getProfileImage(),
-                    user.getCreatedAt()
-            );
-        } catch (SQLException e) {
-            throw new RuntimeException("사용자 프로필 조회 중 데이터베이스 오류 발생", e);
-        }
-    }
+		} catch (SQLException e) {
+			throw new RuntimeException("로그인 중 데이터베이스 오류 발생", e);
+		}
+	}
 
-    @Override
-    public UserDto getUserProfileByUsername(String username) {
-        try {
-            User user = userMapper.findByUsername(username)
-                    .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
-            return new UserDto(
-                    user.getId(),
-                    user.getUsername(),
-                    user.getEmail(),
-                    user.getNickname(),
-                    user.getProfileImage(),
-                    user.getCreatedAt()
-            );
-        } catch (SQLException e) {
-            throw new RuntimeException("사용자 프로필 조회 중 데이터베이스 오류 발생", e);
-        }
-    }
+	@Override
+	public UserDto getUserProfile(Long id) {
+		try {
+			User user = userMapper.findById(id).orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
 
-    @Override
-    @Transactional
-    public void updateUserProfile(Long id, UserUpdateDto userUpdateDto) {
-        try {
-            User user = userMapper.findById(id)
-                    .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+			// 통계 정보 조회
+			UserDto stats = plannerMapper.selectUserStats(user.getId());
 
-            if (userUpdateDto.getNickname() != null) {
-                user.setNickname(userUpdateDto.getNickname());
-            }
+			return UserDto.builder().id(user.getId()).username(user.getUsername()).email(user.getEmail())
+					.nickname(user.getNickname()).profileImage(user.getProfileImage()).createdAt(user.getCreatedAt())
+					.planCount(stats != null ? stats.getPlanCount() : 0)
+					.totalLikes(stats != null ? stats.getTotalLikes() : 0)
+					.totalForks(stats != null ? stats.getTotalForks() : 0)
+					.totalTravelDays(stats != null ? stats.getTotalTravelDays() : 0).build();
+		} catch (SQLException e) {
+			throw new RuntimeException("사용자 프로필 조회 중 데이터베이스 오류 발생", e);
+		}
+	}
 
-            if (userUpdateDto.getProfileImage() != null) {
-                user.setProfileImage(userUpdateDto.getProfileImage());
-            }
+	@Override
+	public UserDto getUserProfileByUsername(String username) {
+		try {
+			User user = userMapper.findByUsername(username)
+					.orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
 
-            user.setUpdatedAt(LocalDateTime.now());
-            userMapper.updateUser(user);
+			// 통계 정보 조회
+			UserDto stats = plannerMapper.selectUserStats(user.getId());
 
-        } catch (SQLException e) {
-            throw new RuntimeException("사용자 프로필 수정 중 데이터베이스 오류 발생", e);
-        }
-    }
+			return UserDto.builder().id(user.getId()).username(user.getUsername()).email(user.getEmail())
+					.nickname(user.getNickname()).profileImage(user.getProfileImage()).createdAt(user.getCreatedAt())
+					.planCount(stats != null ? stats.getPlanCount() : 0)
+					.totalLikes(stats != null ? stats.getTotalLikes() : 0)
+					.totalForks(stats != null ? stats.getTotalForks() : 0)
+					.totalTravelDays(stats != null ? stats.getTotalTravelDays() : 0).build();
+		} catch (SQLException e) {
+			throw new RuntimeException("사용자 프로필 조회 중 데이터베이스 오류 발생", e);
+		}
+	}
 
-    @Override
-    @Transactional
-    public void deleteUserAccount(Long id) {
-        try {
-            if (userMapper.findById(id).isEmpty()) {
-                throw new IllegalArgumentException("삭제할 사용자를 찾을 수 없습니다.");
-            }
-            userMapper.deleteUser(id);
-        } catch (SQLException e) {
-            throw new RuntimeException("회원 탈퇴 중 데이터베이스 오류 발생", e);
-        }
-    }
+	@Override
+	@Transactional
+	public void updateUserProfile(Long id, UserUpdateDto userUpdateDto) {
+		try {
+			User user = userMapper.findById(id).orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
 
-    @Override
-    public String findUsernameByEmail(String email) {
-        try {
-            return userMapper.findUsernameByEmail(email)
-                    .orElseThrow(() -> new IllegalArgumentException("해당 이메일로 등록된 아이디가 없습니다."));
-        } catch (SQLException e) {
-            throw new RuntimeException("아이디 조회 중 데이터베이스 오류 발생", e);
-        }
-    }
+			if (userUpdateDto.getNickname() != null) {
+				user.setNickname(userUpdateDto.getNickname());
+			}
 
-    @Override
-    @Transactional
-    public void resetPassword(String username, String email) {
-        try {
-            User user = userMapper.findByUsernameAndEmail(username, email)
-                    .orElseThrow(() -> new IllegalArgumentException("아이디와 이메일이 일치하는 사용자를 찾을 수 없습니다."));
+			if (userUpdateDto.getProfileImage() != null) {
+				user.setProfileImage(userUpdateDto.getProfileImage());
+			}
 
-            String temporaryPassword = generateTemporaryPassword();
-            String encodedTemporaryPassword = passwordEncoder.encode(temporaryPassword);
+			user.setUpdatedAt(LocalDateTime.now());
+			userMapper.updateUser(user);
 
-            userMapper.updatePassword(user.getId(), encodedTemporaryPassword);
-            emailService.sendTemporaryPasswordEmail(user.getEmail(), temporaryPassword);
+		} catch (SQLException e) {
+			throw new RuntimeException("사용자 프로필 수정 중 데이터베이스 오류 발생", e);
+		}
+	}
 
-        } catch (SQLException e) {
-            throw new RuntimeException("비밀번호 재설정 중 데이터베이스 오류 발생", e);
-        }
-    }
+	@Override
+	@Transactional
+	public void deleteUserAccount(Long id) {
+		try {
+			if (userMapper.findById(id).isEmpty()) {
+				throw new IllegalArgumentException("삭제할 사용자를 찾을 수 없습니다.");
+			}
+			userMapper.deleteUser(id);
+		} catch (SQLException e) {
+			throw new RuntimeException("회원 탈퇴 중 데이터베이스 오류 발생", e);
+		}
+	}
 
-    @Override
-    @Transactional
-    public void sendVerificationCode(String email) {
-        try {
-            if (userMapper.findByEmail(email).isPresent()) {
-                throw new IllegalArgumentException("이미 사용 중인 이메일입니다.");
-            }
+	@Override
+	public String findUsernameByEmail(String email) {
+		try {
+			return userMapper.findUsernameByEmail(email)
+					.orElseThrow(() -> new IllegalArgumentException("해당 이메일로 등록된 아이디가 없습니다."));
+		} catch (SQLException e) {
+			throw new RuntimeException("아이디 조회 중 데이터베이스 오류 발생", e);
+		}
+	}
 
-            String verificationCode = generateVerificationCode();
-            LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(10);
+	@Override
+	@Transactional
+	public void resetPassword(String username, String email) {
+		try {
+			User user = userMapper.findByUsernameAndEmail(username, email)
+					.orElseThrow(() -> new IllegalArgumentException("아이디와 이메일이 일치하는 사용자를 찾을 수 없습니다."));
 
-            userMapper.saveVerificationCode(email, verificationCode, expiresAt);
-            emailService.sendVerificationEmail(email, verificationCode);
+			String temporaryPassword = generateTemporaryPassword();
+			String encodedTemporaryPassword = passwordEncoder.encode(temporaryPassword);
 
-        } catch (SQLException e) {
-            throw new RuntimeException("인증 코드 전송 중 데이터베이스 오류 발생", e);
-        }
-    }
+			userMapper.updatePassword(user.getId(), encodedTemporaryPassword);
+			emailService.sendTemporaryPasswordEmail(user.getEmail(), temporaryPassword);
 
-    @Override
-    @Transactional
-    public boolean verifyEmail(EmailVerificationRequest requestDto) {
-        try {
-            String storedCode = userMapper.findLatestCodeByEmail(requestDto.getEmail())
-                    .orElse(null);
+		} catch (SQLException e) {
+			throw new RuntimeException("비밀번호 재설정 중 데이터베이스 오류 발생", e);
+		}
+	}
 
-            if (storedCode != null && storedCode.equals(requestDto.getCode())) {
-                userMapper.updateUserEmailVerified(requestDto.getEmail());
-                return true;
-            }
-            return false;
+	@Override
+	@Transactional
+	public void sendVerificationCode(String email) {
+		try {
+			if (userMapper.findByEmail(email).isPresent()) {
+				throw new IllegalArgumentException("이미 사용 중인 이메일입니다.");
+			}
 
-        } catch (SQLException e) {
-            throw new RuntimeException("이메일 인증 중 데이터베이스 오류 발생", e);
-        }
-    }
+			String verificationCode = generateVerificationCode();
+			LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(10);
 
-    private String generateVerificationCode() {
-        java.util.Random random = new java.util.Random();
-        int code = 100000 + random.nextInt(900000);
-        return String.valueOf(code);
-    }
+			userMapper.saveVerificationCode(email, verificationCode, expiresAt);
+			emailService.sendVerificationEmail(email, verificationCode);
 
-    private String generateTemporaryPassword() {
-        String upperCaseChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-        String lowerCaseChars = "abcdefghijklmnopqrstuvwxyz";
-        String numberChars = "0123456789";
-        String specialChars = "!@#$%^&*()_+-=[]{}|;:,.<>?";
+		} catch (SQLException e) {
+			throw new RuntimeException("인증 코드 전송 중 데이터베이스 오류 발생", e);
+		}
+	}
 
-        String allChars = upperCaseChars + lowerCaseChars + numberChars + specialChars;
+	@Override
+	@Transactional
+	public boolean verifyEmail(EmailVerificationRequest requestDto) {
+		try {
+			String storedCode = userMapper.findLatestCodeByEmail(requestDto.getEmail()).orElse(null);
 
-        java.security.SecureRandom random = new java.security.SecureRandom();
-        java.util.List<Character> passwordChars = new java.util.ArrayList<>();
+			if (storedCode != null && storedCode.equals(requestDto.getCode())) {
+				userMapper.updateUserEmailVerified(requestDto.getEmail());
+				return true;
+			}
+			return false;
 
-        passwordChars.add(upperCaseChars.charAt(random.nextInt(upperCaseChars.length())));
-        passwordChars.add(lowerCaseChars.charAt(random.nextInt(lowerCaseChars.length())));
-        passwordChars.add(numberChars.charAt(random.nextInt(numberChars.length())));
-        passwordChars.add(specialChars.charAt(random.nextInt(specialChars.length())));
+		} catch (SQLException e) {
+			throw new RuntimeException("이메일 인증 중 데이터베이스 오류 발생", e);
+		}
+	}
 
-        for (int i = 0; i < 8; i++) {
-            passwordChars.add(allChars.charAt(random.nextInt(allChars.length())));
-        }
+	private String generateVerificationCode() {
+		java.util.Random random = new java.util.Random();
+		int code = 100000 + random.nextInt(900000);
+		return String.valueOf(code);
+	}
 
-        java.util.Collections.shuffle(passwordChars);
+	private String generateTemporaryPassword() {
+		String upperCaseChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+		String lowerCaseChars = "abcdefghijklmnopqrstuvwxyz";
+		String numberChars = "0123456789";
+		String specialChars = "!@#$%^&*()_+-=[]{}|;:,.<>?";
 
-        StringBuilder password = new StringBuilder();
-        for (char ch : passwordChars) {
-            password.append(ch);
-        }
+		String allChars = upperCaseChars + lowerCaseChars + numberChars + specialChars;
 
-        return password.toString();
-    }
+		java.security.SecureRandom random = new java.security.SecureRandom();
+		java.util.List<Character> passwordChars = new java.util.ArrayList<>();
 
-    @Override
-    public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        try {
-            User user = userMapper.findByUsername(username)
-                    .orElseThrow(() -> new UsernameNotFoundException("사용자를 찾을 수 없습니다: " + username));
+		passwordChars.add(upperCaseChars.charAt(random.nextInt(upperCaseChars.length())));
+		passwordChars.add(lowerCaseChars.charAt(random.nextInt(lowerCaseChars.length())));
+		passwordChars.add(numberChars.charAt(random.nextInt(numberChars.length())));
+		passwordChars.add(specialChars.charAt(random.nextInt(specialChars.length())));
 
-            return user;
+		for (int i = 0; i < 8; i++) {
+			passwordChars.add(allChars.charAt(random.nextInt(allChars.length())));
+		}
 
-        } catch (SQLException e) {
-            throw new RuntimeException("데이터베이스 조회 중 오류 발생", e);
-        }
-    }
+		java.util.Collections.shuffle(passwordChars);
+
+		StringBuilder password = new StringBuilder();
+		for (char ch : passwordChars) {
+			password.append(ch);
+		}
+
+		return password.toString();
+	}
+
+	@Override
+	public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
+		try {
+			User user = userMapper.findByUsername(username)
+					.orElseThrow(() -> new UsernameNotFoundException("사용자를 찾을 수 없습니다: " + username));
+
+			return user;
+
+		} catch (SQLException e) {
+			throw new RuntimeException("데이터베이스 조회 중 오류 발생", e);
+		}
+	}
 }

@@ -52,6 +52,7 @@ public class JwtTokenProvider {
                                 .subject(user.getUsername())
                                 .claim("nickname", user.getNickname()) // 닉네임 클레임 추가
                                 .claim("user_email", user.getEmail()) // 이메일
+                                .claim("profile_image", user.getProfileImage()) // 프로필 이미지 추가
                                 .issuedAt(now)
                                 .expiration(expiryDate)
                                 .signWith(secretKey).compact();

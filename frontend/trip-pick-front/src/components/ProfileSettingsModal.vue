@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
-import { useUserStore } from '@/stores/user';
-import { useNotificationStore } from '@/stores/notification';
-import Modal from './Modal.vue';
-import { User, Image } from 'lucide-vue-next';
-import { updateMyProfile } from '@/utils/api';
+import { ref, watch } from "vue";
+import { useUserStore } from "@/stores/user";
+import { useNotificationStore } from "@/stores/notification";
+import Modal from "./Modal.vue";
+import { User, Upload } from "lucide-vue-next";
+import { updateMyProfile, uploadFile } from "@/utils/api";
 
 const props = defineProps({
   isOpen: {
@@ -13,60 +13,99 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(['close', 'profile-updated']);
+const emit = defineEmits(["close", "profile-updated"]);
 
 const userStore = useUserStore();
 const notificationStore = useNotificationStore();
 
-const nickname = ref('');
-const profileImage = ref('');
+const nickname = ref("");
+const profileImage = ref("");
+const selectedFile = ref<File | null>(null);
+const previewUrl = ref("");
 
 // Watch for the modal opening and pre-fill the form with current user data
-watch(() => props.isOpen, (newVal) => {
-  if (newVal) {
-    nickname.value = userStore.currentUser?.nickname || '';
-    profileImage.value = userStore.currentUser?.profileImage || '';
+watch(
+  () => props.isOpen,
+  (newVal) => {
+    if (newVal) {
+      nickname.value = userStore.currentUser?.nickname || "";
+      profileImage.value = userStore.currentUser?.profileImage || "";
+      selectedFile.value = null;
+      previewUrl.value = userStore.currentUser?.profileImage || "";
+    }
   }
-});
-
+);
+// 파일 선택 핸들러 추가
+const handleFileChange = (event: Event) => {
+  const target = event.target as HTMLInputElement;
+  if (target.files && target.files[0]) {
+    const file = target.files[0];
+    selectedFile.value = file;
+    // 브라우저 내 미리보기 생성
+    previewUrl.value = URL.createObjectURL(file);
+  }
+};
 const handleSave = async () => {
   try {
-    await updateMyProfile({ nickname: nickname.value, profileImage: profileImage.value });
-    notificationStore.show('성공', '프로필이 성공적으로 업데이트되었습니다.');
-    
-    // This fetchUser might not exist depending on the exact state we are reverting to.
-    // However, it is necessary to refresh the user info. Let's assume it exists.
+    let finalProfileImageUrl = profileImage.value;
+
+    // 1. 선택된 파일이 있으면 먼저 업로드 진행
+    if (selectedFile.value) {
+      notificationStore.show("정보", "이미지를 업로드 중입니다...");
+      finalProfileImageUrl = await uploadFile(selectedFile.value);
+    }
+
+    // 2. 업로드된 URL(또는 기존 URL)과 함께 프로필 업데이트
+    await updateMyProfile({
+      nickname: nickname.value,
+      profileImage: finalProfileImageUrl,
+    });
+
+    notificationStore.show("성공", "프로필이 성공적으로 업데이트되었습니다.");
+
+    // 유저 정보 갱신 (이미지 포함)
     if (userStore.fetchUser) {
       await userStore.fetchUser();
     }
-    
-    emit('profile-updated');
-    emit('close');
+
+    emit("profile-updated");
+    emit("close");
   } catch (error: any) {
-    console.error('Failed to update profile:', error);
-    notificationStore.show('오류', error.message || '프로필 업데이트에 실패했습니다.');
+    console.error("Failed to update profile:", error);
+    notificationStore.show(
+      "오류",
+      error.message || "프로필 업데이트에 실패했습니다."
+    );
   }
 };
 
 const handleClose = () => {
-  emit('close');
+  emit("close");
 };
 </script>
 
 <template>
   <Modal :isOpen="isOpen" @close="handleClose">
     <div class="text-center mb-6">
-      <h2 class="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+      <h2
+        class="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent"
+      >
         프로필 설정
       </h2>
-      <p class="text-gray-500 mt-2">닉네임과 프로필 이미지를 변경할 수 있습니다.</p>
+      <p class="text-gray-500 mt-2">
+        닉네임과 프로필 이미지를 변경할 수 있습니다.
+      </p>
     </div>
 
     <form @submit.prevent="handleSave" class="space-y-4">
       <div class="space-y-2">
-        <label for="nickname" class="text-sm font-medium text-gray-700">닉네임</label>
+        <label for="nickname" class="text-sm font-medium text-gray-700"
+          >닉네임</label
+        >
         <div class="relative">
-          <User class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <User
+            class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400"
+          />
           <input
             id="nickname"
             type="text"
@@ -79,16 +118,43 @@ const handleClose = () => {
       </div>
 
       <div class="space-y-2">
-        <label for="profileImage" class="text-sm font-medium text-gray-700">프로필 이미지 URL</label>
-        <div class="relative">
-          <Image class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+        <label class="text-sm font-medium text-gray-700">프로필 이미지</label>
+        <div
+          class="flex flex-col items-center gap-4 p-4 border-2 border-dashed border-gray-200 rounded-lg"
+        >
+          <!-- 미리보기 이미지 -->
+          <div
+            class="w-24 h-24 rounded-full overflow-hidden bg-gray-100 border-2 border-purple-100 shadow-sm"
+          >
+            <img
+              v-if="previewUrl"
+              :src="previewUrl"
+              class="w-full h-full object-cover"
+            />
+            <div
+              v-else
+              class="w-full h-full flex items-center justify-center text-gray-400"
+            >
+              <User class="w-12 h-12" />
+            </div>
+          </div>
+
+          <!-- 파일 선택 버튼 -->
+          <label
+            for="fileInput"
+            class="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded-md text-sm font-mediu text-gray-700 hover:bg-gray-50 cursor-pointer shadow-sm transition-all"
+          >
+            <Upload class="w-4 h-4 text-purple-600" />
+            사진 변경하기
+          </label>
           <input
-            id="profileImage"
-            type="text"
-            placeholder="이미지 URL을 입력하세요"
-            v-model="profileImage"
-            class="w-full pl-10 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+            id="fileInput"
+            type="file"
+            accept="image/*"
+            class="hidden"
+            @change="handleFileChange"
           />
+          <p class="text-xs text-gray-400">JPG, PNG 파일만 가능합니다.</p>
         </div>
       </div>
 

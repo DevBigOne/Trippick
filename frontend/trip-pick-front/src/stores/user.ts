@@ -6,6 +6,11 @@ export interface User {
   nickname: string;
   email: string; // from JWT 'user_email'
   roles: string[]; // from JWT 'auth'
+  profileImage?: string;
+  planCount?: number;
+  totalLikes?: number;
+  totalForks?: number;
+  totalTravelDays?: number;
 }
 
 // A simple JWT decoder without external libraries
@@ -58,6 +63,7 @@ export const useUserStore = defineStore("user", () => {
         nickname: payload.nickname || payload.sub,
         email: payload.user_email, // JWT에서 'user_email' 클레임 정보 가져오기
         roles: payload.auth ? payload.auth.split(",") : [],
+        profileImage: payload.profile_image || "",
       };
     }
   };
@@ -80,6 +86,37 @@ export const useUserStore = defineStore("user", () => {
     }
   };
 
+   const fetchUser = async () => {
+        if (!token.value) return;
+   
+        try {
+          // API_ENDPOINTS.UPDATE_MY_PROFILE와 같은 엔드포인트 사용 (/api/users/me)
+          const response = await fetch("/api/users/me", {
+            headers: {
+              Authorization: `Bearer ${token.value}`,
+            },
+          });
+   
+          if (response.ok) {
+            const userData = await response.json();
+            // 받아온 정보로 currentUser 갱신
+            currentUser.value = {
+              username: userData.username, // UserDto 필드명 확인 필요 (보통 username)
+              nickname: userData.nickname,
+              email: userData.email,
+              roles: [], // 백엔드 응답에 roles가 없다면 빈 배열 또는 기존 값 유지
+              profileImage: userData.profileImage, // 백엔드에서 보내주는 필드명
+              planCount: userData.planCount,
+              totalLikes: userData.totalLikes,
+              totalForks: userData.totalForks,
+              totalTravelDays: userData.totalTravelDays,
+            };
+          }
+        } catch (error) {
+          console.error("Failed to fetch user info:", error);
+        }
+      };
+
   // Check auth status on store initialization
   checkAuth();
 
@@ -90,5 +127,8 @@ export const useUserStore = defineStore("user", () => {
     login,
     logout,
     checkAuth,
+    fetchUser,
   };
 });
+
+
