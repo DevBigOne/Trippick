@@ -17,26 +17,6 @@ const router = useRouter();
 const userStore = useUserStore();
 const isProfileModalOpen = ref(false);
 
-// Mock Data
-const myPlans = ref([
-  {
-    id: "1",
-    title: "제주도 여름휴가",
-    places: 8,
-    budget: 1200000,
-    status: "진행중",
-    date: "2025.08.15",
-  },
-  {
-    id: "2",
-    title: "부산 주말여행",
-    places: 5,
-    budget: 400000,
-    status: "완료",
-    date: "2025.07.20",
-  },
-]);
-
 const stats = [
   {
     label: "작성한 계획",
@@ -64,11 +44,6 @@ const stats = [
   },
 ];
 
-const handleNavigate = (page: string) => {
-  if (page === "planner") {
-    router.push("/planner");
-  }
-};
 
 const currentUser = computed(() => userStore.currentUser);
 </script>
@@ -157,70 +132,6 @@ const currentUser = computed(() => userStore.currentUser);
       </div>
     </div>
 
-    <!-- My Plans -->
-    <div class="bg-white rounded-lg border-0 shadow-lg">
-      <div class="p-6 border-b border-gray-100">
-        <div class="flex justify-between items-center">
-          <div>
-            <h2 class="text-2xl font-bold">나의 여행 계획</h2>
-            <p class="text-gray-500 mt-1">작성하고 관리 중인 여행 계획들</p>
-          </div>
-          <button
-            @click="handleNavigate('planner')"
-            class="bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white font-medium py-2 px-4 rounded-md transition-colors"
-          >
-            새 계획 만들기
-          </button>
-        </div>
-      </div>
-      <div class="p-6">
-        <div class="space-y-4">
-          <div
-            v-for="plan in myPlans"
-            :key="plan.id"
-            class="bg-white border rounded-lg hover:shadow-md transition-shadow cursor-pointer p-6"
-          >
-            <div class="flex items-center justify-between">
-              <div class="flex-1">
-                <div class="flex items-center gap-3 mb-2">
-                  <h3 class="text-xl font-semibold">{{ plan.title }}</h3>
-                  <span
-                    class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
-                    :class="
-                      plan.status === '진행중'
-                        ? 'bg-primary text-primary-foreground hover:bg-primary/80 bg-black text-white'
-                        : 'bg-secondary text-secondary-foreground hover:bg-secondary/80 bg-gray-100 text-gray-800'
-                    "
-                  >
-                    {{ plan.status }}
-                  </span>
-                </div>
-                <div class="flex gap-4 text-gray-600">
-                  <div class="flex items-center gap-1">
-                    <MapPin class="w-4 h-4" />
-                    <span>{{ plan.places }}개 장소</span>
-                  </div>
-                  <div class="flex items-center gap-1">
-                    <span class="text-lg font-semibold">₩</span>
-                    <span>{{ (plan.budget / 10000).toFixed(0) }}만원</span>
-                  </div>
-                  <div class="flex items-center gap-1">
-                    <Calendar class="w-4 h-4" />
-                    <span>{{ plan.date }}</span>
-                  </div>
-                </div>
-              </div>
-              <button
-                class="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-9 px-4 py-2"
-              >
-                편집
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-    
     <ProfileSettingsModal 
       :isOpen="isProfileModalOpen" 
       @close="isProfileModalOpen = false"
