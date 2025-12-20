@@ -34,8 +34,14 @@
 		DELETE FROM plan_places WHERE plan_id = #{planId}
 	</delete>
 
+	<!-- 하위 데이터 삭제 (일자) -->
 	<delete id="deletePlanDays" parameterType="long">
 		DELETE FROM plan_days WHERE plan_id = #{planId}
+	</delete>
+
+	<!-- 여행 계획 본체 삭제 -->
+	<delete id="deletePlan" parameterType="long">
+		DELETE FROM travel_plans WHERE id = #{planId}
 	</delete>
 
 	<!-- 여행 일자 저장 -->
@@ -184,5 +190,29 @@
 			</collection>
 		</collection>
 	</resultMap>
+
+	<!-- TravelPlan Model Mapping -->
+	<resultMap id="TravelPlanModelMap" type="com.trippick.model.TravelPlan">
+		<id property="id" column="id" />
+		<result property="userId" column="user_id" />
+		<result property="originalPlanId" column="original_plan_id" />
+		<result property="title" column="title" />
+		<result property="description" column="description" />
+		<result property="thumbnailUrl" column="thumbnail_url" />
+		<result property="startDate" column="start_date" />
+		<result property="endDate" column="end_date" />
+		<result property="totalCost" column="total_cost" />
+		<result property="tags" column="tags" />
+		<result property="status" column="status" />
+		<result property="viewCount" column="view_count" />
+		<result property="likeCount" column="like_count" />
+		<result property="forkCount" column="fork_count" />
+		<result property="createdAt" column="created_at" />
+		<result property="updatedAt" column="updated_at" />
+	</resultMap>
+
+	<select id="findById" parameterType="long" resultMap="TravelPlanModelMap">
+		SELECT * FROM travel_plans WHERE id = #{id}
+	</select>
 
 </mapper>

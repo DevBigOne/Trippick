@@ -4,7 +4,7 @@ import { useRouter } from "vue-router";
 import { Plus, MapPin, Edit, Trash2, FileText } from "lucide-vue-next";
 import Modal from "../../components/Modal.vue";
 import type { TravelPlan } from "../../types/planner";
-import { listMyPlans } from "@/api/planner";
+import { listMyPlans, deleteTravelPlan } from "@/api/planner";
 
 const router = useRouter();
 
@@ -13,6 +13,7 @@ const emit = defineEmits<{
 }>();
 
 const deleteConfirmId = ref<string | null>(null);
+const isDeleting = ref(false);
 
 const myPlans = ref<TravelPlan[]>([]);
 
@@ -32,15 +33,22 @@ onMounted(() => {
   fetchMyPlans();
 });
 
-const getPlaceCount = (plan: TravelPlan) => {
-  return plan.days.reduce((acc, day) => acc + day.places.length, 0);
-};
 
-const handleDelete = (planId: string) => {
-  // 백엔드 API 호출
-  console.log("삭제:", planId);
-  myPlans.value = myPlans.value.filter((p) => p.id !== planId);
-  deleteConfirmId.value = null;
+
+const handleDelete = async (planId: string) => {
+  if (isDeleting.value) return;
+  isDeleting.value = true;
+  try {
+    await deleteTravelPlan(planId);
+    console.log("삭제 성공:", planId);
+    myPlans.value = myPlans.value.filter((p) => p.id !== planId);
+    deleteConfirmId.value = null;
+  } catch (error) {
+    console.error("삭제 실패:", error);
+    alert("삭제 중 오류가 발생했습니다.");
+  } finally {
+    isDeleting.value = false;
+  }
 };
 
 const handleCreateNew = () => {
@@ -225,9 +233,11 @@ const handleSelectPlan = (planId: string) => {
         </button>
         <button
           @click="deleteConfirmId && handleDelete(deleteConfirmId)"
-          class="px-4 py-2 bg-red-600 text-white rounded-md text-sm font-medium hover:bg-red-700"
+          :disabled="isDeleting"
+          class="px-4 py-2 bg-red-600 text-white rounded-md text-sm font-medium hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
         >
-          삭제
+          <span v-if="isDeleting" class="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin"></span>
+          {{ isDeleting ? '삭제 중...' : '삭제' }}
         </button>
       </div>
     </Modal>

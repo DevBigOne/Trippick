@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.stereotype.Service;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.trippick.dto.request.PlanDayRequest;
@@ -12,6 +13,7 @@ import com.trippick.dto.request.TravelPlanRequest;
 import com.trippick.dto.response.TravelPlanResponse;
 import com.trippick.dto.response.TravelPlanDetailResponse;
 import com.trippick.mapper.PlannerMapper;
+import com.trippick.model.TravelPlan;
 
 import lombok.RequiredArgsConstructor;
 
@@ -32,6 +34,9 @@ public class PlannerService {
 
 	@Transactional
 	public void updateTravelPlan(Long planId, TravelPlanRequest request) {
+		// 존재 및 권한 확인 (Optimization with Helper)
+		validateOwner(planId, request.getUserId());
+
 		request.setId(planId);
 
 		// 메인 정보 수정
@@ -156,5 +161,30 @@ public class PlannerService {
 		plannerMapper.incrementForkCount(sourcePlanId);
 
 		return newPlanId;
+	}
+
+	@Transactional
+	public void deleteTravelPlan(Long planId, Long userId) {
+		// 존재 및 권한 확인
+		validateOwner(planId, userId);
+
+		// 하위 데이터 먼저 삭제 (FK 제약조건 고려)
+		plannerMapper.deletePlanPlaces(planId);
+		plannerMapper.deletePlanDays(planId);
+
+		// 플랜 본체 삭제
+		plannerMapper.deletePlan(planId);
+	}
+
+	// 권한 검증 헬퍼 메서드
+	private TravelPlan validateOwner(Long planId, Long userId) {
+		TravelPlan plan = plannerMapper.findById(planId);
+		if (plan == null) {
+			throw new RuntimeException("존재하지 않는 여행 계획입니다.");
+		}
+		if (!plan.getUserId().equals(userId)) {
+			throw new AccessDeniedException("권한이 없습니다.");
+		}
+		return plan;
 	}
 }

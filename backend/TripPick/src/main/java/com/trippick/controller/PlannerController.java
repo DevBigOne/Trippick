@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -155,6 +156,22 @@ public class PlannerController {
 					));
 		} catch (Exception e) {
 			log.error("여행 계획 Fork 실패", e);
+			return ResponseEntity.internalServerError()
+					.body(Map.of("status", "error", "message", e.getMessage()));
+		}
+	}
+	@Operation(summary = "여행 계획 삭제", description = "자신의 여행 계획을 삭제합니다.")
+	@DeleteMapping("/{planId}")
+	public ResponseEntity<?> deletePlan(@PathVariable Long planId) {
+		// 테스트용 임시 사용자 ID (추후 Principal로 대체)
+		Long userId = 1L;
+
+		try {
+			plannerService.deleteTravelPlan(planId, userId);
+			return ResponseEntity.ok()
+					.body(Map.of("status", "success", "message", "여행 계획이 삭제되었습니다."));
+		} catch (Exception e) {
+			log.error("여행 계획 삭제 실패", e);
 			return ResponseEntity.internalServerError()
 					.body(Map.of("status", "error", "message", e.getMessage()));
 		}

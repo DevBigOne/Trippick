@@ -10,6 +10,7 @@ import com.trippick.dto.request.PlanDayRequest;
 import com.trippick.dto.request.TravelPlanRequest;
 import com.trippick.dto.response.TravelPlanResponse;
 import com.trippick.dto.response.TravelPlanDetailResponse;
+import com.trippick.model.TravelPlan;
 
 @Mapper
 public interface PlannerMapper {
@@ -26,15 +27,23 @@ public interface PlannerMapper {
 	// 나의 여행 계획 조회
 	List<TravelPlanResponse> selectMyTravelPlans(Long userId);
 
-	// 여행 계획 상세 조회
+	// 여행 계획 상세 조회 (JOIN 포함: 일자, 장소, 사진 등 전체 데이터)
 	TravelPlanDetailResponse selectTravelPlanDetail(Long planId);
 
 	// 여행 계획 수정
 	void updateTravelPlan(TravelPlanRequest request);
 
+	// 여행 계획 일자 삭제
 	void deletePlanDays(Long planId);
 
+	// 여행 계획 장소 삭제
 	void deletePlanPlaces(Long planId);
+
+	// 여행 계획 본체 삭제
+	void deletePlan(Long planId);
+
+	// 여행 계획 기본 정보 조회 (단일 테이블: 존재 여부 및 권한 확인용)
+	TravelPlan findById(Long id);
 
 	// 공개 여행 계획 목록(커뮤니티) 조회
 	List<TravelPlanResponse> selectPublicTravelPlans();

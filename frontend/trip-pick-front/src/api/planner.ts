@@ -33,6 +33,11 @@ const forkTravelPlan = (planId: string) => {
   return local.post(`/plans/${planId}/fork`);
 };
 
+// 여행 계획 삭제
+const deleteTravelPlan = (planId: string) => {
+  return local.delete(`/plans/${planId}`);
+};
+
 export {
   createTravelPlan,
   updateTravelPlan,
@@ -40,4 +45,5 @@ export {
   listMyPlans,
   getPublicPlans,
   forkTravelPlan,
+  deleteTravelPlan,
 };
