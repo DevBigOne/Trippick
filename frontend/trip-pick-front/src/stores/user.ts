@@ -7,6 +7,10 @@ export interface User {
   email: string; // from JWT 'user_email'
   roles: string[]; // from JWT 'auth'
   profileImage?: string;
+  planCount?: number;
+  totalLikes?: number;
+  totalForks?: number;
+  totalTravelDays?: number;
 }
 
 // A simple JWT decoder without external libraries
@@ -102,6 +106,10 @@ export const useUserStore = defineStore("user", () => {
               email: userData.email,
               roles: [], // 백엔드 응답에 roles가 없다면 빈 배열 또는 기존 값 유지
               profileImage: userData.profileImage, // 백엔드에서 보내주는 필드명
+              planCount: userData.planCount,
+              totalLikes: userData.totalLikes,
+              totalForks: userData.totalForks,
+              totalTravelDays: userData.totalTravelDays,
             };
           }
         } catch (error) {

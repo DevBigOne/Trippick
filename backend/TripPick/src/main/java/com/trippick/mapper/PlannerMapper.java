@@ -6,6 +6,7 @@ import java.util.Map;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import com.trippick.dto.UserDto;
 import com.trippick.dto.request.PlanDayRequest;
 import com.trippick.dto.request.TravelPlanRequest;
 import com.trippick.dto.response.TravelPlanResponse;
@@ -36,5 +37,8 @@ public interface PlannerMapper {
 
 	// 공개 여행 계획 목록(커뮤니티) 조회
 	List<TravelPlanResponse> selectPublicTravelPlans();
+	
+	// 사용자 통계 조회 메서드 추가
+	UserDto selectUserStats(Long userId);
 
 }

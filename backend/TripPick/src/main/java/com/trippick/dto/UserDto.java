@@ -3,10 +3,12 @@ package com.trippick.dto;
 import java.time.LocalDateTime;
 
 import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 @Data
+@Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class UserDto {
@@ -16,4 +18,8 @@ public class UserDto {
 	private String nickname;
 	private String profileImage;
 	private LocalDateTime createdAt;
+	private int planCount;
+	private int totalLikes;
+	private int totalForks;
+	private int totalTravelDays;
 }

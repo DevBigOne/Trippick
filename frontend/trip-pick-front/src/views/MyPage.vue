@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import { ref, computed, onMounted } from "vue";
 // import { useRouter } from "vue-router";
 import { useUserStore } from "../stores/user";
 import ProfileSettingsModal from "../components/ProfileSettingsModal.vue";
@@ -13,36 +13,40 @@ import {
   Settings,
 } from "lucide-vue-next";
 
+onMounted(() => {
+      userStore.fetchUser(); // 페이지 들어올 때 최신 통계 데이터 가져오기
+})
+
 // const router = useRouter();
 const userStore = useUserStore();
 const isProfileModalOpen = ref(false);
 
-const stats = [
-  {
-    label: "작성한 계획",
-    value: "12개",
-    icon: MapPin,
-    color: "from-blue-500 to-cyan-500",
-  },
-  {
-    label: "받은 좋아요",
-    value: "234개",
-    icon: Heart,
-    color: "from-red-500 to-pink-500",
-  },
-  {
-    label: "Fork 받은 수",
-    value: "45회",
-    icon: GitFork,
-    color: "from-purple-500 to-indigo-500",
-  },
-  {
-    label: "여행 일수",
-    value: "67일",
-    icon: Calendar,
-    color: "from-green-500 to-emerald-500",
-  },
-];
+     const stats = computed(() => [
+       {
+         label: "작성한 계획",
+         value: `${currentUser.value?.planCount || 0}개`,
+         icon: MapPin,
+         color: "from-blue-500 to-cyan-500",
+       },
+       {
+         label: "받은 좋아요",
+        value: `${currentUser.value?.totalLikes || 0}개`,
+        icon: Heart,
+        color: "from-red-500 to-pink-500",
+      },
+      {
+        label: "Fork 받은 수",
+        value: `${currentUser.value?.totalForks || 0}회`,
+        icon: GitFork,
+        color: "from-purple-500 to-indigo-500",
+      },
+      {
+        label: "여행 일수",
+        value: `${currentUser.value?.totalTravelDays || 0}일`,
+        icon: Calendar,
+        color: "from-green-500 to-emerald-500",
+      },
+    ]);
 
 const currentUser = computed(() => userStore.currentUser);
 </script>
