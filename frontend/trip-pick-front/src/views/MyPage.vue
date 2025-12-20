@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref, computed } from "vue";
-import { useRouter } from "vue-router";
+// import { useRouter } from "vue-router";
 import { useUserStore } from "../stores/user";
-import ProfileSettingsModal from '../components/ProfileSettingsModal.vue';
+import ProfileSettingsModal from "../components/ProfileSettingsModal.vue";
 import {
   MapPin,
   Heart,
@@ -13,7 +13,7 @@ import {
   Settings,
 } from "lucide-vue-next";
 
-const router = useRouter();
+// const router = useRouter();
 const userStore = useUserStore();
 const isProfileModalOpen = ref(false);
 
@@ -44,7 +44,6 @@ const stats = [
   },
 ];
 
-
 const currentUser = computed(() => userStore.currentUser);
 </script>
 
@@ -64,7 +63,14 @@ const currentUser = computed(() => userStore.currentUser);
           <div
             class="w-32 h-32 rounded-full border-4 border-white shadow-xl ring-4 ring-purple-100 overflow-hidden bg-white flex items-center justify-center"
           >
-            <div
+            <!-- 1. 프로필 이미지가 있을 때 -->
+            <img
+              v-if="currentUser?.profileImage"
+              :src="currentUser.profileImage"
+              alt="Profile"
+              class="w-full h-full object-cover"
+            />
+            <div v-else
               class="w-full h-full bg-gradient-to-br from-blue-500 to-purple-600 text-white flex items-center justify-center text-3xl font-bold"
             >
               {{ currentUser?.username?.substring(0, 2) || "여행" }}
@@ -79,8 +85,7 @@ const currentUser = computed(() => userStore.currentUser);
                 {{ currentUser?.username || "여행러버" }}
               </h1>
               <p class="text-gray-600 mb-3">
-                {{ currentUser?.email }} | 여행을 사랑하는
-                플래너
+                {{ currentUser?.email }} | 여행을 사랑하는 플래너
               </p>
               <div class="flex flex-wrap gap-2 justify-center sm:justify-start">
                 <span
@@ -132,8 +137,8 @@ const currentUser = computed(() => userStore.currentUser);
       </div>
     </div>
 
-    <ProfileSettingsModal 
-      :isOpen="isProfileModalOpen" 
+    <ProfileSettingsModal
+      :isOpen="isProfileModalOpen"
       @close="isProfileModalOpen = false"
     />
   </div>
