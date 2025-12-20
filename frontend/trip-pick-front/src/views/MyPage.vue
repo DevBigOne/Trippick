@@ -8,8 +8,8 @@ import {
   Heart,
   GitFork,
   Calendar,
-  TrendingUp,
-  Award,
+  // TrendingUp,
+  // Award,
   Settings,
 } from "lucide-vue-next";
 
@@ -63,7 +63,7 @@ const currentUser = computed(() => userStore.currentUser);
           <div
             class="w-32 h-32 rounded-full border-4 border-white shadow-xl ring-4 ring-purple-100 overflow-hidden bg-white flex items-center justify-center"
           >
-            <!-- 1. 프로필 이미지가 있을 때 -->
+            <!-- 프로필 이미지가 있을 때 -->
             <img
               v-if="currentUser?.profileImage"
               :src="currentUser.profileImage"
@@ -73,7 +73,7 @@ const currentUser = computed(() => userStore.currentUser);
             <div v-else
               class="w-full h-full bg-gradient-to-br from-blue-500 to-purple-600 text-white flex items-center justify-center text-3xl font-bold"
             >
-              {{ currentUser?.username?.substring(0, 2) || "여행" }}
+              {{ currentUser?.username?.substring(0, 3)}}
             </div>
           </div>
 
@@ -82,24 +82,14 @@ const currentUser = computed(() => userStore.currentUser);
               class="bg-white rounded-lg p-4 shadow-md inline-block w-full sm:w-auto"
             >
               <h1 class="text-3xl font-bold mb-2">
-                {{ currentUser?.username || "여행러버" }}
+                {{ currentUser?.username }}
               </h1>
               <p class="text-gray-600 mb-3">
-                {{ currentUser?.email }} | 여행을 사랑하는 플래너
+                {{ currentUser?.email }}
               </p>
+              <!-- 아래는 배지 시스템 도입 시 적용 예정-->
               <div class="flex flex-wrap gap-2 justify-center sm:justify-start">
-                <span
-                  class="inline-flex items-center gap-1 bg-gray-100 text-gray-800 px-2.5 py-0.5 rounded-full text-xs font-medium"
-                >
-                  <Award class="w-3 h-3" />
-                  베테랑 여행자
-                </span>
-                <span
-                  class="inline-flex items-center gap-1 bg-gray-100 text-gray-800 px-2.5 py-0.5 rounded-full text-xs font-medium"
-                >
-                  <TrendingUp class="w-3 h-3" />
-                  인기 크리에이터
-                </span>
+
               </div>
             </div>
           </div>
