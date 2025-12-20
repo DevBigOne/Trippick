@@ -55,7 +55,7 @@ COMMENT = '구군정보테이블';
 -- -----------------------------------------------------
 -- Table `trip_pick`.`contenttypes` (Preserved from TourAPI)
 -- -----------------------------------------------------
-DROP TABLE IF EXISTS `trip_pick`.`contenttypes` ;
+DROP TABLE IF EXISTS `trip_pick`.`content_types` ;
 
 CREATE TABLE IF NOT EXISTS `trip_pick`.`content_types` (
   `content_type_id` INT NOT NULL COMMENT '콘텐츠타입번호',

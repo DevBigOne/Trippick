@@ -26,7 +26,7 @@ public class PlannerService {
 		// 여행 계획 기본 정보 저장
 		plannerMapper.insertTravelPlan(request);
 		Long planId = request.getId(); // insert 후 keyProperty에 의해 채워진 ID
-		
+
 		insertDaysAndPlaces(planId, request);
 	}
 
@@ -52,10 +52,23 @@ public class PlannerService {
 
 			for (PlanDayRequest day : request.getDays()) {
 				if (day.getPlaces() != null && !day.getPlaces().isEmpty()) {
+					// PlanPlaceRequest DTO를 Map으로 변환하여 Mapper에 전달
+					// (Mapper XML이 Map을 기대하는 레거시 구조 호환)
+					List<Map<String, Object>> placeMaps = day.getPlaces().stream().map(p -> {
+						Map<String, Object> map = new HashMap<>();
+						map.put("attractionId", p.getAttractionId());
+						map.put("memo", p.getMemo());
+						map.put("cost", p.getCost());
+						// DTO에서 tags는 List<String>이므로 JSON 문자열 처리 등의 변환이 필요할 수 있음
+						// TypeHandler가 동작한다면 그대로 List 전달
+						map.put("tags", p.getTags());
+						return map;
+					}).collect(java.util.stream.Collectors.toList());
+
 					Map<String, Object> params = new HashMap<>();
 					params.put("planId", planId);
 					params.put("dayNumber", day.getDayNumber());
-					params.put("places", day.getPlaces());
+					params.put("places", placeMaps); // Map 리스트 전달
 					plannerMapper.insertPlanPlaces(params);
 				}
 			}
@@ -82,5 +95,66 @@ public class PlannerService {
 	public List<TravelPlanResponse> getPublicTravelPlans(String keyword, String sort) {
 		// 현재는 검색/정렬 없이 기본 목록만 반환 (추후 Mapper XML에 동적 쿼리 추가 시 연동)
 		return plannerMapper.selectPublicTravelPlans();
+	}
+
+	// 여행 계획 Fork (복사)
+	@Transactional
+	public Long forkTravelPlan(Long sourcePlanId, Long targetUserId) {
+		// 원본 플랜 조회
+		TravelPlanDetailResponse sourcePlan = plannerMapper.selectTravelPlanDetail(sourcePlanId);
+		if (sourcePlan == null) {
+			throw new IllegalArgumentException("존재하지 않는 여행 계획입니다.");
+		}
+
+		// 새 플랜 Request 생성
+		TravelPlanRequest newPlanReq = new TravelPlanRequest();
+		newPlanReq.setUserId(targetUserId);
+		newPlanReq.setOriginalPlanId(sourcePlanId); // 원본 ID 기록
+		newPlanReq.setTitle("[Fork] " + sourcePlan.getTitle());
+		newPlanReq.setDescription(sourcePlan.getDescription());
+		newPlanReq.setThumbnailUrl(sourcePlan.getThumbnailUrl());
+		newPlanReq.setStartDate(sourcePlan.getStartDate().toString());
+		newPlanReq.setEndDate(sourcePlan.getEndDate().toString());
+		newPlanReq.setTotalCost(sourcePlan.getTotalCost());
+		newPlanReq.setTags(sourcePlan.getTags());
+
+		// 새 플랜 저장 (여기서 ID 생성됨)
+		plannerMapper.insertTravelPlan(newPlanReq);
+		Long newPlanId = newPlanReq.getId();
+
+		// 일자(Days) 및 장소(Places) 복사
+		if (sourcePlan.getDays() != null) {
+			List<PlanDayRequest> dayRequests = sourcePlan.getDays().stream().map(d -> {
+				PlanDayRequest dayReq = new PlanDayRequest();
+				dayReq.setDayNumber(d.getDayNumber());
+				dayReq.setDate(d.getDate().toString());
+				dayReq.setTitle(d.getTitle());
+
+				// 장소 변환
+				if (d.getPlaces() != null) {
+					List<com.trippick.dto.request.PlanPlaceRequest> placeRequests = d.getPlaces().stream().map(p -> {
+						com.trippick.dto.request.PlanPlaceRequest placeReq = new com.trippick.dto.request.PlanPlaceRequest();
+						placeReq.setAttractionId(p.getAttractionId().intValue());
+						placeReq.setMemo(p.getMemo());
+						placeReq.setCost(p.getCost());
+						placeReq.setTags(p.getTags());
+						return placeReq;
+					}).collect(java.util.stream.Collectors.toList());
+
+					dayReq.setPlaces(placeRequests);
+				}
+				return dayReq;
+			}).collect(java.util.stream.Collectors.toList());
+
+			newPlanReq.setDays(dayRequests);
+
+			// 재사용 가능한 공통 메서드 호출
+			insertDaysAndPlaces(newPlanId, newPlanReq);
+		}
+
+		// 원본 카운트 증가
+		plannerMapper.incrementForkCount(sourcePlanId);
+
+		return newPlanId;
 	}
 }

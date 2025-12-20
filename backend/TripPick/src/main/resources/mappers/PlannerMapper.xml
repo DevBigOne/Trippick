@@ -7,9 +7,9 @@
 	<insert id="insertTravelPlan" parameterType="com.trippick.dto.request.TravelPlanRequest"
 			useGeneratedKeys="true" keyProperty="id">
 		INSERT INTO travel_plans (
-			user_id, title, description, thumbnail_url, start_date, end_date, total_cost, tags
+			user_id, original_plan_id, title, description, thumbnail_url, start_date, end_date, total_cost, tags
 		) VALUES (
-			#{userId}, #{title}, #{description}, #{thumbnailUrl}, #{startDate}, #{endDate}, #{totalCost},
+			#{userId}, #{originalPlanId}, #{title}, #{description}, #{thumbnailUrl}, #{startDate}, #{endDate}, #{totalCost},
 			#{tags, typeHandler=com.trippick.handler.JsonTypeHandler}
 		)
 	</insert>
@@ -56,6 +56,13 @@
 			 #{place.tags, typeHandler=com.trippick.handler.JsonTypeHandler})
 		</foreach>
 	</insert>
+
+	<!-- Fork Count 증가 -->
+	<update id="incrementForkCount" parameterType="long">
+		UPDATE travel_plans
+		SET fork_count = fork_count + 1
+		WHERE id = #{planId}
+	</update>
 
 	<!-- 여행 계획 조회 -->
 	<select id="selectMyTravelPlans" parameterType="long" resultMap="TravelPlanResultMap">
