@@ -120,51 +120,35 @@ public class PlannerController {
 
 	@Operation(summary = "여행 계획 Fork (복사)", description = "다른 사용자의 여행 계획을 내 보관함으로 복사합니다.")
 	@PostMapping("/{planId}/fork")
-	public ResponseEntity<?> forkPlan(
-			@PathVariable Long planId,
-			org.springframework.security.core.Authentication authentication) {
+	public ResponseEntity<?> forkPlan(@PathVariable Long planId, @AuthenticationPrincipal User user) {
 
 		// 로그인 여부 확인
-		if (authentication == null || !authentication.isAuthenticated()) {
+		if (user == null) {
 			return ResponseEntity.status(401).body(Map.of("message", "로그인이 필요합니다."));
 		}
 
 		// 사용자 ID 추출 (Details 구현체에 따라 다름, 여기선 단순화)
 		// 실제로는 CustomUserDetails 캐스팅 필요
-		// Long userId = ((CustomUserDetails) authentication.getPrincipal()).getUserId();
+		// Long userId = ((CustomUserDetails)
+		// authentication.getPrincipal()).getUserId();
 
-		// 임시: 현재 구조에 맞게 Principal에서 ID를 가져오거나,
-		// 일단 테스트를 위해 하드코딩된 ID 대신 인증 객체 존재 여부만 체크하고 1L 사용 (기존 패턴 유지)
-		Long userId = 1L;
-		try {
-			// 만약 CustomUserDetails가 구현되어 있다면 아래 주석 해제하여 사용
-			// Object principal = authentication.getPrincipal();
-			// if (principal instanceof com.trippick.security.CustomUserDetails) {
-			// 	userId = ((com.trippick.security.CustomUserDetails) principal).getId();
-			// }
-		} catch (Exception e) {
-			log.warn("User ID extraction failed, using default.");
-		}
-
+		Long userId = user.getId();
 		try {
 			Long newPlanId = plannerService.forkTravelPlan(planId, userId);
+
 			return ResponseEntity.ok()
-					.body(Map.of(
-						"status", "success",
-						"message", "여행 계획이 성공적으로 복사되었습니다.",
-						"newPlanId", newPlanId
-					));
+					.body(Map.of("status", "success", "message", "여행 계획이 성공적으로 복사되었습니다.", "newPlanId", newPlanId));
 		} catch (Exception e) {
 			log.error("여행 계획 Fork 실패", e);
-			return ResponseEntity.internalServerError()
-					.body(Map.of("status", "error", "message", e.getMessage()));
+			return ResponseEntity.internalServerError().body(Map.of("status", "error", "message", e.getMessage()));
 		}
 	}
+	
+	
 	@Operation(summary = "여행 계획 삭제", description = "자신의 여행 계획을 삭제합니다.")
 	@DeleteMapping("/{planId}")
-	public ResponseEntity<?> deletePlan(@PathVariable Long planId) {
-		// 테스트용 임시 사용자 ID (추후 Principal로 대체)
-		Long userId = 1L;
+	public ResponseEntity<?> deletePlan(@PathVariable Long planId, @AuthenticationPrincipal User user) {
+		Long userId = user.getId();
 
 		try {
 			plannerService.deleteTravelPlan(planId, userId);
