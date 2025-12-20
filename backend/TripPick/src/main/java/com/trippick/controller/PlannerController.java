@@ -11,11 +11,13 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 
 import com.trippick.dto.request.TravelPlanRequest;
 import com.trippick.dto.response.TravelPlanResponse;
 import com.trippick.dto.response.TravelPlanDetailResponse;
 import com.trippick.service.PlannerService;
+import com.trippick.model.User;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -35,9 +37,9 @@ public class PlannerController {
 
 	@Operation(summary = "여행 계획 저장", description = "사용자가 작성한 여행 계획(일정, 장소 포함)을 DB에 저장합니다.")
 	@PostMapping
-	public ResponseEntity<?> createPlan(@RequestBody TravelPlanRequest request) {
-		// 테스트용 임시 사용자 ID 설정
-		request.setUserId(1L);
+	public ResponseEntity<?> createPlan(@AuthenticationPrincipal User user, @RequestBody TravelPlanRequest request) {
+		//로그인 한 사용자 id 넣기 
+		request.setUserId(user.getId());
 
 		try {
 			plannerService.createTravelPlan(request);
@@ -52,9 +54,9 @@ public class PlannerController {
 
 	@Operation(summary = "여행 계획 수정", description = "기존 여행 계획을 수정합니다. (일정 및 장소 포함)")
 	@PutMapping("/{planId}")
-	public ResponseEntity<?> updatePlan(@PathVariable Long planId, @RequestBody TravelPlanRequest request) {
-		// 테스트용 임시 사용자 ID (추후 Principal로 대체)
-		request.setUserId(1L); 
+	public ResponseEntity<?> updatePlan(@PathVariable Long planId,@AuthenticationPrincipal User user, @RequestBody TravelPlanRequest request) {
+		//로그인된 사용자의 ID를 요청 객체에 설정
+		request.setUserId(user.getId());
 		
 		try {
 			plannerService.updateTravelPlan(planId, request);
@@ -73,9 +75,8 @@ public class PlannerController {
 			@ApiResponse(responseCode = "500", description = "서버 오류")
 	})
 	@GetMapping("/my")
-	public ResponseEntity<?> getMyPlans() {
-		// 추후 실제 로그인 유저 ID로 변경
-		Long userId = 1L;
+	public ResponseEntity<?> getMyPlans(@AuthenticationPrincipal User user) {
+		Long userId = user.getId(); // 실제 로그인한 유저 ID 사용
 
 		try {
 			List<TravelPlanResponse> plans = plannerService.getMyTravelPlans(userId);
