@@ -55,17 +55,21 @@ const plan = ref<CommunityTravelPlan | null>(null);
 const fetchDetail = async () => {
   try {
     const { data } = await getTravelPlanDetail(planId);
-    plan.value = data;
-
-    // author, stats 정보가 없을 경우를 대비한 방어 로직
-    if (!plan.value?.author) {
-      // @ts-ignore
-      plan.value.author = { name: "익명", avatar: "" };
-    }
-    if (!plan.value?.stats) {
-      // @ts-ignore
-      plan.value.stats = { views: 0, forks: 0, likes: 0, comments: 0 };
-    }
+    
+    // 백엔드 데이터를 프론트엔드 구조로 변환
+    plan.value = {
+      ...data,
+      author: {
+        name: data.authorName || "익명",
+        avatar: data.authorProfileImage || ""
+      },
+      stats: {
+        views: data.viewCount || 0,
+        forks: data.forkCount || 0,
+        likes: data.likeCount || 0,
+        comments: 0
+      }
+    };
   } catch (error) {
     console.error("상세 조회 실패:", error);
     alert("존재하지 않거나 삭제된 여행 계획입니다.");
@@ -91,6 +95,24 @@ const allPlaces = computed(() => {
 const totalBudget = computed(() =>
   allPlaces.value.reduce((sum, place) => sum + (place.cost || 0), 0)
 );
+
+// 날짜 포맷팅 헬퍼 (문자열/배열/NULL 모두 대응)
+const formatDate = (dateValue: any, fallbackDate: any = null) => {
+  // 값이 없으면 fallback(생성일) 사용, 그래도 없으면 "-"
+  const targetDate = dateValue || fallbackDate;
+  if (!targetDate) return "-";
+  
+  // 1. 배열 형태인 경우 ([2025, 12, 22, ...])
+  if (Array.isArray(targetDate)) {
+    const [year, month, day] = targetDate;
+    return `${year}. ${month}. ${day}.`;
+  }
+  
+  // 2. 문자열 형태인 경우
+  const d = new Date(targetDate);
+  if (isNaN(d.getTime())) return "-";
+  return d.toLocaleDateString("ko-KR");
+};
 
 const handleLike = () => {
   isLiked.value = !isLiked.value;
@@ -262,9 +284,9 @@ const categoryBudgets = computed(() => {
 
         <div class="p-8">
           <!-- 작성자 정보 -->
-          <div class="flex items-center gap-3 mb-4">
+          <div class="flex items-center gap-4 mb-4">
             <div
-              class="w-12 h-12 rounded-full border-2 border-white shadow-lg overflow-hidden"
+              class="w-16 h-16 rounded-full border-2 border-white shadow-lg overflow-hidden flex-shrink-0"
             >
               <img
                 :src="plan.author.avatar"
@@ -273,16 +295,17 @@ const categoryBudgets = computed(() => {
               />
             </div>
             <div>
-              <div class="flex items-center gap-2">
-                <span class="font-semibold">{{ plan.author.name }}</span>
-                <span class="text-gray-400">•</span>
-                <span class="text-sm text-gray-500">
-                  {{ new Date(plan.createdAt).toLocaleDateString("ko-KR") }}
-                </span>
-              </div>
-              <div class="text-xs text-gray-500">
-                최근 수정:
-                {{ new Date(plan.updatedAt).toLocaleDateString("ko-KR") }}
+              <div class="flex flex-col gap-1">
+                <div class="flex items-center gap-2">
+                  <span class="font-semibold text-lg">{{ plan.author.name }}</span>
+                  <span class="text-gray-300">|</span>
+                  <span class="text-sm text-gray-500">
+                    {{ formatDate(plan.createdAt) }}
+                  </span>
+                </div>
+                <div class="text-xs text-gray-400">
+                  최근 수정: {{ formatDate(plan.updatedAt, plan.createdAt) }}
+                </div>
               </div>
             </div>
           </div>

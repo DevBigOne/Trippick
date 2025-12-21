@@ -122,6 +122,7 @@
 		<result property="likeCount" column="like_count" />
 		<result property="forkCount" column="fork_count" />
 		<result property="author" column="author_name" />
+		<result property="authorProfileImage" column="author_profile_image" />
 	</resultMap>
 
 	<!-- 공개 여행 계획 목록 조회 (커뮤니티 (검색/필터 포함 가능)) -->
@@ -133,6 +134,7 @@
 		tp.view_count, tp.like_count, tp.fork_count,
 		tp.created_at, tp.updated_at,
 		u.nickname AS author_name,
+		u.profile_image AS author_profile_image,
 		(SELECT COUNT(*) FROM plan_places pp WHERE pp.plan_id = tp.id) AS place_count
 		FROM travel_plans tp
 		JOIN users u ON tp.user_id = u.id
@@ -146,10 +148,10 @@
 		resultMap="TravelPlanDetailMap">
 		SELECT
 		/* 여행 계획 정보 */
-		tp.id AS plan_id, tp.user_id, tp.title AS plan_title, tp.description AS
+		tp.id AS plan_id, tp.user_id, u.nickname AS author_name, u.profile_image AS author_profile_image, tp.title AS plan_title, tp.description AS
 		plan_desc,
 		tp.thumbnail_url, tp.start_date, tp.end_date, tp.total_cost, tp.tags AS plan_tags,
-		tp.created_at,
+		tp.created_at, tp.updated_at,
 
 		/* 일자 정보 */
 		pd.id AS day_id, pd.day_number, pd.date AS day_date, pd.title AS day_title,
@@ -163,6 +165,7 @@
 		a.first_image1 AS first_image
 
 		FROM travel_plans tp
+		JOIN users u ON tp.user_id = u.id
 		LEFT JOIN plan_days
 		pd ON tp.id = pd.plan_id
 		LEFT JOIN plan_places pp ON pd.plan_id =
@@ -181,6 +184,8 @@
 		<!-- TravelPlan -->
 		<id property="id" column="plan_id" />
 		<result property="userId" column="user_id" />
+		<result property="authorName" column="author_name" />
+		<result property="authorProfileImage" column="author_profile_image" />
 		<result property="title" column="plan_title" />
 		<result property="description" column="plan_desc" />
 		<result property="thumbnailUrl" column="thumbnail_url" />
@@ -190,6 +195,7 @@
 		<result property="tags" column="plan_tags"
 			typeHandler="com.trippick.handler.JsonTypeHandler" />
 		<result property="createdAt" column="created_at" />
+		<result property="updatedAt" column="updated_at" />
 
 		<!-- 일자 목록 (1:N) -->
 		<collection property="days"

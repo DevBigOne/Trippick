@@ -21,6 +21,9 @@ public class TravelPlanResponse {
 	@Schema(description = "작성자 닉네임", example = "여행러버")
 	private String author;
 
+	@Schema(description = "작성자 프로필 이미지", example = "/uploads/profile.jpg")
+	private String authorProfileImage;
+
 	@Schema(description = "조회수", example = "100")
 	private Integer viewCount;
 
