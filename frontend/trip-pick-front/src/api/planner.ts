@@ -38,6 +38,16 @@ const deleteTravelPlan = (planId: string) => {
   return local.delete(`/plans/${planId}`);
 };
 
+// 조회수 증가
+const increaseViewCount = (planId: string) => {
+  return local.post(`/plans/${planId}/view`);
+};
+
+// 좋아요 토글
+const toggleLike = (planId: string) => {
+  return local.post(`/plans/${planId}/like`);
+};
+
 export {
   createTravelPlan,
   updateTravelPlan,
@@ -46,4 +56,6 @@ export {
   getPublicPlans,
   forkTravelPlan,
   deleteTravelPlan,
+  increaseViewCount,
+  toggleLike,
 };

@@ -78,6 +78,42 @@
 		WHERE id = #{planId}
 	</update>
 
+	<!-- 조회수 증가 -->
+	<update id="incrementViewCount" parameterType="long">
+		UPDATE travel_plans
+		SET view_count = view_count + 1
+		WHERE id = #{planId}
+	</update>
+
+	<!-- [travel_plans 테이블] 좋아요 카운트 증가 -->
+	<update id="incrementLikeCount" parameterType="long">
+		UPDATE travel_plans
+		SET like_count = like_count + 1
+		WHERE id = #{planId}
+	</update>
+
+	<!-- [travel_plans 테이블] 좋아요 카운트 감소 -->
+	<update id="decrementLikeCount" parameterType="long">
+		UPDATE travel_plans
+		SET like_count = like_count - 1
+		WHERE id = #{planId} AND like_count > 0
+	</update>
+
+	<!-- [plan_likes 테이블] 좋아요 여부 확인 (중복 방지) -->
+	<select id="checkLike" resultType="boolean">
+		SELECT EXISTS(SELECT 1 FROM plan_likes WHERE plan_id=#{planId} AND user_id=#{userId})
+	</select>
+
+	<!-- [plan_likes 테이블] 좋아요 기록 추가 -->
+	<insert id="insertLike">
+		INSERT INTO plan_likes (plan_id, user_id) VALUES (#{planId}, #{userId})
+	</insert>
+
+	<!-- [plan_likes 테이블] 좋아요 기록 삭제 -->
+	<delete id="deleteLike">
+		DELETE FROM plan_likes WHERE plan_id=#{planId} AND user_id=#{userId}
+	</delete>
+
 	<!-- 여행 계획 조회 -->
 	<select id="selectMyTravelPlans" parameterType="long"
 		resultMap="TravelPlanResultMap">
@@ -142,14 +178,17 @@
 	</select>
 
 	<!-- 상세 조회 쿼리 -->
-	<select id="selectTravelPlanDetail" parameterType="long"
+	<select id="selectTravelPlanDetail"
 		resultMap="TravelPlanDetailMap">
 		SELECT
 		/* 여행 계획 정보 */
 		tp.id AS plan_id, tp.user_id, tp.title AS plan_title, tp.description AS
 		plan_desc,
 		tp.thumbnail_url, tp.start_date, tp.end_date, tp.total_cost, tp.tags AS plan_tags,
+		tp.thumbnail_url, tp.start_date, tp.end_date, tp.total_cost, tp.tags AS plan_tags,
+		tp.view_count, tp.like_count, tp.fork_count,
 		tp.created_at,
+		EXISTS(SELECT 1 FROM plan_likes WHERE plan_id = tp.id AND user_id = #{userId}) AS isLiked,
 
 		/* 일자 정보 */
 		pd.id AS day_id, pd.day_number, pd.date AS day_date, pd.title AS day_title,
@@ -189,7 +228,13 @@
 		<result property="totalCost" column="total_cost" />
 		<result property="tags" column="plan_tags"
 			typeHandler="com.trippick.handler.JsonTypeHandler" />
+		<result property="tags" column="plan_tags"
+			typeHandler="com.trippick.handler.JsonTypeHandler" />
 		<result property="createdAt" column="created_at" />
+		<result property="viewCount" column="view_count" />
+		<result property="likeCount" column="like_count" />
+		<result property="forkCount" column="fork_count" />
+		<result property="isLiked" column="isLiked" />
 
 		<!-- 일자 목록 (1:N) -->
 		<collection property="days"

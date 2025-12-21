@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { getTravelPlanDetail, forkTravelPlan } from "../api/planner";
+import { getTravelPlanDetail, forkTravelPlan, increaseViewCount, toggleLike } from "../api/planner";
 import {
   ArrowLeft,
   GitFork,
@@ -34,6 +34,13 @@ interface CommunityTravelPlan {
     places: Place[];
   }[];
   tags: string[];
+   // 백엔드 응답이 평탄화되어 옴
+  viewCount: number;
+  likeCount: number;
+  forkCount: number;
+  isLiked?: boolean;
+
+  // UI 호환성을 위한 파생 필드 (fetch 시 매핑)
   stats: {
     views: number;
     forks: number;
@@ -55,17 +62,34 @@ const plan = ref<CommunityTravelPlan | null>(null);
 const fetchDetail = async () => {
   try {
     const { data } = await getTravelPlanDetail(planId);
-    plan.value = data;
 
-    // author, stats 정보가 없을 경우를 대비한 방어 로직
+    // 백엔드 응답 매핑: 평탄화된 필드를 stats 객체로 변환
+    const mappedData = {
+      ...data,
+      stats: {
+        views: data.viewCount || 0,
+        forks: data.forkCount || 0,
+        likes: data.likeCount || 0,
+        comments: 0 // 댓글 기능 아직 미구현
+      }
+    };
+
+    plan.value = mappedData;
+
+    // author 정보가 없을 경우를 대비한 방어 로직
     if (!plan.value?.author) {
       // @ts-ignore
       plan.value.author = { name: "익명", avatar: "" };
     }
-    if (!plan.value?.stats) {
-      // @ts-ignore
-      plan.value.stats = { views: 0, forks: 0, likes: 0, comments: 0 };
+
+    // 좋아요 상태 반영
+    if (data.isLiked !== undefined) {
+      isLiked.value = data.isLiked;
+      // likeCount는 stats.likes와 별개로 UI 반응성을 위해 관리되지만, 초기값은 DB값과 일치시킴
+      // (단, handleLike에서 증감이 이루어짐)
+      likeCount.value = data.likeCount || 0;
     }
+
   } catch (error) {
     console.error("상세 조회 실패:", error);
     alert("존재하지 않거나 삭제된 여행 계획입니다.");
@@ -75,6 +99,8 @@ const fetchDetail = async () => {
 
 onMounted(() => {
   fetchDetail();
+  // 조회수 증가 호출 (비동기, 결과 기다릴 필요 없음)
+  increaseViewCount(planId).catch(err => console.error("조회수 증가 실패", err));
 });
 
 // [Computed] 지도 표시 및 예산 계산을 위한 장소 목록 평탄화 (Flatten)
@@ -92,9 +118,24 @@ const totalBudget = computed(() =>
   allPlaces.value.reduce((sum, place) => sum + (place.cost || 0), 0)
 );
 
-const handleLike = () => {
+const handleLike = async () => {
+  if (!plan.value) return;
+
+  // Optimistic UI Update (낙관적 업데이트)
+  const previousIsLiked = isLiked.value;
   isLiked.value = !isLiked.value;
   likeCount.value = isLiked.value ? likeCount.value + 1 : likeCount.value - 1;
+
+  try {
+    await toggleLike(planId);
+    // 성공 시 아무것도 안 함 (이미 UI 업데이트 됨)
+  } catch (error) {
+    console.error("좋아요 토글 실패", error);
+    // 실패 시 롤백
+    isLiked.value = previousIsLiked;
+    likeCount.value = previousIsLiked ? likeCount.value + 1 : likeCount.value - 1;
+    alert("로그인이 필요하거나 오류가 발생했습니다.");
+  }
 };
 
 const handleFork = async () => {
@@ -321,7 +362,7 @@ const categoryBudgets = computed(() => {
                 class="w-4 h-4"
                 :class="{ 'fill-red-500 text-red-500': isLiked }"
               />
-              <span>{{ plan.stats.likes + likeCount }} 좋아요</span>
+              <span>{{ likeCount }} 좋아요</span>
             </div>
             <div class="flex items-center gap-2">
               <MessageCircle class="w-4 h-4" />

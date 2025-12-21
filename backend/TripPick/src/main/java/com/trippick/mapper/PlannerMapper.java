@@ -29,7 +29,7 @@ public interface PlannerMapper {
 	List<TravelPlanResponse> selectMyTravelPlans(Long userId);
 
 	// 여행 계획 상세 조회 (JOIN 포함: 일자, 장소, 사진 등 전체 데이터)
-	TravelPlanDetailResponse selectTravelPlanDetail(Long planId);
+	TravelPlanDetailResponse selectTravelPlanDetail(@Param("planId") Long planId, @Param("userId") Long userId);
 
 	// 여행 계획 수정
 	void updateTravelPlan(TravelPlanRequest request);
@@ -48,11 +48,29 @@ public interface PlannerMapper {
 
 	// 공개 여행 계획 목록(커뮤니티) 조회
 	List<TravelPlanResponse> selectPublicTravelPlans();
-	
+
 	// 사용자 통계 조회 메서드 추가
 	UserDto selectUserStats(Long userId);
 
 	// Fork 카운트 증가
 	void incrementForkCount(Long planId);
+
+	// 조회수 증가
+	void incrementViewCount(Long planId);
+
+	// [travel_plans 테이블] 좋아요 카운트 증가
+	void incrementLikeCount(Long planId);
+
+	// [travel_plans 테이블] 좋아요 카운트 감소
+	void decrementLikeCount(Long planId);
+
+	// [plan_likes 테이블] 좋아요 여부 확인 (중복 방지)
+	boolean checkLike(@Param("planId") Long planId, @Param("userId") Long userId);
+
+	// [plan_likes 테이블] 좋아요 기록 추가
+	void insertLike(@Param("planId") Long planId, @Param("userId") Long userId);
+
+	// [plan_likes 테이블] 좋아요 기록 삭제
+	void deleteLike(@Param("planId") Long planId, @Param("userId") Long userId);
 
 }
