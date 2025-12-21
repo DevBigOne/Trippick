@@ -21,6 +21,7 @@ import {
   EyeOff,
   Save,
   Zap,
+  UserPlus,
 } from "lucide-vue-next";
 import {
   createTravelPlan,
@@ -31,18 +32,20 @@ import CommonMap from "../../components/map/CommonMap.vue";
 import AttractionSearchForm from "../../components/map/AttractionSearchForm.vue";
 import PlaceBlock from "../../components/PlaceBlock.vue";
 import PlaceDetailModal from "../../components/planner/PlaceDetailModal.vue"; // Import Modal
+import InviteMemberModal from "../../components/planner/InviteMemberModal.vue"; // 추가
 import TagSelector from "../../components/TagSelector.vue";
 import VueDraggable from "vuedraggable";
 import type { Place, TravelPlan } from "../../types/planner";
-import {
-  listAttractions,
-  listSidos,
-  listContentTypes,
-} from "../../api/attraction";
+import { listAttractions, listSidos, listContentTypes } from "../../api/attraction";
 import { uploadImage } from "../../api/file";
+import SockJS from "sockjs-client";
+import Stomp from "stompjs";
 
 // --- Refs ---------------------------------------------
 const mapRef = ref<InstanceType<typeof CommonMap> | null>(null);
+let stompClient: any = null; // WebSocket 클라이언트 객체
+const isSyncing = ref(false); // 소켓 메시지 전송 중 무한 루프 방지용 플래그
+const mySessionId = Math.random().toString(36).substring(2, 15); // 나를 식별하는 고유 ID 생성
 
 // --- Route Setup --------------------------------------
 const route = useRoute();
@@ -118,7 +121,8 @@ onMounted(async () => {
     try {
       isInitializing.value = true; // 로딩 시작 (Watcher 차단)
       const { data } = await getTravelPlanDetail(planId);
-
+      // ... (중략) ...
+      
       // [버그 수정] 백엔드는 'attractionId'를 반환하지만, 프론트엔드/수정 로직은 'contentId'를 사용함
       if (data.days) {
         data.days.forEach((day: any) => {
@@ -136,25 +140,82 @@ onMounted(async () => {
       if (data.thumbnailUrl) {
         thumbnailUrl.value = data.thumbnailUrl;
       }
+      
+      // 데이터 로드 완료 후 소켓 연결 (안전한 시점)
+      connectSocket();
+
     } catch (error) {
       console.error("여행 계획 불러오기 실패:", error);
       alert("여행 계획을 불러올 수 없습니다.");
       router.push("/planner");
     } finally {
       // 중요: 데이터 세팅 후 약간의 지연을 두어 Watcher가 모두 무시된 뒤 풀리도록 함
-      setTimeout(() => {
-        isInitializing.value = false;
-      }, 100);
+      setTimeout(() => { isInitializing.value = false; }, 500);
     }
   } else {
-    // 새 글인 경우 초기화 (필요 시)
     initDays();
   }
 });
 
 onUnmounted(() => {
   window.removeEventListener("resize", checkMobile);
+  disconnectSocket(); // 연결 해제
 });
+
+// --- WebSocket Logic ---
+const connectSocket = () => {
+  const socket = new SockJS("http://localhost:8080/ws-stomp");
+  stompClient = Stomp.over(socket);
+  stompClient.debug = () => {}; // 콘솔 로그 숨기기
+
+  stompClient.connect({}, () => {
+    console.log("WebSocket 연결 성공");
+    
+    // 이 플랜에 대한 변경 사항 구독
+    stompClient.subscribe(`/sub/plan/${planId}`, (message: any) => {
+      const receivedData = JSON.parse(message.body);
+      
+      // 내가 보낸 메시지가 아니라면 데이터 갱신
+      if (receivedData.sender !== mySessionId) {
+        isSyncing.value = true;
+        plan.value = receivedData.plan;
+        // 썸네일도 동기화
+        if (receivedData.plan.thumbnailUrl) {
+          thumbnailUrl.value = receivedData.plan.thumbnailUrl;
+        }
+        setTimeout(() => { isSyncing.value = false; }, 100);
+      }
+    });
+  });
+};
+
+const disconnectSocket = () => {
+  if (stompClient) {
+    stompClient.disconnect();
+  }
+};
+
+const sendSocketMessage = () => {
+  if (stompClient && stompClient.connected && !isSyncing.value && !isInitializing.value) {
+    stompClient.send(
+      `/pub/plan/${planId}/edit`,
+      {},
+      JSON.stringify({
+        sender: mySessionId,
+        plan: plan.value
+      })
+    );
+  }
+};
+
+// 데이터 변경 감지하여 소켓 전송
+watch(
+  plan,
+  () => {
+    sendSocketMessage();
+  },
+  { deep: true }
+);
 
 // --- Scroll Helpers ---
 const scrollToTop = () => {
@@ -172,6 +233,7 @@ const thumbnailUrl = ref("");
 const thumbnailFile = ref<File | null>(null);
 
 const isDetailModalOpen = ref(false);
+const isInviteModalOpen = ref(false); // 추가
 const targetPlaceForModal = ref<any>(null);
 
 // 지역 및 콘텐츠 타입 상태
@@ -649,6 +711,7 @@ const handleQuickAdd = (item: any) => {
           :class="{ 'hidden md:block': !isLeftPanelOpen }"
           class="mb-4 md:mb-8 transition-all"
         >
+          <!-- 커버 이미지 영역 (복구됨) -->
           <div
             class="relative h-32 md:h-48 rounded-xl overflow-hidden bg-gray-100 group mb-4 shadow-inner"
           >
@@ -664,7 +727,6 @@ const handleQuickAdd = (item: any) => {
               <ImageIcon class="w-8 h-8 opacity-50" />
             </div>
             <!-- 업로드 오버레이 -->
-            <!-- 모바일: 항상 표시 / 데스크탑: 호버 시 표시 -->
             <div
               class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2"
             >
@@ -689,12 +751,21 @@ const handleQuickAdd = (item: any) => {
             </div>
           </div>
 
-          <div class="flex items-center justify-center md:block">
+          <div class="flex items-center gap-2 mb-2">
             <input
               v-model="plan.title"
               placeholder="여행 제목"
-              class="w-full text-2xl md:text-3xl font-black bg-transparent border-none p-0 focus:ring-0 placeholder-gray-400 mb-2 text-center md:text-left"
+              class="flex-1 text-2xl md:text-3xl font-black bg-transparent border-none p-0 focus:ring-0 placeholder-gray-400 text-center md:text-left min-w-0"
             />
+            <!-- 초대 버튼 -->
+            <button
+              v-if="!isNew"
+              @click="isInviteModalOpen = true"
+              class="flex-shrink-0 p-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors shadow-sm"
+              title="멤버 초대"
+            >
+              <UserPlus class="w-5 h-5" />
+            </button>
           </div>
 
           <!-- 여행 설명 -->
@@ -1013,6 +1084,14 @@ const handleQuickAdd = (item: any) => {
       :is-edit-mode="isEditingMode"
       @close="isDetailModalOpen = false"
       @save="handleModalSave"
+    />
+
+    <!-- 멤버 초대 모달 -->
+    <InviteMemberModal
+      v-if="!isNew"
+      :isOpen="isInviteModalOpen"
+      :planId="planId"
+      @close="isInviteModalOpen = false"
     />
   </div>
 </template>

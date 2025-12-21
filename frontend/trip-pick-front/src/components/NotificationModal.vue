@@ -14,7 +14,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <Modal :isOpen="isOpen" @close="$emit('close')">
+  <Modal :isOpen="isOpen" @close="$emit('close')" zIndexClass="z-[200]">
     <div class="text-center">
       <div class="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-blue-100">
         <CheckCircle class="h-6 w-6 text-blue-600" />

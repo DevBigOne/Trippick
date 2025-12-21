@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 
 export interface User {
+  id?: number; // 숫자 ID 추가
   username: string; // from JWT 'sub'
   nickname: string;
   email: string; // from JWT 'user_email'
@@ -101,6 +102,7 @@ export const useUserStore = defineStore("user", () => {
             const userData = await response.json();
             // 받아온 정보로 currentUser 갱신
             currentUser.value = {
+              id: userData.id, // 추가
               username: userData.username, // UserDto 필드명 확인 필요 (보통 username)
               nickname: userData.nickname,
               email: userData.email,
