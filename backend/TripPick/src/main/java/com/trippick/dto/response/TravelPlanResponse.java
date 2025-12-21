@@ -18,6 +18,9 @@ public class TravelPlanResponse {
 	@Schema(description = "여행 계획 ID (Primary Key)", example = "1")
 	private Long id;
 
+	@Schema(description = "작성자 ID", example = "1")
+	private Long userId;
+
 	@Schema(description = "작성자 닉네임", example = "여행러버")
 	private String author;
 
