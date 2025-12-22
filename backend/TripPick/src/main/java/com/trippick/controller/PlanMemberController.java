@@ -3,6 +3,7 @@ package com.trippick.controller;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -28,11 +29,18 @@ public class PlanMemberController {
 
     private final PlanMemberService planMemberService;
 
+    @Operation(summary = "계획 멤버 목록 조회", description = "특정 여행 계획에 속한 멤버 목록을 조회합니다.")
+    @GetMapping("/plans/{planId}/members")
+    public ResponseEntity<List<Map<String, Object>>> getPlanMembers(@PathVariable Long planId) {
+        List<Map<String, Object>> members = planMemberService.getPlanMembers(planId);
+        return ResponseEntity.ok(members);
+    }
+
     @Operation(summary = "멤버 초대", description = "특정 여행 계획에 다른 사용자를 초대합니다.")
     @PostMapping("/plans/{planId}/invite/{userId}")
-    public ResponseEntity<?> inviteMember(@PathVariable Long planId, @PathVariable Long userId) {
+    public ResponseEntity<?> inviteMember(@PathVariable Long planId, @PathVariable Long userId, @AuthenticationPrincipal User user) {
         try {
-            planMemberService.inviteMember(planId, userId);
+            planMemberService.inviteMember(planId, userId, user.getId());
             return ResponseEntity.ok(Map.of("message", "초대장이 발송되었습니다."));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
@@ -65,6 +73,19 @@ public class PlanMemberController {
             planMemberService.leavePlan(planId, user.getId());
             return ResponseEntity.ok(Map.of("message", "계획에서 나갔습니다."));
         } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    @Operation(summary = "멤버 삭제 (소유자 권한)", description = "계획 소유자가 특정 멤버를 계획에서 삭제합니다.")
+    @DeleteMapping("/plans/{planId}/members/{userId}")
+    public ResponseEntity<?> removeMember(@PathVariable Long planId, @PathVariable Long userId, @AuthenticationPrincipal User user) {
+        try {
+            planMemberService.removeMember(planId, user.getId(), userId);
+            return ResponseEntity.ok(Map.of("message", "멤버를 성공적으로 삭제했습니다."));
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
+        } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
     }

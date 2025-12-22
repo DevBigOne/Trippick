@@ -19,11 +19,18 @@ public class PlanMemberService {
     private final org.springframework.messaging.simp.SimpMessagingTemplate messagingTemplate;
 
     @Transactional
-    public void inviteMember(Long planId, Long userId) {
-        // 나 자신을 초대하는지 확인 (userId는 초대 대상, 아래는 작성자 ID를 가져오는 로직 필요하지만, 
-        // 컨트롤러에서 처리하거나 여기서 TravelPlan을 조회해서 비교)
+    public void inviteMember(Long planId, Long userId, Long requestingUserId) {
+        // 1. 계획 정보 조회 및 초대 권한 확인 (소유자만 초대 가능)
         com.trippick.model.TravelPlan plan = planMemberMapper.findPlanById(planId);
-        if (plan != null && plan.getUserId().equals(userId)) {
+        if (plan == null) {
+            throw new IllegalArgumentException("존재하지 않는 여행 계획입니다.");
+        }
+        if (!plan.getUserId().equals(requestingUserId)) {
+            throw new SecurityException("멤버를 초대할 권한이 없습니다.");
+        }
+
+        // 2. 나 자신을 초대하는지 확인
+        if (plan.getUserId().equals(userId)) {
             throw new IllegalArgumentException("자기 자신은 초대할 수 없습니다.");
         }
 
@@ -58,6 +65,10 @@ public class PlanMemberService {
         sendInvitationNotification(userId);
     }
 
+    public List<Map<String, Object>> getPlanMembers(Long planId) {
+        return planMemberMapper.findMembersByPlanId(planId);
+    }
+
     private void sendInvitationNotification(Long userId) {
         messagingTemplate.convertAndSend("/sub/user/" + userId + "/notifications", 
             java.util.Map.of("type", "INVITATION", "message", "새로운 여행 계획 초대장이 도착했습니다!"));
@@ -78,5 +89,35 @@ public class PlanMemberService {
     @Transactional
     public void leavePlan(Long planId, Long userId) {
         planMemberMapper.deleteMember(planId, userId);
+    }
+
+    @Transactional
+    public void removeMember(Long planId, Long requestingUserId, Long userIdToRemove) {
+        // 1. 계획 정보 조회하여 소유자 확인
+        com.trippick.model.TravelPlan plan = planMemberMapper.findPlanById(planId);
+        if (plan == null) {
+            throw new IllegalArgumentException("존재하지 않는 여행 계획입니다.");
+        }
+        if (!plan.getUserId().equals(requestingUserId)) {
+            throw new SecurityException("멤버를 삭제할 권한이 없습니다.");
+        }
+
+        // 2. 소유자 자신은 삭제할 수 없음
+        if (plan.getUserId().equals(userIdToRemove)) {
+            throw new IllegalArgumentException("계획 소유자는 자신을 삭제할 수 없습니다.");
+        }
+
+        // 3. 멤버 삭제
+        planMemberMapper.deleteMember(planId, userIdToRemove);
+
+        // 4. 삭제된 멤버에게 WebSocket 메시지 전송
+        messagingTemplate.convertAndSend(
+            "/sub/user/" + userIdToRemove + "/kicked",
+            Map.of(
+                "message", "계획 소유자에 의해 해당 계획에서 제외되었습니다.",
+                "planId", planId,
+                "planTitle", plan.getTitle()
+            )
+        );
     }
 }

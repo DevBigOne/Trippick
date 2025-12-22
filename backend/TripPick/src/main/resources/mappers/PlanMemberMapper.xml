@@ -34,8 +34,30 @@
         WHERE pm.user_id = #{userId} AND pm.status = 'PENDING'
     </select>
 
-    <select id="findByPlanId" resultType="com.trippick.model.PlanMember">
-        SELECT * FROM plan_members WHERE plan_id = #{planId}
+    <select id="findMembersByPlanId" resultType="map">
+        (SELECT
+            tp.user_id,
+            0 as id,
+            'OWNER' as role,
+            'ACCEPTED' as status,
+            u.nickname,
+            u.profile_image as profileImage
+        FROM travel_plans tp
+        JOIN users u ON tp.user_id = u.id
+        WHERE tp.id = #{planId})
+
+        UNION
+
+        (SELECT
+            pm.user_id,
+            pm.id,
+            pm.role,
+            pm.status,
+            u.nickname,
+            u.profile_image as profileImage
+        FROM plan_members pm
+        JOIN users u ON pm.user_id = u.id
+        WHERE pm.plan_id = #{planId} AND pm.role != 'OWNER')
     </select>
 
     <select id="findByPlanIdAndUserId" resultType="com.trippick.model.PlanMember">

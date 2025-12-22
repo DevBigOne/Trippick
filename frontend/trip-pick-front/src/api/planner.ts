@@ -78,6 +78,16 @@ const respondInvitation = (
   return local.post(`/invitations/${memberId}/respond`, { status });
 };
 
+// 계획 멤버 목록 조회
+const getPlanMembers = (planId: string) => {
+  return local.get(`/plans/${planId}/members`);
+};
+
+// 계획 멤버 삭제
+const removeMember = (planId: string, userId: number) => {
+  return local.delete(`/plans/${planId}/members/${userId}`);
+};
+
 export {
   createTravelPlan,
   updateTravelPlan,
@@ -93,4 +103,6 @@ export {
   inviteMember,
   getMyInvitations,
   respondInvitation,
+  getPlanMembers,
+  removeMember,
 };
