@@ -63,7 +63,8 @@ const fetchPlans = async () => {
     plans.value = response.data.map((item: any) => ({
       id: item.id.toString(),
       title: item.title,
-      author: item.author || "익명",
+      author: item.author ,
+      authorAvatar: item.authorProfileImage || "",
       description: item.description || "설명 없음",
       places: item.placeCount || 0,
       budget: item.totalCost || 0,

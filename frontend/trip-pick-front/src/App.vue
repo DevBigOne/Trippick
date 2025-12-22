@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { ref, onMounted, watch, onUnmounted } from "vue";
 import { useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 import Navigation from "./components/Navigation.vue";
@@ -8,6 +8,8 @@ import AuthModals from "./components/AuthModals.vue";
 import NotificationModal from "./components/NotificationModal.vue";
 import { useUserStore } from "./stores/user";
 import { useNotificationStore } from "./stores/notification";
+import SockJS from "sockjs-client";
+import Stomp from "stompjs";
 
 const router = useRouter();
 const userStore = useUserStore();
@@ -20,9 +22,69 @@ const {
 } = storeToRefs(notificationStore);
 
 const isAuthModalOpen = ref(false);
+let stompClient: any = null;
 
-onMounted(() => {
-  userStore.checkAuth();
+const connectNotificationSocket = () => {
+  if (stompClient) return;
+  if (!userStore.currentUser?.id) return;
+
+  const socket = new SockJS("http://localhost:8080/ws-stomp");
+  stompClient = Stomp.over(socket);
+  stompClient.debug = () => {};
+
+  stompClient.connect({}, () => {
+    console.log("전역 알림 소켓 연결 성공");
+    
+    // 내 개인 채널 구독
+    stompClient.subscribe(`/sub/user/${userStore.currentUser?.id}/notifications`, (message: any) => {
+      const data = JSON.parse(message.body);
+      notificationStore.show(data.type === 'INVITATION' ? "새로운 초대" : "알림", data.message);
+      notificationStore.incrementUnread(); // 배지 카운트 증가
+    });
+  });
+};
+
+const disconnectNotificationSocket = () => {
+  if (stompClient) {
+    stompClient.disconnect(() => {
+      console.log("전역 알림 소켓 연결 해제");
+    });
+    stompClient = null;
+  }
+};
+
+onMounted(async () => {
+  await userStore.checkAuth();
+  if (userStore.isLoggedIn) {
+    await userStore.fetchUser();
+    connectNotificationSocket();
+  }
+});
+
+onUnmounted(() => {
+  disconnectNotificationSocket();
+});
+
+// 로그인 상태 변경 감지
+watch(() => userStore.isLoggedIn, async (isLoggedIn) => {
+  if (isLoggedIn) {
+    await userStore.fetchUser();
+    if (userStore.currentUser?.id) {
+      connectNotificationSocket();
+    }
+  } else {
+    disconnectNotificationSocket();
+  }
+});
+
+onMounted(async () => {
+  await userStore.checkAuth();
+  if (userStore.isLoggedIn) {
+    await userStore.fetchUser();
+    if (userStore.currentUser?.id) {
+      connectNotificationSocket();
+    }
+  }
 });
 
 const handleNavigate = (page: string) => {

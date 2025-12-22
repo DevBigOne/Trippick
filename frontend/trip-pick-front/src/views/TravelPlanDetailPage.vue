@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { getTravelPlanDetail, forkTravelPlan, increaseViewCount, toggleLike } from "../api/planner";
+import {
+  getTravelPlanDetail,
+  forkTravelPlan,
+  increaseViewCount,
+  toggleLike,
+} from "../api/planner";
 import {
   ArrowLeft,
   GitFork,
@@ -34,7 +39,7 @@ interface CommunityTravelPlan {
     places: Place[];
   }[];
   tags: string[];
-   // 백엔드 응답이 평탄화되어 옴
+  // 백엔드 응답이 평탄화되어 옴
   viewCount: number;
   likeCount: number;
   forkCount: number;
@@ -62,7 +67,6 @@ const plan = ref<CommunityTravelPlan | null>(null);
 const fetchDetail = async () => {
   try {
     const { data } = await getTravelPlanDetail(planId);
-
     // 백엔드 응답 매핑: 평탄화된 필드를 stats 객체로 변환
     const mappedData = {
       ...data,
@@ -70,13 +74,18 @@ const fetchDetail = async () => {
         views: data.viewCount || 0,
         forks: data.forkCount || 0,
         likes: data.likeCount || 0,
-        comments: 0 // 댓글 기능 아직 미구현
-      }
+        comments: 0, // 댓글 기능 아직 미구현
+      },
+      // author 객체 매핑
+      author: {
+        name: data.authorName || "익명",
+        avatar: data.authorProfileImage || "",
+      },
     };
 
     plan.value = mappedData;
 
-    // author 정보가 없을 경우를 대비한 방어 로직
+    // author 정보가 없을 경우를 대비한 방어 로직 (이중 안전장치)
     if (!plan.value?.author) {
       // @ts-ignore
       plan.value.author = { name: "익명", avatar: "" };
@@ -86,10 +95,8 @@ const fetchDetail = async () => {
     if (data.isLiked !== undefined) {
       isLiked.value = data.isLiked;
       // likeCount는 stats.likes와 별개로 UI 반응성을 위해 관리되지만, 초기값은 DB값과 일치시킴
-      // (단, handleLike에서 증감이 이루어짐)
       likeCount.value = data.likeCount || 0;
     }
-
   } catch (error) {
     console.error("상세 조회 실패:", error);
     alert("존재하지 않거나 삭제된 여행 계획입니다.");
@@ -100,7 +107,9 @@ const fetchDetail = async () => {
 onMounted(() => {
   fetchDetail();
   // 조회수 증가 호출 (비동기, 결과 기다릴 필요 없음)
-  increaseViewCount(planId).catch(err => console.error("조회수 증가 실패", err));
+  increaseViewCount(planId).catch((err) =>
+    console.error("조회수 증가 실패", err)
+  );
 });
 
 // [Computed] 지도 표시 및 예산 계산을 위한 장소 목록 평탄화 (Flatten)
@@ -133,9 +142,29 @@ const handleLike = async () => {
     console.error("좋아요 토글 실패", error);
     // 실패 시 롤백
     isLiked.value = previousIsLiked;
-    likeCount.value = previousIsLiked ? likeCount.value + 1 : likeCount.value - 1;
+    likeCount.value = previousIsLiked
+      ? likeCount.value + 1
+      : likeCount.value - 1;
     alert("로그인이 필요하거나 오류가 발생했습니다.");
   }
+};
+
+// 날짜 포맷팅 헬퍼 (문자열/배열/NULL 모두 대응)
+const formatDate = (dateValue: any, fallbackDate: any = null) => {
+  // 값이 없으면 fallback(생성일) 사용, 그래도 없으면 "-"
+  const targetDate = dateValue || fallbackDate;
+  if (!targetDate) return "-";
+
+  // 1. 배열 형태인 경우 ([2025, 12, 22, ...])
+  if (Array.isArray(targetDate)) {
+    const [year, month, day] = targetDate;
+    return `${year}. ${month}. ${day}.`;
+  }
+
+  // 2. 문자열 형태인 경우
+  const d = new Date(targetDate);
+  if (isNaN(d.getTime())) return "-";
+  return d.toLocaleDateString("ko-KR");
 };
 
 const handleFork = async () => {
@@ -297,15 +326,15 @@ const categoryBudgets = computed(() => {
             :src="plan.thumbnailUrl"
             :alt="plan.title"
             class="w-full h-full object-cover"
-            @error="(e) => (e.target as HTMLImageElement).src = 'https://via.placeholder.com/800x400?text=No+Image'"
+            @error="(e: Event) => ((e.target as HTMLImageElement).src = 'https://via.placeholder.com/800x400?text=No+Image')"
           />
         </div>
 
         <div class="p-8">
           <!-- 작성자 정보 -->
-          <div class="flex items-center gap-3 mb-4">
+          <div class="flex items-center gap-4 mb-4">
             <div
-              class="w-12 h-12 rounded-full border-2 border-white shadow-lg overflow-hidden"
+              class="w-16 h-16 rounded-full border-2 border-white shadow-lg overflow-hidden flex-shrink-0"
             >
               <img
                 :src="plan.author.avatar"
@@ -314,16 +343,19 @@ const categoryBudgets = computed(() => {
               />
             </div>
             <div>
-              <div class="flex items-center gap-2">
-                <span class="font-semibold">{{ plan.author.name }}</span>
-                <span class="text-gray-400">•</span>
-                <span class="text-sm text-gray-500">
-                  {{ new Date(plan.createdAt).toLocaleDateString("ko-KR") }}
-                </span>
-              </div>
-              <div class="text-xs text-gray-500">
-                최근 수정:
-                {{ new Date(plan.updatedAt).toLocaleDateString("ko-KR") }}
+              <div class="flex flex-col gap-1">
+                <div class="flex items-center gap-2">
+                  <span class="font-semibold text-lg">{{
+                    plan.author.name
+                  }}</span>
+                  <span class="text-gray-300">|</span>
+                  <span class="text-sm text-gray-500">
+                    {{ formatDate(plan.createdAt) }}
+                  </span>
+                </div>
+                <div class="text-xs text-gray-400">
+                  최근 수정: {{ formatDate(plan.updatedAt, plan.createdAt) }}
+                </div>
               </div>
             </div>
           </div>

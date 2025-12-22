@@ -21,6 +21,12 @@ public class TravelPlanDetailResponse {
 
 	@Schema(description = "작성자 ID", example = "1")
 	private Long userId;
+	
+	@Schema(description = "작성자 닉네임", example = "여행러버")
+	private String authorName;
+	
+	@Schema(description = "작성자 프로필 이미지", example = "/uploads/profile.jpg")
+	private String authorProfileImage;
 
 	@Schema(description = "여행 제목", example = "제주도 힐링 여행")
 	private String title;
@@ -45,6 +51,9 @@ public class TravelPlanDetailResponse {
 
 	@Schema(description = "생성 일시")
 	private LocalDateTime createdAt;
+
+	@Schema(description = "수정 일시")
+	private LocalDateTime updatedAt;
 
 	@Schema(description = "로그인한 사용자의 좋아요 여부", example = "true")
 	@JsonProperty("isLiked")
