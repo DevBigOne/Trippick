@@ -38,6 +38,16 @@ const deleteTravelPlan = (planId: string) => {
   return local.delete(`/plans/${planId}`);
 };
 
+// 조회수 증가
+const increaseViewCount = (planId: string) => {
+  return local.post(`/plans/${planId}/view`);
+};
+
+// 좋아요 토글
+const toggleLike = (planId: string) => {
+  return local.post(`/plans/${planId}/like`);
+};
+
 // 여행 계획 나가기 (멤버)
 const leaveTravelPlan = (planId: string) => {
   return local.delete(`/plans/${planId}/members/me`);
@@ -61,7 +71,10 @@ const getMyInvitations = () => {
 };
 
 // 초대 응답 (수락/거절)
-const respondInvitation = (memberId: string, status: "ACCEPTED" | "REJECTED") => {
+const respondInvitation = (
+  memberId: string,
+  status: "ACCEPTED" | "REJECTED"
+) => {
   return local.post(`/invitations/${memberId}/respond`, { status });
 };
 
@@ -73,7 +86,9 @@ export {
   getPublicPlans,
   forkTravelPlan,
   deleteTravelPlan,
-  leaveTravelPlan, // 추가됨
+  increaseViewCount,
+  toggleLike,
+  leaveTravelPlan,
   searchUserByUsername,
   inviteMember,
   getMyInvitations,

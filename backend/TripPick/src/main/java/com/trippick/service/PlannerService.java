@@ -85,9 +85,16 @@ public class PlannerService {
 		return plannerMapper.selectMyTravelPlans(userId);
 	}
 
+	/**
+	 * 여행 계획 상세 조회
+	 *
+	 * @param planId 계획 ID
+	 * @param userId 조회하는 사용자 ID (좋아요 여부 확인용, 비로그인 시 null)
+	 * @return 계층 구조화된 상세 정보
+	 */
 	@Transactional(readOnly = true)
-	public TravelPlanDetailResponse getTravelPlanDetail(Long planId) {
-		return plannerMapper.selectTravelPlanDetail(planId);
+	public TravelPlanDetailResponse getTravelPlanDetail(Long planId, Long userId) {
+		return plannerMapper.selectTravelPlanDetail(planId, userId);
 	}
 
 	@Transactional(readOnly = true)
@@ -97,7 +104,8 @@ public class PlannerService {
 
 	@Transactional
 	public Long forkTravelPlan(Long sourcePlanId, Long targetUserId) {
-		TravelPlanDetailResponse sourcePlan = plannerMapper.selectTravelPlanDetail(sourcePlanId);
+		// 원본 플랜 조회 (Fork 시에는 좋아요 여부 불필요하므로 userId=null)
+		TravelPlanDetailResponse sourcePlan = plannerMapper.selectTravelPlanDetail(sourcePlanId, null);
 		if (sourcePlan == null) {
 			throw new IllegalArgumentException("존재하지 않는 여행 계획입니다.");
 		}
@@ -184,5 +192,24 @@ public class PlannerService {
 			throw new AccessDeniedException("권한이 없습니다.");
 		}
 		return plan;
+	}
+
+	@Transactional
+	public void increaseViewCount(Long planId) {
+		plannerMapper.incrementViewCount(planId);
+	}
+
+	@Transactional
+	public void toggleLike(Long planId, Long userId) {
+		// 중복 방지 및 토글
+		if (plannerMapper.checkLike(planId, userId)) {
+			// 이미 좋아요를 누른 상태 -> 취소
+			plannerMapper.deleteLike(planId, userId);
+			plannerMapper.decrementLikeCount(planId);
+		} else {
+			// 아직 안 누른 상태 -> 추가
+			plannerMapper.insertLike(planId, userId);
+			plannerMapper.incrementLikeCount(planId);
+		}
 	}
 }

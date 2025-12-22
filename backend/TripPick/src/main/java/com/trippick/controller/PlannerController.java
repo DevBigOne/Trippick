@@ -39,7 +39,7 @@ public class PlannerController {
 	@Operation(summary = "여행 계획 저장", description = "사용자가 작성한 여행 계획(일정, 장소 포함)을 DB에 저장합니다.")
 	@PostMapping
 	public ResponseEntity<?> createPlan(@AuthenticationPrincipal User user, @RequestBody TravelPlanRequest request) {
-		//로그인 한 사용자 id 넣기 
+		// 로그인 한 사용자 id 넣기
 		request.setUserId(user.getId());
 
 		try {
@@ -55,8 +55,9 @@ public class PlannerController {
 
 	@Operation(summary = "여행 계획 수정", description = "기존 여행 계획을 수정합니다. (일정 및 장소 포함)")
 	@PutMapping("/{planId}")
-	public ResponseEntity<?> updatePlan(@PathVariable Long planId,@AuthenticationPrincipal User user, @RequestBody TravelPlanRequest request) {
-		//로그인된 사용자의 ID를 요청 객체에 설정
+	public ResponseEntity<?> updatePlan(@PathVariable Long planId, @AuthenticationPrincipal User user,
+			@RequestBody TravelPlanRequest request) {
+		// 로그인된 사용자의 ID를 요청 객체에 설정
 		request.setUserId(user.getId());
 		try {
 			plannerService.updateTravelPlan(planId, request);
@@ -94,9 +95,11 @@ public class PlannerController {
 			@ApiResponse(responseCode = "500", description = "서버 오류")
 	})
 	@GetMapping("/{planId}")
-	public ResponseEntity<TravelPlanDetailResponse> getTravelPlanDetail(@PathVariable Long planId) {
+	public ResponseEntity<TravelPlanDetailResponse> getTravelPlanDetail(@PathVariable Long planId,
+			@AuthenticationPrincipal User user) {
 		try {
-			TravelPlanDetailResponse detail = plannerService.getTravelPlanDetail(planId);
+			Long userId = (user != null) ? user.getId() : null;
+			TravelPlanDetailResponse detail = plannerService.getTravelPlanDetail(planId, userId);
 			if (detail == null) {
 				return ResponseEntity.notFound().build();
 			}
@@ -143,8 +146,7 @@ public class PlannerController {
 			return ResponseEntity.internalServerError().body(Map.of("status", "error", "message", e.getMessage()));
 		}
 	}
-	
-	
+
 	@Operation(summary = "여행 계획 삭제", description = "자신의 여행 계획을 삭제합니다.")
 	@DeleteMapping("/{planId}")
 	public ResponseEntity<?> deletePlan(@PathVariable Long planId, @AuthenticationPrincipal User user) {
@@ -156,6 +158,36 @@ public class PlannerController {
 					.body(Map.of("status", "success", "message", "여행 계획이 삭제되었습니다."));
 		} catch (Exception e) {
 			log.error("여행 계획 삭제 실패", e);
+			return ResponseEntity.internalServerError()
+					.body(Map.of("status", "error", "message", e.getMessage()));
+		}
+	}
+
+	@Operation(summary = "조회수 증가", description = "여행 계획 조회수를 1 증가시킵니다.")
+	@PostMapping("/{planId}/view")
+	public ResponseEntity<?> increaseViewCount(@PathVariable Long planId) {
+		try {
+			plannerService.increaseViewCount(planId);
+			return ResponseEntity.ok().build();
+		} catch (Exception e) {
+			log.error("조회수 증가 실패", e);
+			return ResponseEntity.internalServerError().build();
+		}
+	}
+
+	@Operation(summary = "좋아요 토글", description = "여행 계획 좋아요를 설정하거나 취소합니다.")
+	@PostMapping("/{planId}/like")
+	public ResponseEntity<?> toggleLike(@PathVariable Long planId, @AuthenticationPrincipal User user) {
+		if (user == null) {
+			return ResponseEntity.status(401).body(Map.of("message", "로그인이 필요합니다."));
+		}
+
+		try {
+			plannerService.toggleLike(planId, user.getId());
+			return ResponseEntity.ok()
+					.body(Map.of("status", "success", "message", "좋아요 상태가 변경되었습니다."));
+		} catch (Exception e) {
+			log.error("좋아요 토글 실패", e);
 			return ResponseEntity.internalServerError()
 					.body(Map.of("status", "error", "message", e.getMessage()));
 		}

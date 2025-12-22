@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
@@ -53,6 +54,19 @@ public class TravelPlanDetailResponse {
 
 	@Schema(description = "수정 일시")
 	private LocalDateTime updatedAt;
+
+	@Schema(description = "로그인한 사용자의 좋아요 여부", example = "true")
+	@JsonProperty("isLiked")
+	private boolean isLiked;
+
+	@Schema(description = "조회수", example = "150")
+	private Long viewCount;
+
+	@Schema(description = "좋아요 수", example = "12")
+	private Long likeCount;
+
+	@Schema(description = "스크랩(Fork) 수", example = "5")
+	private Long forkCount;
 
 	@Schema(description = "일자별 계획 목록")
 	private List<PlanDayResponse> days;

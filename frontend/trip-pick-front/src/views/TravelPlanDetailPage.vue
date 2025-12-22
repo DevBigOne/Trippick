@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { getTravelPlanDetail, forkTravelPlan } from "../api/planner";
+import {
+  getTravelPlanDetail,
+  forkTravelPlan,
+  increaseViewCount,
+  toggleLike,
+} from "../api/planner";
 import {
   ArrowLeft,
   GitFork,
@@ -34,6 +39,13 @@ interface CommunityTravelPlan {
     places: Place[];
   }[];
   tags: string[];
+  // 백엔드 응답이 평탄화되어 옴
+  viewCount: number;
+  likeCount: number;
+  forkCount: number;
+  isLiked?: boolean;
+
+  // UI 호환성을 위한 파생 필드 (fetch 시 매핑)
   stats: {
     views: number;
     forks: number;
@@ -55,21 +67,36 @@ const plan = ref<CommunityTravelPlan | null>(null);
 const fetchDetail = async () => {
   try {
     const { data } = await getTravelPlanDetail(planId);
-    
-    // 백엔드 데이터를 프론트엔드 구조로 변환
-    plan.value = {
+    // 백엔드 응답 매핑: 평탄화된 필드를 stats 객체로 변환
+    const mappedData = {
       ...data,
-      author: {
-        name: data.authorName || "익명",
-        avatar: data.authorProfileImage || ""
-      },
       stats: {
         views: data.viewCount || 0,
         forks: data.forkCount || 0,
         likes: data.likeCount || 0,
-        comments: 0
-      }
+        comments: 0, // 댓글 기능 아직 미구현
+      },
+      // author 객체 매핑
+      author: {
+        name: data.authorName || "익명",
+        avatar: data.authorProfileImage || "",
+      },
     };
+
+    plan.value = mappedData;
+
+    // author 정보가 없을 경우를 대비한 방어 로직 (이중 안전장치)
+    if (!plan.value?.author) {
+      // @ts-ignore
+      plan.value.author = { name: "익명", avatar: "" };
+    }
+
+    // 좋아요 상태 반영
+    if (data.isLiked !== undefined) {
+      isLiked.value = data.isLiked;
+      // likeCount는 stats.likes와 별개로 UI 반응성을 위해 관리되지만, 초기값은 DB값과 일치시킴
+      likeCount.value = data.likeCount || 0;
+    }
   } catch (error) {
     console.error("상세 조회 실패:", error);
     alert("존재하지 않거나 삭제된 여행 계획입니다.");
@@ -79,6 +106,10 @@ const fetchDetail = async () => {
 
 onMounted(() => {
   fetchDetail();
+  // 조회수 증가 호출 (비동기, 결과 기다릴 필요 없음)
+  increaseViewCount(planId).catch((err) =>
+    console.error("조회수 증가 실패", err)
+  );
 });
 
 // [Computed] 지도 표시 및 예산 계산을 위한 장소 목록 평탄화 (Flatten)
@@ -96,27 +127,44 @@ const totalBudget = computed(() =>
   allPlaces.value.reduce((sum, place) => sum + (place.cost || 0), 0)
 );
 
+const handleLike = async () => {
+  if (!plan.value) return;
+
+  // Optimistic UI Update (낙관적 업데이트)
+  const previousIsLiked = isLiked.value;
+  isLiked.value = !isLiked.value;
+  likeCount.value = isLiked.value ? likeCount.value + 1 : likeCount.value - 1;
+
+  try {
+    await toggleLike(planId);
+    // 성공 시 아무것도 안 함 (이미 UI 업데이트 됨)
+  } catch (error) {
+    console.error("좋아요 토글 실패", error);
+    // 실패 시 롤백
+    isLiked.value = previousIsLiked;
+    likeCount.value = previousIsLiked
+      ? likeCount.value + 1
+      : likeCount.value - 1;
+    alert("로그인이 필요하거나 오류가 발생했습니다.");
+  }
+};
+
 // 날짜 포맷팅 헬퍼 (문자열/배열/NULL 모두 대응)
 const formatDate = (dateValue: any, fallbackDate: any = null) => {
   // 값이 없으면 fallback(생성일) 사용, 그래도 없으면 "-"
   const targetDate = dateValue || fallbackDate;
   if (!targetDate) return "-";
-  
+
   // 1. 배열 형태인 경우 ([2025, 12, 22, ...])
   if (Array.isArray(targetDate)) {
     const [year, month, day] = targetDate;
     return `${year}. ${month}. ${day}.`;
   }
-  
+
   // 2. 문자열 형태인 경우
   const d = new Date(targetDate);
   if (isNaN(d.getTime())) return "-";
   return d.toLocaleDateString("ko-KR");
-};
-
-const handleLike = () => {
-  isLiked.value = !isLiked.value;
-  likeCount.value = isLiked.value ? likeCount.value + 1 : likeCount.value - 1;
 };
 
 const handleFork = async () => {
@@ -278,7 +326,7 @@ const categoryBudgets = computed(() => {
             :src="plan.thumbnailUrl"
             :alt="plan.title"
             class="w-full h-full object-cover"
-            @error="(e) => (e.target as HTMLImageElement).src = 'https://via.placeholder.com/800x400?text=No+Image'"
+            @error="(e: Event) => ((e.target as HTMLImageElement).src = 'https://via.placeholder.com/800x400?text=No+Image')"
           />
         </div>
 
@@ -297,7 +345,9 @@ const categoryBudgets = computed(() => {
             <div>
               <div class="flex flex-col gap-1">
                 <div class="flex items-center gap-2">
-                  <span class="font-semibold text-lg">{{ plan.author.name }}</span>
+                  <span class="font-semibold text-lg">{{
+                    plan.author.name
+                  }}</span>
                   <span class="text-gray-300">|</span>
                   <span class="text-sm text-gray-500">
                     {{ formatDate(plan.createdAt) }}
@@ -344,7 +394,7 @@ const categoryBudgets = computed(() => {
                 class="w-4 h-4"
                 :class="{ 'fill-red-500 text-red-500': isLiked }"
               />
-              <span>{{ plan.stats.likes + likeCount }} 좋아요</span>
+              <span>{{ likeCount }} 좋아요</span>
             </div>
             <div class="flex items-center gap-2">
               <MessageCircle class="w-4 h-4" />
