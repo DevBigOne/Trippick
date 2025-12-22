@@ -227,8 +227,6 @@ const handleChangePassword = async () => {
         </div>
       </div>
 
-    </form>
-
       <div class="pt-6 flex flex-col gap-3">
         <div class="flex gap-3">
           <button
@@ -246,6 +244,7 @@ const handleChangePassword = async () => {
           </button>
         </div>
       </div>
+    </form>
 
       <div class="space-y-4 pt-4">
         <button v-if="!showPasswordChange" @click="showPasswordChange = true" type="button" class="w-full py-2.5 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-all font-semibold">
