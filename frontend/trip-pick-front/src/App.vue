@@ -5,7 +5,7 @@ import { storeToRefs } from "pinia";
 import Navigation from "./components/Navigation.vue";
 import Footer from "./components/Footer.vue";
 import AuthModals from "./components/AuthModals.vue";
-import NotificationModal from "./components/NotificationModal.vue";
+import ToastContainer from "./components/ToastContainer.vue";
 import { useUserStore } from "./stores/user";
 import { useNotificationStore } from "./stores/notification";
 import { getUnreadCount } from "./api/notification";
@@ -16,12 +16,6 @@ const router = useRouter();
 const route = useRoute();
 const userStore = useUserStore();
 const notificationStore = useNotificationStore();
-
-const {
-  isOpen: isNotificationOpen,
-  title: notificationTitle,
-  message: notificationMessage,
-} = storeToRefs(notificationStore);
 
 const isAuthModalOpen = ref(false);
 let stompClient: any = null;
@@ -64,13 +58,14 @@ const connectNotificationSocket = () => {
       else if (data.type === 'REPLY') title = "새로운 답글";
       else if (data.type === 'LIKE') title = "좋아요";
 
+      // show()는 이제 토스트를 띄웁니다
       notificationStore.show(title, data.message);
       notificationStore.incrementUnread(); 
     });
 
     stompClient.subscribe(`/sub/user/${userStore.currentUser?.id}/kicked`, (message: any) => {
       const data = JSON.parse(message.body);
-      notificationStore.show("계획에서 제외됨", `'${data.planTitle}' 계획에서 삭제되셨습니다.`);
+      notificationStore.show("계획에서 제외됨", `'${data.planTitle}' 계획에서 삭제되셨습니다.`, "error");
       
       if (route.name === 'planner-editor' && String(route.params.id) === String(data.planId)) {
         router.replace('/planner');
@@ -128,7 +123,7 @@ const handleMyPageClick = () => {
 };
 
 const handleLoginSuccess = (username: string) => {
-  notificationStore.show("로그인 성공", `${username}님, 환영합니다!`);
+  notificationStore.show("로그인 성공", `${username}님, 환영합니다!`, "success");
 };
 </script>
 
@@ -151,11 +146,7 @@ const handleLoginSuccess = (username: string) => {
       @login-success="handleLoginSuccess"
     />
 
-    <NotificationModal
-      :is-open="isNotificationOpen"
-      :title="notificationTitle"
-      :message="notificationMessage"
-      @close="notificationStore.hide()"
-    />
+    <!-- Toast Container -->
+    <ToastContainer />
   </div>
 </template>
