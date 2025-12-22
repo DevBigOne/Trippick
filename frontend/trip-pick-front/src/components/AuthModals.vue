@@ -35,6 +35,7 @@ const notificationStore = useNotificationStore();
 type ModalType = "login" | "signup" | "findId" | "findPassword";
 const currentModal = ref<ModalType>("login");
 const showPassword = ref(false);
+const isLoading = ref(false);
 
 // Login form
 const loginUsername = ref("");
@@ -106,7 +107,7 @@ const handleSignup = async () => {
     email: signupEmail.value,
     password: signupPassword.value,
   };
-
+  isLoading.value = true;
   try {
     const successMessage = await signupUser(signupData);
     notificationStore.show("회원가입 성공", successMessage || "회원가입이 완료되었습니다!");
@@ -115,6 +116,8 @@ const handleSignup = async () => {
   } catch (error: any) {
     console.error("Signup failed:", error);
     notificationStore.show("회원가입 실패", error.message || "회원가입 중 오류가 발생했습니다.");
+  } finally {
+    isLoading.value = false;
   }
 };
 
@@ -163,12 +166,15 @@ const handleSendVerificationCode = async () => {
     notificationStore.show("알림", "이메일을 입력해주세요.");
     return;
   }
+  isLoading.value = true;
   try {
     const message = await sendVerificationCode(signupEmail.value);
     notificationStore.show("성공", message);
     emailSent.value = true;
   } catch (error: any) {
     notificationStore.show("인증 코드 전송 실패", error.message || "인증 코드 전송에 실패했습니다.");
+  } finally {
+    isLoading.value = false;
   }
 };
 
@@ -181,12 +187,15 @@ const handleVerifyCode = async () => {
     email: signupEmail.value,
     code: verificationCode.value,
   };
+  isLoading.value = true;
   try {
     const message = await verifyEmail(verificationData);
     notificationStore.show("성공", message);
     isEmailVerified.value = true;
   } catch (error: any) {
     notificationStore.show("인증 실패", error.message || "인증 코드 확인에 실패했습니다.");
+  } finally {
+    isLoading.value = false;
   }
 };
 
@@ -389,7 +398,7 @@ const handleClose = () => {
             <button
               type="button"
               @click="handleSendVerificationCode"
-              :disabled="isEmailVerified"
+              :disabled="isEmailVerified || isLoading"
               class="px-3 py-2 border border-gray-300 rounded-md text-sm font-medium hover:bg-gray-50 disabled:opacity-50"
               :class="{ 'bg-gray-100': isEmailVerified }"
             >
@@ -415,7 +424,8 @@ const handleClose = () => {
             <button
               type="button"
               @click="handleVerifyCode"
-              class="px-3 py-2 bg-gray-900 text-white rounded-md text-sm font-medium hover:bg-gray-800"
+              :disabled="isLoading"
+              class="px-3 py-2 bg-gray-900 text-white rounded-md text-sm font-medium hover:bg-gray-800 disabled:opacity-50"
             >
               확인
             </button>
@@ -473,7 +483,8 @@ const handleClose = () => {
 
         <button
           type="submit"
-          class="w-full py-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-md hover:from-blue-600 hover:to-purple-700 transition-all font-medium"
+          :disabled="isLoading"
+          class="w-full py-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-md hover:from-blue-600 hover:to-purple-700 transition-all font-medium disabled:opacity-50"
         >
           회원가입
         </button>
