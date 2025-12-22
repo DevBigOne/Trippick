@@ -434,6 +434,41 @@ CREATE TABLE IF NOT EXISTS `trip_pick`.`notices` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='공지사항';
 
 
+-- -----------------------------------------------------
+-- Table `trip_pick`.`comment_likes`
+-- -----------------------------------------------------
+DROP TABLE IF EXISTS `trip_pick`.`comment_likes` ;
+
+CREATE TABLE IF NOT EXISTS `trip_pick`.`comment_likes` (
+    `comment_id` BIGINT NOT NULL,
+    `user_id` BIGINT NOT NULL,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`comment_id`, `user_id`),
+    FOREIGN KEY (`comment_id`) REFERENCES `trip_pick`.`plan_comments`(`id`) ON DELETE CASCADE,
+    FOREIGN KEY (`user_id`) REFERENCES `trip_pick`.`users`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='댓글 좋아요';
+
+
+-- -----------------------------------------------------
+-- Table `trip_pick`.`notifications`
+-- -----------------------------------------------------
+DROP TABLE IF EXISTS `trip_pick`.`notifications` ;
+
+CREATE TABLE IF NOT EXISTS `trip_pick`.`notifications` (
+    `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
+    `receiver_id` BIGINT NOT NULL COMMENT '알림 받는 사람',
+    `sender_id` BIGINT COMMENT '알림을 발생시킨 사람 (Optional)',
+    `type` VARCHAR(50) NOT NULL COMMENT 'INVITE, COMMENT, REPLY, LIKE, KICK',
+    `message` VARCHAR(255) NOT NULL,
+    `related_url` VARCHAR(255) COMMENT '클릭 시 이동할 링크 (선택)',
+    `related_id` BIGINT COMMENT '관련된 엔티티 ID (plan_id 등)',
+    `is_read` BOOLEAN DEFAULT FALSE,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (`receiver_id`) REFERENCES `trip_pick`.`users`(`id`) ON DELETE CASCADE,
+    FOREIGN KEY (`sender_id`) REFERENCES `trip_pick`.`users`(`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='통합 알림';
+
+
 SET SQL_MODE=@OLD_SQL_MODE;
 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS;
 SET UNIQUE_CHECKS=@OLD_UNIQUE_CHECKS;

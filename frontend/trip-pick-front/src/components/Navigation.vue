@@ -5,7 +5,7 @@ import { useRoute, useRouter } from "vue-router";
 import { useUserStore } from "@/stores/user";
 import { storeToRefs } from "pinia";
 import { useNotificationStore } from "@/stores/notification";
-import InvitationListModal from "./planner/InvitationListModal.vue";
+import NotificationListModal from "./planner/NotificationListModal.vue";
 
 const emit = defineEmits<{
   (e: "navigate", page: string): void;
@@ -173,7 +173,7 @@ const handleLogout = () => {
       </div>
     </div>
 
-    <InvitationListModal
+    <NotificationListModal
       :isOpen="isInvitesModalOpen"
       @close="isInvitesModalOpen = false"
       @updated="handleInvitationUpdate"

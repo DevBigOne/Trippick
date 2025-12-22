@@ -18,11 +18,18 @@ import {
   MessageCircle,
 } from "lucide-vue-next";
 import CommonMap from "../components/map/CommonMap.vue";
+import CommentSection from "../components/planner/CommentSection.vue";
 import type { Place } from "../types/planner";
 
 const route = useRoute();
 const router = useRouter();
 const planId = route.params.id as string;
+
+const commentSectionRef = ref<HTMLElement | null>(null);
+
+const scrollToComments = () => {
+  commentSectionRef.value?.scrollIntoView({ behavior: 'smooth' });
+};
 
   interface CommunityTravelPlan {
     id: string;
@@ -451,6 +458,13 @@ const categoryBudgets = computed(() => {
               {{ isBookmarked ? "저장됨" : "저장" }}
             </button>
             <button
+              @click="scrollToComments"
+              class="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border-2 border-gray-200 bg-white hover:border-blue-300 hover:bg-blue-50 h-11 px-8 gap-2"
+            >
+              <MessageCircle class="w-5 h-5" />
+              댓글
+            </button>
+            <button
               class="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border-2 border-gray-200 bg-white hover:border-blue-300 hover:bg-blue-50 h-11 px-8 gap-2"
             >
               <Share2 class="w-5 h-5" />
@@ -675,6 +689,11 @@ const categoryBudgets = computed(() => {
             </div>
           </div>
         </div>
+      </div>
+
+      <!-- 댓글 섹션 -->
+      <div ref="commentSectionRef" class="mt-12">
+        <CommentSection :planId="planId" />
       </div>
 
       <!-- 하단 Fork 버튼 (고정) -->

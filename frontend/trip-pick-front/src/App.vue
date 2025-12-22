@@ -8,6 +8,7 @@ import AuthModals from "./components/AuthModals.vue";
 import NotificationModal from "./components/NotificationModal.vue";
 import { useUserStore } from "./stores/user";
 import { useNotificationStore } from "./stores/notification";
+import { getUnreadCount } from "./api/notification";
 import SockJS from "sockjs-client";
 import Stomp from "stompjs";
 
@@ -25,6 +26,17 @@ const {
 const isAuthModalOpen = ref(false);
 let stompClient: any = null;
 
+const fetchUnreadCount = async () => {
+  if (userStore.isLoggedIn) {
+    try {
+      const { data } = await getUnreadCount();
+      notificationStore.setUnreadCount(data.count);
+    } catch (error) {
+      console.error("미확인 알림 수 조회 실패:", error);
+    }
+  }
+};
+
 const connectNotificationSocket = () => {
   if (stompClient && stompClient.connected) return;
   
@@ -35,31 +47,29 @@ const connectNotificationSocket = () => {
 
   const socket = new SockJS("http://localhost:8080/ws-stomp");
   stompClient = Stomp.over(socket);
-  stompClient.debug = () => {}; // 디버그 로그 끄기
+  stompClient.debug = () => {};
 
   stompClient.connect({}, () => {
     console.log("전역 알림 소켓 연결 성공 (User ID: " + userStore.currentUser?.id + ")");
     
-    // 내 개인 채널 구독 (초대 등 일반 알림)
     stompClient.subscribe(`/sub/user/${userStore.currentUser?.id}/notifications`, (message: any) => {
       console.log("알림 수신:", message.body);
       const data = JSON.parse(message.body);
       
-      // 알림 제목 설정
       let title = "알림";
       if (data.type === 'INVITATION') title = "새로운 초대";
       else if (data.type === 'INVITATION_ACCEPT') title = "초대 수락됨";
       else if (data.type === 'INVITATION_REJECT') title = "초대 거절됨";
+      else if (data.type === 'COMMENT') title = "새로운 댓글";
+      else if (data.type === 'REPLY') title = "새로운 답글";
+      else if (data.type === 'LIKE') title = "좋아요";
 
       notificationStore.show(title, data.message);
       notificationStore.incrementUnread(); 
     });
 
-    // 강제 퇴장(삭제) 알림 구독
     stompClient.subscribe(`/sub/user/${userStore.currentUser?.id}/kicked`, (message: any) => {
-      console.log("퇴장 알림 수신:", message.body);
       const data = JSON.parse(message.body);
-      
       notificationStore.show("계획에서 제외됨", `'${data.planTitle}' 계획에서 삭제되셨습니다.`);
       
       if (route.name === 'planner-editor' && String(route.params.id) === String(data.planId)) {
@@ -84,6 +94,7 @@ onMounted(async () => {
   await userStore.checkAuth();
   if (userStore.isLoggedIn) {
     await userStore.fetchUser();
+    fetchUnreadCount();
     connectNotificationSocket();
   }
 });
@@ -92,12 +103,11 @@ onUnmounted(() => {
   disconnectNotificationSocket();
 });
 
-// 로그인 상태 변경 감지
 watch(() => userStore.isLoggedIn, async (isLoggedIn) => {
   if (isLoggedIn) {
     await userStore.fetchUser();
-    // fetchUser 완료 후 연결 시도
     if (userStore.currentUser?.id) {
+      fetchUnreadCount();
       connectNotificationSocket();
     }
   } else {

@@ -16,7 +16,7 @@ import lombok.RequiredArgsConstructor;
 public class PlanMemberService {
 
     private final PlanMemberMapper planMemberMapper;
-    private final org.springframework.messaging.simp.SimpMessagingTemplate messagingTemplate;
+    private final NotificationService notificationService;
 
     @Transactional
     public void inviteMember(Long planId, Long userId, Long requestingUserId) {
@@ -42,8 +42,8 @@ public class PlanMemberService {
             if ("REJECTED".equals(existingMember.getStatus())) {
                 // 거절했던 사람이면 -> 다시 PENDING으로 상태 변경 (재초대)
                 planMemberMapper.updateStatus(existingMember.getId(), "PENDING");
-                // 알림 전송 (재초대)
-                sendInvitationNotification(userId);
+                // 알림 전송 (재초대) - 4개 인자 확인 (plan, receiverId, senderId, memberId)
+                sendInvitationNotification(plan, userId, requestingUserId, existingMember.getId());
                 return;
             } else {
                 // 이미 수락했거나 대기 중이면 예외
@@ -61,17 +61,23 @@ public class PlanMemberService {
 
         planMemberMapper.insertMember(member);
         
-        // 알림 전송 (신규)
-        sendInvitationNotification(userId);
+        // 알림 전송 (신규) - 4개 인자 확인
+        sendInvitationNotification(plan, userId, requestingUserId, member.getId());
     }
 
     public List<Map<String, Object>> getPlanMembers(Long planId) {
         return planMemberMapper.findMembersByPlanId(planId);
     }
 
-    private void sendInvitationNotification(Long userId) {
-        messagingTemplate.convertAndSend("/sub/user/" + userId + "/notifications", 
-            java.util.Map.of("type", "INVITATION", "message", "새로운 여행 계획 초대장이 도착했습니다!"));
+    private void sendInvitationNotification(com.trippick.model.TravelPlan plan, Long receiverId, Long senderId, Long memberId) {
+        notificationService.sendNotification(
+            receiverId,
+            senderId,
+            "INVITE",
+            "'" + plan.getTitle() + "' 계획에서 초대장이 도착했습니다!",
+            "/planner",
+            memberId
+        );
     }
 
     public List<Map<String, Object>> getPendingInvitations(Long userId) {
@@ -97,8 +103,14 @@ public class PlanMemberService {
                     ? "'" + plan.getTitle() + "' 계획 초대가 수락되었습니다!"
                     : "'" + plan.getTitle() + "' 계획 초대가 거절되었습니다.";
                 
-                messagingTemplate.convertAndSend("/sub/user/" + plan.getUserId() + "/notifications", 
-                    Map.of("type", type, "message", message));
+                notificationService.sendNotification(
+                    plan.getUserId(),
+                    member.getUserId(),
+                    type,
+                    message,
+                    "/planner/" + plan.getId(),
+                    plan.getId()
+                );
             }
         }
     }
@@ -127,14 +139,14 @@ public class PlanMemberService {
         // 3. 멤버 삭제
         planMemberMapper.deleteMember(planId, userIdToRemove);
 
-        // 4. 삭제된 멤버에게 WebSocket 메시지 전송
-        messagingTemplate.convertAndSend(
-            "/sub/user/" + userIdToRemove + "/kicked",
-            Map.of(
-                "message", "계획 소유자에 의해 해당 계획에서 제외되었습니다.",
-                "planId", planId,
-                "planTitle", plan.getTitle()
-            )
+        // 4. 삭제된 멤버에게 통합 알림 전송
+        notificationService.sendNotification(
+            userIdToRemove,
+            requestingUserId,
+            "KICK",
+            "'" + plan.getTitle() + "' 계획에서 제외되었습니다.",
+            "/planner",
+            planId
         );
     }
 }

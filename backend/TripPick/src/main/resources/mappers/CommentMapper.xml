@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.trippick.mapper.CommentMapper">
+
+    <insert id="insertComment" parameterType="com.trippick.model.PlanComment" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO plan_comments (plan_id, user_id, content, parent_id)
+        VALUES (#{planId}, #{userId}, #{content}, #{parentId})
+    </insert>
+
+    <update id="updateComment" parameterType="com.trippick.model.PlanComment">
+        UPDATE plan_comments
+        SET content = #{content}, updated_at = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteComment">
+        DELETE FROM plan_comments WHERE id = #{id}
+    </delete>
+
+    <select id="findById" resultType="com.trippick.model.PlanComment">
+        SELECT * FROM plan_comments WHERE id = #{id}
+    </select>
+
+    <resultMap id="CommentResponseMap" type="com.trippick.dto.response.PlanCommentResponse">
+        <id property="id" column="id"/>
+        <result property="planId" column="plan_id"/>
+        <result property="userId" column="user_id"/>
+        <result property="nickname" column="nickname"/>
+        <result property="profileImage" column="profile_image"/>
+        <result property="content" column="content"/>
+        <result property="parentId" column="parent_id"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+        <result property="likeCount" column="like_count"/>
+        <result property="isLiked" column="is_liked"/>
+        <collection property="replies" ofType="com.trippick.dto.response.PlanCommentResponse" 
+                    select="findReplies" column="{parentId=id, userId=current_user_id}"/>
+    </resultMap>
+
+    <select id="findCommentsByPlanId" resultMap="CommentResponseMap">
+        SELECT 
+            c.*, 
+            u.nickname, 
+            u.profile_image,
+            (SELECT COUNT(*) FROM comment_likes WHERE comment_id = c.id) as like_count,
+            EXISTS(SELECT 1 FROM comment_likes WHERE comment_id = c.id AND user_id = #{userId}) as is_liked,
+            #{userId} as current_user_id
+        FROM plan_comments c
+        JOIN users u ON c.user_id = u.id
+        WHERE c.plan_id = #{planId} AND c.parent_id IS NULL
+        ORDER BY c.created_at ASC
+    </select>
+
+    <select id="findReplies" resultMap="CommentResponseMap">
+        SELECT 
+            c.*, 
+            u.nickname, 
+            u.profile_image,
+            (SELECT COUNT(*) FROM comment_likes WHERE comment_id = c.id) as like_count,
+            EXISTS(SELECT 1 FROM comment_likes WHERE comment_id = c.id AND user_id = #{userId}) as is_liked,
+            #{userId} as current_user_id
+        FROM plan_comments c
+        JOIN users u ON c.user_id = u.id
+        WHERE c.parent_id = #{parentId}
+        ORDER BY c.created_at ASC
+    </select>
+
+    <select id="checkLike" resultType="int">
+        SELECT COUNT(*) FROM comment_likes WHERE comment_id = #{commentId} AND user_id = #{userId}
+    </select>
+
+    <insert id="insertLike">
+        INSERT INTO comment_likes (comment_id, user_id) VALUES (#{commentId}, #{userId})
+    </insert>
+
+    <delete id="deleteLike">
+        DELETE FROM comment_likes WHERE comment_id = #{commentId} AND user_id = #{userId}
+    </delete>
+
+    <select id="getLikeCount" resultType="int">
+        SELECT COUNT(*) FROM comment_likes WHERE comment_id = #{commentId}
+    </select>
+
+</mapper>

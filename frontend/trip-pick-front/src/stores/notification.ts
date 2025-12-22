@@ -23,6 +23,10 @@ export const useNotificationStore = defineStore("notification", () => {
     unreadCount.value++;
   }
 
+  function setUnreadCount(count: number) {
+    unreadCount.value = count;
+  }
+
   function resetUnread() {
     unreadCount.value = 0;
   }
@@ -35,6 +39,7 @@ export const useNotificationStore = defineStore("notification", () => {
     show,
     hide,
     incrementUnread,
+    setUnreadCount,
     resetUnread,
   };
 });
