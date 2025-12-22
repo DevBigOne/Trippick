@@ -5,7 +5,7 @@ import { useUserStore } from "@/stores/user";
 import { useNotificationStore } from "@/stores/notification";
 import Modal from "./Modal.vue";
 import { User, Upload } from "lucide-vue-next";
-import { updateMyProfile, uploadFile, deleteMyAccount } from "@/utils/api";
+import { updateMyProfile, uploadFile, deleteMyAccount, changeMyPassword } from "@/utils/api";
 
 const props = defineProps({
   isOpen: {
@@ -25,6 +25,13 @@ const profileImage = ref("");
 const selectedFile = ref<File | null>(null);
 const previewUrl = ref("");
 
+// 비밀번호 변경 관련 refs
+const showPasswordChange = ref(false);
+const currentPassword = ref("");
+const newPassword = ref("");
+const confirmPassword = ref("");
+
+
 // Watch for the modal opening and pre-fill the form with current user data
 watch(
   () => props.isOpen,
@@ -34,6 +41,11 @@ watch(
       profileImage.value = userStore.currentUser?.profileImage || "";
       selectedFile.value = null;
       previewUrl.value = userStore.currentUser?.profileImage || "";
+      // 모달 열릴 때 비밀번호 필드 초기화
+      showPasswordChange.value = false;
+      currentPassword.value = "";
+      newPassword.value = "";
+      confirmPassword.value = "";
     }
   }
 );
@@ -103,6 +115,40 @@ const handleDelete = async () => {
         error.message || "회원 탈퇴에 실패했습니다."
       );
     }
+  }
+};
+
+const handleChangePassword = async () => {
+  if (newPassword.value !== confirmPassword.value) {
+    notificationStore.show("오류", "새 비밀번호가 일치하지 않습니다.");
+    return;
+  }
+   if (!newPassword.value || !currentPassword.value) {
+    notificationStore.show("오류", "모든 비밀번호 필드를 입력해주세요.");
+    return;
+  }
+  
+  const passwordRegex =
+    /^(?=.*[A-Za-z])(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]).{8,}$/;
+  if (!passwordRegex.test(newPassword.value)) {
+    notificationStore.show("오류", "새 비밀번호는 8자 이상이며, 영어와 특수문자를 포함해야 합니다.");
+    return;
+  }
+
+  try {
+    await changeMyPassword({
+      currentPassword: currentPassword.value,
+      newPassword: newPassword.value,
+    });
+    notificationStore.show("성공", "비밀번호가 성공적으로 변경되었습니다.");
+    // 필드 초기화 및 폼 숨기기
+    currentPassword.value = "";
+    newPassword.value = "";
+    confirmPassword.value = "";
+    showPasswordChange.value = false;
+  } catch (error: any) {
+    console.error("Failed to change password:", error);
+    notificationStore.show("오류", error.message || "비밀번호 변경에 실패했습니다.");
   }
 };
 </script>
@@ -181,6 +227,8 @@ const handleDelete = async () => {
         </div>
       </div>
 
+    </form>
+
       <div class="pt-6 flex flex-col gap-3">
         <div class="flex gap-3">
           <button
@@ -197,22 +245,51 @@ const handleDelete = async () => {
             저장
           </button>
         </div>
-        <div class="relative py-2">
-          <div class="absolute inset-0 flex items-center">
-            <div class="w-full border-t border-gray-200"></div>
-          </div>
-          <div class="relative flex justify-center text-xs">
-            <span class="bg-white px-2 text-gray-400">또는</span>
-          </div>
-        </div>
-        <button
-          type="button"
-          @click="handleDelete"
-          class="w-full py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-all font-semibold"
-        >
-          회원 탈퇴
-        </button>
       </div>
-    </form>
+
+      <div class="space-y-4 pt-4">
+        <button v-if="!showPasswordChange" @click="showPasswordChange = true" type="button" class="w-full py-2.5 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-all font-semibold">
+          비밀번호 변경하기
+        </button>
+        <div v-else class="space-y-4 p-4 border rounded-lg bg-gray-50">
+           <h3 class="text-lg font-bold text-center text-gray-800 mb-4">비밀번호 변경</h3>
+           <div class="space-y-2">
+              <label for="current-password" class="text-sm font-medium text-gray-700">현재 비밀번호</label>
+              <input id="current-password" type="password" v-model="currentPassword" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500" required />
+           </div>
+           <div class="space-y-2">
+              <label for="new-password" class="text-sm font-medium text-gray-700">새 비밀번호</label>
+              <input id="new-password" type="password" v-model="newPassword" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500" required />
+           </div>
+           <div class="space-y-2">
+              <label for="confirm-password" class="text-sm font-medium text-gray-700">새 비밀번호 확인</label>
+              <input id="confirm-password" type="password" v-model="confirmPassword" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500" required />
+           </div>
+           <div class="flex gap-2 pt-2">
+             <button @click="showPasswordChange = false" type="button" class="w-full py-2.5 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-all font-medium">
+                취소
+             </button>
+             <button @click="handleChangePassword" type="button" class="w-full py-2.5 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-all font-medium">
+                비밀번호 변경
+             </button>
+           </div>
+        </div>
+      </div>
+
+      <div class="relative py-4">
+        <div class="absolute inset-0 flex items-center">
+          <div class="w-full border-t border-gray-200"></div>
+        </div>
+        <div class="relative flex justify-center text-xs">
+          <span class="bg-white px-2 text-gray-400">또는</span>
+        </div>
+      </div>
+      <button
+        type="button"
+        @click="handleDelete"
+        class="w-full py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-all font-semibold"
+      >
+        회원 탈퇴
+      </button>
   </Modal>
 </template>

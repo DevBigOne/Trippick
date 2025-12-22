@@ -25,6 +25,8 @@ export const API_ENDPOINTS = {
   "VERIFY_EMAIL": "/api/auth/verify-email",
   // prettier-ignore
   "UPDATE_MY_PROFILE": "/api/users/me",
+  // prettier-ignore
+  "CHANGE_MY_PASSWORD": "/api/users/me/password",
   //파일 업로드 추가
   FILE_UPLOAD: "/api/files/upload",
 };
@@ -44,6 +46,11 @@ export interface UserSignUpDto {
 export interface UserLoginDto {
   username: string;
   password: string;
+}
+
+export interface ChangePasswordDto {
+  currentPassword: string;
+  newPassword: string;
 }
 
 export interface JwtAuthenticationResponse {
@@ -181,6 +188,36 @@ export async function updateMyProfile(
   if (!response.ok) {
     const errorText = await response.text();
     throw new Error(errorText || "프로필 업데이트에 실패했습니다.");
+  }
+
+  return response.text();
+}
+
+/**
+ * 내 비밀번호 변경
+ */
+export async function changeMyPassword(
+  passwordData: ChangePasswordDto
+): Promise<string> {
+  const userStore = useUserStore();
+  const token = userStore.token;
+
+  if (!token) {
+    throw new Error("인증 토큰이 없습니다. 로그인이 필요합니다.");
+  }
+
+  const response = await fetch(API_ENDPOINTS.CHANGE_MY_PASSWORD, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(passwordData),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(errorText || "비밀번호 변경에 실패했습니다.");
   }
 
   return response.text();

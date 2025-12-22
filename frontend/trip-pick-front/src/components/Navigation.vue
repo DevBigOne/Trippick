@@ -90,7 +90,7 @@ const handleLogout = () => {
             <span class="hidden sm:inline">{{ item.label }}</span>
           </button>
 
-          <div v-if="isLoggedIn && currentUser" class="relative">
+          <div v-if="isLoggedIn && currentUser" class="relative inline-block">
             <button
               @click="toggleDropdown"
               class="flex items-center gap-2 px-4 py-2 rounded-lg transition-all border"
@@ -106,7 +106,7 @@ const handleLogout = () => {
 
             <div
               v-if="isDropdownOpen"
-              class="absolute right-0 mt-2 w-56 bg-white rounded-md shadow-lg py-1 z-[100] border border-gray-200"
+              class="absolute right-0 bg-white rounded-md shadow-lg py-1 z-[100] border border-gray-200 min-w-max"
             >
               <a
                 href="#"
