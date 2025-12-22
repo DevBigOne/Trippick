@@ -182,7 +182,10 @@ watch(() => props.isOpen, (newVal) => {
                           </div>
                       </div>
                       <div>
-                          <div class="font-semibold text-gray-800">{{ member.nickname }}</div>
+                          <div class="flex items-center gap-2">
+                            <div class="font-semibold text-gray-800">{{ member.nickname }}</div>
+                            <span v-if="member.status === 'PENDING'" class="text-[10px] bg-orange-100 text-orange-600 px-1.5 py-0.5 rounded font-bold">대기 중</span>
+                          </div>
                           <div class="text-xs text-gray-500 uppercase">{{ member.role }}</div>
                       </div>
                   </div>

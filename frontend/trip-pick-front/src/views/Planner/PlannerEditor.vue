@@ -264,13 +264,12 @@ const connectSocket = () => {
       }
     });
 
-    // 멤버 삭제 알림 구독
+    // 멤버 초대 거절/수락 알림 구독 (멤버 목록 갱신)
     if (userStore.currentUser) {
-      stompClient.subscribe(`/sub/user/${userStore.currentUser.id}/kicked`, (message: any) => {
-        const receivedData = JSON.parse(message.body);
-        if (receivedData.planId == planId) { // 현재 보고 있는 플랜에서 강퇴된 경우
-          confirm(`'${receivedData.planTitle}' 계획에서 삭제되셨습니다. 확인을 누르면 내 플래너 목록으로 이동합니다.`);
-          router.push('/planner'); // 확인/취소 무관하게 리다이렉트
+      stompClient.subscribe(`/sub/user/${userStore.currentUser.id}/notifications`, (message: any) => {
+        const data = JSON.parse(message.body);
+        if (data.type === 'INVITATION_REJECT' || data.type === 'INVITATION_ACCEPT') {
+          fetchMembers();
         }
       });
     }

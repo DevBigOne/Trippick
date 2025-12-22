@@ -83,7 +83,24 @@ public class PlanMemberService {
         if (!"ACCEPTED".equals(status) && !"REJECTED".equals(status)) {
             throw new IllegalArgumentException("잘못된 요청 상태입니다.");
         }
+        
+        // 1. 상태 업데이트
         planMemberMapper.updateStatus(memberId, status);
+
+        // 2. 소유자에게 알림 전송 (수락/거절 모두)
+        PlanMember member = planMemberMapper.findById(memberId);
+        if (member != null) {
+            com.trippick.model.TravelPlan plan = planMemberMapper.findPlanById(member.getPlanId());
+            if (plan != null) {
+                String type = "ACCEPTED".equals(status) ? "INVITATION_ACCEPT" : "INVITATION_REJECT";
+                String message = "ACCEPTED".equals(status) 
+                    ? "'" + plan.getTitle() + "' 계획 초대가 수락되었습니다!"
+                    : "'" + plan.getTitle() + "' 계획 초대가 거절되었습니다.";
+                
+                messagingTemplate.convertAndSend("/sub/user/" + plan.getUserId() + "/notifications", 
+                    Map.of("type", type, "message", message));
+            }
+        }
     }
 
     @Transactional

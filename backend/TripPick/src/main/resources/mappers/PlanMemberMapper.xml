@@ -57,12 +57,16 @@
             u.profile_image as profileImage
         FROM plan_members pm
         JOIN users u ON pm.user_id = u.id
-        WHERE pm.plan_id = #{planId} AND pm.role != 'OWNER')
+        WHERE pm.plan_id = #{planId} AND pm.role != 'OWNER' AND pm.status != 'REJECTED')
     </select>
 
     <select id="findByPlanIdAndUserId" resultType="com.trippick.model.PlanMember">
         SELECT * FROM plan_members 
         WHERE plan_id = #{planId} AND user_id = #{userId}
+    </select>
+
+    <select id="findById" resultType="com.trippick.model.PlanMember">
+        SELECT * FROM plan_members WHERE id = #{id}
     </select>
 
     <delete id="deleteMember">

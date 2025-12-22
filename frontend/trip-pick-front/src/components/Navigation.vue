@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Map, Users, Home, User, LogOut, Bell } from "lucide-vue-next";
 import { ref, computed } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { useUserStore } from "@/stores/user";
 import { storeToRefs } from "pinia";
 import { useNotificationStore } from "@/stores/notification";
@@ -18,7 +18,14 @@ const { currentUser, isLoggedIn } = storeToRefs(userStore);
 const { unreadCount } = storeToRefs(notificationStore);
 
 const route = useRoute();
+const router = useRouter();
 const currentPage = computed(() => route.name as string);
+
+const handleInvitationUpdate = () => {
+  if (route.path === '/planner') {
+    router.go(0);
+  }
+};
 
 const navItems = computed(() => {
   const baseItems = [
@@ -169,6 +176,7 @@ const handleLogout = () => {
     <InvitationListModal
       :isOpen="isInvitesModalOpen"
       @close="isInvitesModalOpen = false"
+      @updated="handleInvitationUpdate"
     />
   </nav>
 </template>

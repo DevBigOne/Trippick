@@ -31,6 +31,8 @@ public interface PlanMemberMapper {
     // 멤버 삭제 (나가기)
     void deleteMember(@Param("planId") Long planId, @Param("userId") Long userId);
 
+    PlanMember findById(Long id);
+
     // 플랜 기본 정보 조회 (권한 체크용)
     com.trippick.model.TravelPlan findPlanById(Long planId);
 }
