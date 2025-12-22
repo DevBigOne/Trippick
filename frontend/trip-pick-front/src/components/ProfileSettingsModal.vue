@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
+import { useRouter } from "vue-router";
 import { useUserStore } from "@/stores/user";
 import { useNotificationStore } from "@/stores/notification";
 import Modal from "./Modal.vue";
 import { User, Upload } from "lucide-vue-next";
-import { updateMyProfile, uploadFile } from "@/utils/api";
+import { updateMyProfile, uploadFile, deleteMyAccount } from "@/utils/api";
 
 const props = defineProps({
   isOpen: {
@@ -17,6 +18,7 @@ const emit = defineEmits(["close", "profile-updated"]);
 
 const userStore = useUserStore();
 const notificationStore = useNotificationStore();
+const router = useRouter();
 
 const nickname = ref("");
 const profileImage = ref("");
@@ -81,6 +83,27 @@ const handleSave = async () => {
 
 const handleClose = () => {
   emit("close");
+};
+
+const handleDelete = async () => {
+  const confirmed = confirm(
+    "정말로 회원 탈퇴를 하시겠습니까? 이 작업은 되돌릴 수 없습니다."
+  );
+  if (confirmed) {
+    try {
+      await deleteMyAccount();
+      notificationStore.show("성공", "회원 탈퇴가 완료되었습니다. 이용해주셔서 감사합니다.");
+      userStore.logout();
+      emit("close");
+      router.push("/");
+    } catch (error: any) {
+      console.error("Failed to delete account:", error);
+      notificationStore.show(
+        "오류",
+        error.message || "회원 탈퇴에 실패했습니다."
+      );
+    }
+  }
 };
 </script>
 
@@ -158,19 +181,36 @@ const handleClose = () => {
         </div>
       </div>
 
-      <div class="pt-4 flex gap-3">
+      <div class="pt-6 flex flex-col gap-3">
+        <div class="flex gap-3">
+          <button
+            type="button"
+            @click="handleClose"
+            class="w-full py-2.5 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-all font-semibold"
+          >
+            취소
+          </button>
+          <button
+            type="submit"
+            class="w-full py-2.5 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-lg hover:from-blue-600 hover:to-purple-700 transition-all font-semibold shadow-md hover:shadow-lg"
+          >
+            저장
+          </button>
+        </div>
+        <div class="relative py-2">
+          <div class="absolute inset-0 flex items-center">
+            <div class="w-full border-t border-gray-200"></div>
+          </div>
+          <div class="relative flex justify-center text-xs">
+            <span class="bg-white px-2 text-gray-400">또는</span>
+          </div>
+        </div>
         <button
           type="button"
-          @click="handleClose"
-          class="w-full py-2 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300 transition-all font-medium"
+          @click="handleDelete"
+          class="w-full py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-all font-semibold"
         >
-          취소
-        </button>
-        <button
-          type="submit"
-          class="w-full py-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-md hover:from-blue-600 hover:to-purple-700 transition-all font-medium"
-        >
-          저장
+          회원 탈퇴
         </button>
       </div>
     </form>

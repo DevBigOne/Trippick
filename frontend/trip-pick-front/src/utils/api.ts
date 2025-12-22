@@ -185,6 +185,33 @@ export async function updateMyProfile(
 
   return response.text();
 }
+
+/**
+ * 회원 탈퇴
+ */
+export async function deleteMyAccount(): Promise<string> {
+  const userStore = useUserStore();
+  const token = userStore.token;
+
+  if (!token) {
+    throw new Error("인증 토큰이 없습니다. 로그인이 필요합니다.");
+  }
+
+  const response = await fetch(API_ENDPOINTS.UPDATE_MY_PROFILE, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(errorText || "회원 탈퇴에 실패했습니다.");
+  }
+
+  return response.text();
+}
+
 /**
  * 파일 업로드
  */
