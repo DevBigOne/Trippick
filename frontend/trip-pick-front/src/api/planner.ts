@@ -78,12 +78,18 @@ const respondInvitation = (
   return local.post(`/invitations/${memberId}/respond`, { status });
 };
 
+// 인기 여행 계획 Top 5 조회 (Hot Plans)
+const getHotPlans = () => {
+  return local.get("/plans/hot");
+};
+
 export {
   createTravelPlan,
   updateTravelPlan,
   getTravelPlanDetail,
   listMyPlans,
   getPublicPlans,
+  getHotPlans,
   forkTravelPlan,
   deleteTravelPlan,
   increaseViewCount,

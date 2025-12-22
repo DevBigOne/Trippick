@@ -24,6 +24,13 @@ public interface AttractionMapper {
 	// 공공데이터 Upsert
 	void upsertAttraction(TourApiResponse.Item item);
 
+	// 통계 관련
+	long selectTotalPlansCount();
+
+	long selectTotalPlanPlacesCount();
+
+	String selectTopRegion();
+
 	// 시도 정보 저장
 	void upsertSido(TourApiResponse.Item item);
 

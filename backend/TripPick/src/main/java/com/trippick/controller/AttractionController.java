@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.trippick.dto.request.AttractionSearchRequest;
 import com.trippick.dto.response.AttractionResponse;
+import com.trippick.dto.response.AttractionStatsResponse;
 import com.trippick.dto.response.ContentTypeResponse;
 import com.trippick.dto.response.GugunResponse;
 import com.trippick.dto.response.SidoResponse;
@@ -36,11 +37,16 @@ public class AttractionController {
 
 	private final AttractionService attractionService;
 
-	@Operation(summary = "인기 명소 Top 10 조회", description = "여행 계획에 가장 많이 포함된 인기 관광지를 조회합니다.")
+	@Operation(summary = "인기 명소 Top 10 조회", description = "여행 계획에 가장 많이 포함된 관광지 10곳을 조회합니다.")
 	@GetMapping("/hot")
 	public ResponseEntity<List<HotPlaceResponse>> getHotPlaces() {
-		List<HotPlaceResponse> places = attractionService.getHotPlaces();
-		return ResponseEntity.ok(places);
+		return ResponseEntity.ok(attractionService.getHotPlaces());
+	}
+
+	@Operation(summary = "서비스 실시간 통계 조회", description = "총 여행 계획 수, 등록된 장소 수, 인기 지역을 조회합니다.")
+	@GetMapping("/stats")
+	public ResponseEntity<AttractionStatsResponse> getStats() {
+		return ResponseEntity.ok(attractionService.getStats());
 	}
 
 	@Operation(summary = "관광지 검색", description = "시도, 구군, 타입, 키워드를 기준으로 관광지를 검색합니다.")

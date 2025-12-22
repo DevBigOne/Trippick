@@ -121,4 +121,26 @@
 		ORDER BY visitCount DESC, a.title ASC
 		LIMIT 10
 	</select>
+
+
+	<!-- 통계: 총 여행 계획 수 -->
+	<select id="selectTotalPlansCount" resultType="long">
+		SELECT COUNT(*) FROM travel_plans
+	</select>
+
+	<!-- 통계: 계획에 포함된 총 장소 수 -->
+	<select id="selectTotalPlanPlacesCount" resultType="long">
+		SELECT COUNT(*) FROM plan_places
+	</select>
+
+	<!-- 통계: 가장 많이 방문한 지역 (시도) -->
+	<select id="selectTopRegion" resultType="string">
+		SELECT s.sido_name
+		FROM plan_places pp
+		JOIN attractions a ON pp.attraction_id = a.no
+		JOIN sidos s ON a.sido_code = s.sido_code
+		GROUP BY s.sido_code
+		ORDER BY COUNT(*) DESC
+		LIMIT 1
+	</select>
 </mapper>

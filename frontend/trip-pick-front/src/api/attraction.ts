@@ -22,4 +22,9 @@ function listAttractions(param: any) {
   return local.get("/attractions", { params: param });
 }
 
-export { listSidos, listGuguns, listContentTypes, listAttractions };
+// 인기 명소 Top 10 조회 (Hot Places)
+function getHotPlaces() {
+  return local.get("/attractions/hot");
+}
+
+export { listSidos, listGuguns, listContentTypes, listAttractions, getHotPlaces };

@@ -30,6 +30,15 @@ public class AttractionService {
 		return attractionMapper.selectHotPlaces();
 	}
 
+	public com.trippick.dto.response.AttractionStatsResponse getStats() {
+		return com.trippick.dto.response.AttractionStatsResponse.builder()
+				.totalPlans(attractionMapper.selectTotalPlansCount())
+				.totalPlaces(attractionMapper.selectTotalPlanPlacesCount())
+				.topRegion(attractionMapper.selectTopRegion())
+				.lastUpdated(java.time.LocalDateTime.now())
+				.build();
+	}
+
 	// 유효성 검사
 	private void validateRequest(AttractionSearchRequest request) {
 		String keyword = request.getKeyword();
