@@ -23,6 +23,9 @@ public interface UserService {
     // 내 정보 수정
     void updateUserProfile(Long id, UserUpdateDto userUpdateDto);
 
+    // 내 비밀번호 변경
+    void changeUserPassword(Long id, com.trippick.dto.ChangePasswordDto changePasswordDto);
+
     // 회원 탈퇴
     void deleteUserAccount(Long id);
 

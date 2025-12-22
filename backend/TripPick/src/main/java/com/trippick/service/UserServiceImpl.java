@@ -165,6 +165,26 @@ public class UserServiceImpl implements UserService, UserDetailsService {
 
 	@Override
 	@Transactional
+	public void changeUserPassword(Long id, com.trippick.dto.ChangePasswordDto changePasswordDto) {
+		try {
+			User user = userMapper.findById(id).orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+
+			// 1. 현재 비밀번호 확인
+			if (!passwordEncoder.matches(changePasswordDto.getCurrentPassword(), user.getPassword())) {
+				throw new IllegalArgumentException("현재 비밀번호가 일치하지 않습니다.");
+			}
+
+			// 2. 새 비밀번호 암호화 및 업데이트
+			String encodedNewPassword = passwordEncoder.encode(changePasswordDto.getNewPassword());
+			userMapper.updatePassword(id, encodedNewPassword);
+
+		} catch (SQLException e) {
+			throw new RuntimeException("비밀번호 변경 중 데이터베이스 오류 발생", e);
+		}
+	}
+
+	@Override
+	@Transactional
 	public void deleteUserAccount(Long id) {
 		try {
 			if (userMapper.findById(id).isEmpty()) {

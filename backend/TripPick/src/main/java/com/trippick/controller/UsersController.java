@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 import com.trippick.dto.UserDto;
 import com.trippick.dto.UserUpdateDto;
+import com.trippick.dto.ChangePasswordDto;
 import com.trippick.service.UserService;
 
 @RestController
@@ -66,6 +67,24 @@ public class UsersController {
 
         userService.updateUserProfile(loggedInUser.getId(), userUpdateDto);
         return ResponseEntity.ok("success");
+    }
+
+    /**
+     * [PUT] /api/users/me/password - 내 비밀번호 변경 (JWT 인증 필요)
+     */
+    @PutMapping("/me/password")
+    public ResponseEntity<?> changeMyPassword(@RequestBody ChangePasswordDto changePasswordDto) {
+        UserDto loggedInUser = getLoggedInUser();
+        if (loggedInUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("로그인이 필요합니다.");
+        }
+
+        try {
+            userService.changeUserPassword(loggedInUser.getId(), changePasswordDto);
+            return ResponseEntity.ok("비밀번호가 성공적으로 변경되었습니다.");
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
     }
 
     /**
