@@ -24,6 +24,10 @@ export const API_ENDPOINTS = {
   // prettier-ignore
   "VERIFY_EMAIL": "/api/auth/verify-email",
   // prettier-ignore
+  "CHECK_USERNAME": "/api/auth/check-username",
+  // prettier-ignore
+  "CHECK_NICKNAME": "/api/auth/check-nickname",
+  // prettier-ignore
   "UPDATE_MY_PROFILE": "/api/users/me",
   // prettier-ignore
   "CHANGE_MY_PASSWORD": "/api/users/me/password",
@@ -361,6 +365,30 @@ export async function verifyEmail(
   }
 
   return response.text();
+}
+
+/**
+ * 아이디(username) 중복 확인
+ */
+export async function checkUsernameAvailability(
+  username: string
+): Promise<Response> {
+  const response = await fetch(
+    `${API_ENDPOINTS.CHECK_USERNAME}?username=${username}`
+  );
+  return response;
+}
+
+/**
+ * 닉네임(nickname) 중복 확인
+ */
+export async function checkNicknameAvailability(
+  nickname: string
+): Promise<Response> {
+  const response = await fetch(
+    `${API_ENDPOINTS.CHECK_NICKNAME}?nickname=${nickname}`
+  );
+  return response;
 }
 
 /**

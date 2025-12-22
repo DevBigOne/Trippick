@@ -11,6 +11,8 @@ import {
   resetPassword,
   sendVerificationCode,
   verifyEmail,
+  checkUsernameAvailability,
+  checkNicknameAvailability,
   type UserSignUpDto,
   type UserLoginDto,
   type ResetPasswordRequestDto,
@@ -51,6 +53,14 @@ const verificationCode = ref("");
 const isEmailVerified = ref(false);
 const emailSent = ref(false);
 
+// 중복 확인 상태
+type Status = "idle" | "checking" | "available" | "taken";
+const usernameStatus = ref<Status>("idle");
+const nicknameStatus = ref<Status>("idle");
+const usernameMessage = ref("");
+const nicknameMessage = ref("");
+
+
 // Find ID form
 const findIdEmail = ref("");
 const foundId = ref("");
@@ -59,6 +69,61 @@ const foundId = ref("");
 const findPwEmail = ref("");
 const findPwId = ref("");
 const resetSuccess = ref(false);
+
+let usernameTimeout: number;
+const handleUsernameInput = () => {
+  usernameStatus.value = "checking";
+  usernameMessage.value = "아이디 중복 확인 중...";
+  clearTimeout(usernameTimeout);
+  usernameTimeout = setTimeout(async () => {
+    if (!signupId.value) {
+      usernameStatus.value = "idle";
+      usernameMessage.value = "";
+      return;
+    }
+    try {
+      const response = await checkUsernameAvailability(signupId.value);
+      if (response.ok) {
+        usernameStatus.value = "available";
+        usernameMessage.value = "사용 가능한 아이디입니다.";
+      } else {
+        usernameStatus.value = "taken";
+        usernameMessage.value = "이미 사용 중인 아이디입니다.";
+      }
+    } catch {
+      usernameStatus.value = "idle";
+      usernameMessage.value = "확인 중 오류가 발생했습니다.";
+    }
+  }, 500);
+};
+
+let nicknameTimeout: number;
+const handleNicknameInput = () => {
+  nicknameStatus.value = "checking";
+  nicknameMessage.value = "닉네임 중복 확인 중...";
+  clearTimeout(nicknameTimeout);
+  nicknameTimeout = setTimeout(async () => {
+    if (!signupUsername.value) {
+      nicknameStatus.value = "idle";
+      nicknameMessage.value = "";
+      return;
+    }
+    try {
+      const response = await checkNicknameAvailability(signupUsername.value);
+      if (response.ok) {
+        nicknameStatus.value = "available";
+        nicknameMessage.value = "사용 가능한 닉네임입니다.";
+      } else {
+        nicknameStatus.value = "taken";
+        nicknameMessage.value = "이미 사용 중인 닉네임입니다.";
+      }
+    } catch {
+      nicknameStatus.value = "idle";
+      nicknameMessage.value = "확인 중 오류가 발생했습니다.";
+    }
+  }, 500);
+};
+
 
 const handleLogin = async () => {
   const loginData: UserLoginDto = {
@@ -215,6 +280,10 @@ const resetForms = () => {
   isEmailVerified.value = false;
   emailSent.value = false;
   verificationCode.value = "";
+  usernameStatus.value = "idle";
+  usernameMessage.value = "";
+  nicknameStatus.value = "idle";
+  nicknameMessage.value = "";
 };
 
 const handleClose = () => {
@@ -345,10 +414,12 @@ const handleClose = () => {
               type="text"
               placeholder="아이디를 입력하세요"
               v-model="signupId"
+              @input="handleUsernameInput"
               class="w-full pl-10 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
               required
             />
           </div>
+          <div v-if="usernameMessage" class="text-xs mt-1" :class="{'text-green-600': usernameStatus === 'available', 'text-red-600': usernameStatus === 'taken'}">{{ usernameMessage }}</div>
         </div>
 
         <div class="space-y-2">
@@ -364,10 +435,12 @@ const handleClose = () => {
               type="text"
               placeholder="닉네임을 입력하세요"
               v-model="signupUsername"
+              @input="handleNicknameInput"
               class="w-full pl-10 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
               required
             />
           </div>
+           <div v-if="nicknameMessage" class="text-xs mt-1" :class="{'text-green-600': nicknameStatus === 'available', 'text-red-600': nicknameStatus === 'taken'}">{{ nicknameMessage }}</div>
         </div>
 
         <div class="space-y-2">
@@ -483,7 +556,7 @@ const handleClose = () => {
 
         <button
           type="submit"
-          :disabled="isLoading"
+          :disabled="isLoading || usernameStatus !== 'available' || nicknameStatus !== 'available' || !isEmailVerified"
           class="w-full py-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-md hover:from-blue-600 hover:to-purple-700 transition-all font-medium disabled:opacity-50"
         >
           회원가입

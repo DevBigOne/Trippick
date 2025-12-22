@@ -9,9 +9,11 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.trippick.config.JwtTokenProvider;
@@ -45,6 +47,30 @@ public class AuthController {
 					.body("회원가입 성공적으로 완료되었습니다.");
 		} catch (IllegalArgumentException e) {
 			return ResponseEntity.badRequest().body(e.getMessage());
+		}
+	}
+
+	/**
+	 * 아이디(username) 중복 확인
+	 */
+	@GetMapping("/check-username")
+	public ResponseEntity<?> checkUsername(@RequestParam String username) {
+		if (userService.isUsernameAvailable(username)) {
+			return ResponseEntity.ok().build();
+		} else {
+			return ResponseEntity.status(HttpStatus.CONFLICT).build();
+		}
+	}
+
+	/**
+	 * 닉네임(nickname) 중복 확인
+	 */
+	@GetMapping("/check-nickname")
+	public ResponseEntity<?> checkNickname(@RequestParam String nickname) {
+		if (userService.isNicknameAvailable(nickname)) {
+			return ResponseEntity.ok().build();
+		} else {
+			return ResponseEntity.status(HttpStatus.CONFLICT).build();
 		}
 	}
 

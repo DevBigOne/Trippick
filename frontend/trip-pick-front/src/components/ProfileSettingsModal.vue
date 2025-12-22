@@ -5,7 +5,7 @@ import { useUserStore } from "@/stores/user";
 import { useNotificationStore } from "@/stores/notification";
 import Modal from "./Modal.vue";
 import { User, Upload } from "lucide-vue-next";
-import { updateMyProfile, uploadFile, deleteMyAccount, changeMyPassword } from "@/utils/api";
+import { updateMyProfile, uploadFile, deleteMyAccount, changeMyPassword, checkNicknameAvailability } from "@/utils/api";
 
 const props = defineProps({
   isOpen: {
@@ -31,6 +31,11 @@ const currentPassword = ref("");
 const newPassword = ref("");
 const confirmPassword = ref("");
 
+// 닉네임 중복 확인 상태
+type Status = "idle" | "checking" | "available" | "taken";
+const nicknameStatus = ref<Status>("idle");
+const nicknameMessage = ref("");
+
 
 // Watch for the modal opening and pre-fill the form with current user data
 watch(
@@ -41,14 +46,49 @@ watch(
       profileImage.value = userStore.currentUser?.profileImage || "";
       selectedFile.value = null;
       previewUrl.value = userStore.currentUser?.profileImage || "";
-      // 모달 열릴 때 비밀번호 필드 초기화
+      // 모달 열릴 때 비밀번호 및 닉네임 확인 필드 초기화
       showPasswordChange.value = false;
       currentPassword.value = "";
       newPassword.value = "";
       confirmPassword.value = "";
+      nicknameStatus.value = "idle";
+      nicknameMessage.value = "";
     }
   }
 );
+
+let nicknameTimeout: number;
+const handleNicknameInput = () => {
+    nicknameStatus.value = "checking";
+    nicknameMessage.value = "닉네임 중복 확인 중...";
+    clearTimeout(nicknameTimeout);
+    nicknameTimeout = setTimeout(async () => {
+        if (!nickname.value) {
+            nicknameStatus.value = "taken";
+            nicknameMessage.value = "닉네임을 입력해주세요.";
+            return;
+        }
+        if (nickname.value === userStore.currentUser?.nickname) {
+            nicknameStatus.value = "idle";
+            nicknameMessage.value = "";
+            return;
+        }
+        try {
+            const response = await checkNicknameAvailability(nickname.value);
+            if (response.ok) {
+                nicknameStatus.value = "available";
+                nicknameMessage.value = "사용 가능한 닉네임입니다.";
+            } else {
+                nicknameStatus.value = "taken";
+                nicknameMessage.value = "이미 사용 중인 닉네임입니다.";
+            }
+        } catch {
+            nicknameStatus.value = "idle";
+            nicknameMessage.value = "확인 중 오류가 발생했습니다.";
+        }
+    }, 500);
+};
+
 // 파일 선택 핸들러 추가
 const handleFileChange = (event: Event) => {
   const target = event.target as HTMLInputElement;
@@ -180,10 +220,12 @@ const handleChangePassword = async () => {
             type="text"
             placeholder="새 닉네임을 입력하세요"
             v-model="nickname"
+            @input="handleNicknameInput"
             class="w-full pl-10 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
             required
           />
         </div>
+        <div v-if="nicknameMessage" class="text-xs mt-1" :class="{'text-green-600': nicknameStatus === 'available', 'text-red-600': nicknameStatus === 'taken'}">{{ nicknameMessage }}</div>
       </div>
 
       <div class="space-y-2">
@@ -238,7 +280,8 @@ const handleChangePassword = async () => {
           </button>
           <button
             type="submit"
-            class="w-full py-2.5 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-lg hover:from-blue-600 hover:to-purple-700 transition-all font-semibold shadow-md hover:shadow-lg"
+            :disabled="nicknameStatus === 'taken' || nicknameStatus === 'checking'"
+            class="w-full py-2.5 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-lg hover:from-blue-600 hover:to-purple-700 transition-all font-semibold shadow-md hover:shadow-lg disabled:opacity-50"
           >
             저장
           </button>

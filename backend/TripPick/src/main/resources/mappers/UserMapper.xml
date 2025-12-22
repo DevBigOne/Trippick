@@ -28,6 +28,16 @@
 		WHERE username = #{username}
 	</select>
 
+	<select id="findByNickname" parameterType="string"
+		resultType="com.trippick.model.User">
+		SELECT id, username, nickname, email, password,
+		email_verified,
+		profile_image, status, created_at, updated_at,
+		last_login_at
+		FROM users
+		WHERE nickname = #{nickname}
+	</select>
+
 	<select id="findByEmail" parameterType="string"
 		resultType="com.trippick.model.User">
 		SELECT id, username, nickname, email, password,

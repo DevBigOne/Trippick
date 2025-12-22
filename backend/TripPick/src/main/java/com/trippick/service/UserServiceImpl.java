@@ -260,6 +260,24 @@ public class UserServiceImpl implements UserService, UserDetailsService {
 		}
 	}
 
+	@Override
+	public boolean isUsernameAvailable(String username) {
+		try {
+			return userMapper.findByUsername(username).isEmpty();
+		} catch (SQLException e) {
+			throw new RuntimeException("아이디 중복 확인 중 데이터베이스 오류 발생", e);
+		}
+	}
+
+	@Override
+	public boolean isNicknameAvailable(String nickname) {
+		try {
+			return userMapper.findByNickname(nickname).isEmpty();
+		} catch (SQLException e) {
+			throw new RuntimeException("닉네임 중복 확인 중 데이터베이스 오류 발생", e);
+		}
+	}
+
 	private String generateVerificationCode() {
 		java.util.Random random = new java.util.Random();
 		int code = 100000 + random.nextInt(900000);

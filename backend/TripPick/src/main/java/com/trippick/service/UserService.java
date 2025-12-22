@@ -40,4 +40,10 @@ public interface UserService {
 
     // 이메일 인증 완료 여부 확인
     boolean verifyEmail(EmailVerificationRequest requestDto);
+
+    // 아이디(username) 사용 가능 여부 확인
+    boolean isUsernameAvailable(String username);
+
+    // 닉네임(nickname) 사용 가능 여부 확인
+    boolean isNicknameAvailable(String nickname);
 }

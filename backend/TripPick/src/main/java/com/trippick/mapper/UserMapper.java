@@ -20,6 +20,9 @@ public interface UserMapper {
      // 이메일로 사용자 조회
      Optional<User> findByEmail(String email) throws SQLException;
 
+     // 닉네임으로 사용자 조회
+     Optional<User> findByNickname(String nickname) throws SQLException;
+
      // ID로 사용자 조회
      Optional<User> findById(Long id) throws SQLException;
 
