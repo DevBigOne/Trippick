@@ -14,13 +14,13 @@ WITH RECURSIVE seq AS (
     UNION ALL
     SELECT n + 1 FROM seq WHERE n < 1000
 )
-SELECT 
+SELECT
     n, -- id 명시
     FLOOR(1 + RAND() * 300), -- user_id
     CONCAT(
-        CASE FLOOR(RAND() * 4) 
-            WHEN 0 THEN '[봄] ' WHEN 1 THEN '[여름] ' WHEN 2 THEN '[가을] ' ELSE '[겨울] ' 
-        END, 
+        CASE FLOOR(RAND() * 4)
+            WHEN 0 THEN '[봄] ' WHEN 1 THEN '[여름] ' WHEN 2 THEN '[가을] ' ELSE '[겨울] '
+        END,
         CASE FLOOR(RAND() * 5)
             WHEN 0 THEN '제주도 ' WHEN 1 THEN '부산 ' WHEN 2 THEN '강릉 ' WHEN 3 THEN '서울 ' ELSE '전국 '
         END,
@@ -35,10 +35,10 @@ SELECT
     '2024-01-03', -- 2박 3일 가정
     FLOOR(10 + RAND() * 90) * 10000,
     -- 태그 생성 (tags.ts 기반 랜덤 조합)
-    CAST(CONCAT('["', 
+    CAST(CONCAT('["',
         CASE FLOOR(RAND() * 5)
             WHEN 0 THEN '제주' WHEN 1 THEN '부산' WHEN 2 THEN '강릉' WHEN 3 THEN '서울' ELSE '여수'
-        END, 
+        END,
         '","',
         CASE FLOOR(RAND() * 5)
             WHEN 0 THEN '힐링' WHEN 1 THEN '맛집투어' WHEN 2 THEN '액티비티' WHEN 3 THEN '호캉스' ELSE '가족여행'
@@ -58,7 +58,7 @@ FROM seq;
 
 -- 3. Plan Days 생성 (각 플랜당 3일차 생성)
 INSERT INTO plan_days (plan_id, day_number, date, title)
-SELECT 
+SELECT
     tp.id,
     d.day_num,
     DATE_ADD(tp.start_date, INTERVAL (d.day_num - 1) DAY),
@@ -71,7 +71,7 @@ CROSS JOIN (
 -- 4. Plan Places 생성 (각 Day당 3개 장소 랜덤 배치)
 -- MySQL 8.0 호환: ROW_NUMBER()를 사용하여 랜덤하게 attraction을 매핑 (OFFSET 오류 해결)
 INSERT INTO plan_places (plan_id, attraction_id, day_number, order_index, memo, cost, tags)
-SELECT 
+SELECT
     pd.plan_id,
     attr.no,
     pd.day_number,
@@ -89,10 +89,10 @@ CROSS JOIN (
     SELECT 0 AS seq UNION ALL SELECT 1 UNION ALL SELECT 2
 ) idx
 JOIN (
-    -- Attraction 테이블에서 랜덤하게 10,000개만 뽑아서 순번 매김 (ROW_NUMBER 사용)
-    -- 이를 통해 존재하지 않는 ID 참조 오류 방지 및 랜덤성 확보
-    SELECT no, ROW_NUMBER() OVER (ORDER BY RAND()) as rn 
-    FROM attractions 
-    LIMIT 10000
-) attr ON attr.rn = ((pd.plan_id * 10 + pd.day_number * 3 + idx.seq) % 10000) + 1
+    -- Attraction 테이블에서 40,000개만 뽑아서 순번 매김
+    -- ORDER BY RAND()가 Window Function에서 오류를 유발하므로 no 기준으로 정렬
+    SELECT no, ROW_NUMBER() OVER (ORDER BY no) as rn
+    FROM attractions
+    LIMIT 40000
+) attr ON attr.rn = ((pd.plan_id * 10 + pd.day_number * 3 + idx.seq) % 40000) + 1
 WHERE pd.plan_id <= 1000;
