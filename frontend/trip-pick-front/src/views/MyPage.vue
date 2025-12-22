@@ -81,27 +81,23 @@ const currentUser = computed(() => userStore.currentUser);
             </div>
           </div>
 
-          <div class="flex-1 text-center sm:text-left sm:mt-16">
-            <div
-              class="bg-white rounded-lg p-4 shadow-md inline-block w-full sm:w-auto"
-            >
+          <div class="flex-1 text-center sm:text-left sm:mt-20">
+            <div class="w-full sm:w-auto">
               <h1 class="text-3xl font-bold mb-2">
-                {{ currentUser?.username }}
+                {{ currentUser?.nickname }}
+                <span class="text-lg font-normal text-gray-500 ml-1">({{ currentUser?.username }})</span>
               </h1>
-              <p class="text-gray-600 mb-3">
-                {{ currentUser?.email }}
-              </p>
-              <!-- 아래는 배지 시스템 도입 시 적용 예정-->
+              <!-- 이메일 제거됨 -->
               <div class="flex flex-wrap gap-2 justify-center sm:justify-start">
 
               </div>
             </div>
           </div>
 
-          <div class="sm:mt-16">
+          <div class="sm:mt-20">
             <button
               @click="isProfileModalOpen = true"
-              class="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-10 px-4 py-2 gap-2 shadow-sm hover:shadow-md"
+              class="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border border-input bg-white/50 backdrop-blur-sm hover:bg-accent hover:text-accent-foreground h-10 px-4 py-2 gap-2 shadow-sm hover:shadow-md"
             >
               <Settings class="w-4 h-4" />
               프로필 설정

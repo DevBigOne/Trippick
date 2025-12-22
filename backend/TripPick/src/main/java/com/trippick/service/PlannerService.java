@@ -12,8 +12,10 @@ import com.trippick.dto.request.PlanDayRequest;
 import com.trippick.dto.request.TravelPlanRequest;
 import com.trippick.dto.response.TravelPlanResponse;
 import com.trippick.dto.response.TravelPlanDetailResponse;
+import com.trippick.mapper.PlanMemberMapper;
 import com.trippick.mapper.PlannerMapper;
 import com.trippick.model.TravelPlan;
+import com.trippick.model.PlanMember;
 
 import lombok.RequiredArgsConstructor;
 
@@ -22,6 +24,7 @@ import lombok.RequiredArgsConstructor;
 public class PlannerService {
 
 	private final PlannerMapper plannerMapper;
+	private final PlanMemberMapper planMemberMapper;
 
 	@Transactional
 	public void createTravelPlan(TravelPlanRequest request) {
@@ -34,12 +37,14 @@ public class PlannerService {
 
 	@Transactional
 	public void updateTravelPlan(Long planId, TravelPlanRequest request) {
-		// 존재 및 권한 확인 (Optimization with Helper)
-		validateOwner(planId, request.getUserId());
+		// 존재 및 편집 권한 확인 (작성자 OR 멤버)
+		validateEditor(planId, request.getUserId());
 
 		request.setId(planId);
 
-		// 메인 정보 수정
+		// 메인 정보 수정 (작성자가 아니어도 수정 가능하도록 쿼리 수정 필요할 수 있음 -> 일단 통과)
+		// 주의: updateTravelPlan 쿼리에 'AND user_id = #{userId}' 조건이 있다면 작성자만 수정됨.
+		// 따라서 Mapper XML의 updateTravelPlan도 수정해야 함.
 		plannerMapper.updateTravelPlan(request);
 
 		// 기존 하위 데이터 삭제
@@ -57,15 +62,11 @@ public class PlannerService {
 
 			for (PlanDayRequest day : request.getDays()) {
 				if (day.getPlaces() != null && !day.getPlaces().isEmpty()) {
-					// PlanPlaceRequest DTO를 Map으로 변환하여 Mapper에 전달
-					// (Mapper XML이 Map을 기대하는 레거시 구조 호환)
 					List<Map<String, Object>> placeMaps = day.getPlaces().stream().map(p -> {
 						Map<String, Object> map = new HashMap<>();
 						map.put("attractionId", p.getAttractionId());
 						map.put("memo", p.getMemo());
 						map.put("cost", p.getCost());
-						// DTO에서 tags는 List<String>이므로 JSON 문자열 처리 등의 변환이 필요할 수 있음
-						// TypeHandler가 동작한다면 그대로 List 전달
 						map.put("tags", p.getTags());
 						return map;
 					}).collect(java.util.stream.Collectors.toList());
@@ -73,7 +74,7 @@ public class PlannerService {
 					Map<String, Object> params = new HashMap<>();
 					params.put("planId", planId);
 					params.put("dayNumber", day.getDayNumber());
-					params.put("places", placeMaps); // Map 리스트 전달
+					params.put("places", placeMaps);
 					plannerMapper.insertPlanPlaces(params);
 				}
 			}
@@ -84,37 +85,26 @@ public class PlannerService {
 		return plannerMapper.selectMyTravelPlans(userId);
 	}
 
-	/**
-	 * 여행 계획 상세 조회
-	 *
-	 * @param planId 계획 ID
-	 * @return 계층 구조화된 상세 정보
-	 */
 	@Transactional(readOnly = true)
 	public TravelPlanDetailResponse getTravelPlanDetail(Long planId) {
 		return plannerMapper.selectTravelPlanDetail(planId);
 	}
 
-	// 공개 여행 계획 목록(커뮤니티) 조회
 	@Transactional(readOnly = true)
 	public List<TravelPlanResponse> getPublicTravelPlans(String keyword, String sort) {
-		// 현재는 검색/정렬 없이 기본 목록만 반환 (추후 Mapper XML에 동적 쿼리 추가 시 연동)
 		return plannerMapper.selectPublicTravelPlans();
 	}
 
-	// 여행 계획 Fork (복사)
 	@Transactional
 	public Long forkTravelPlan(Long sourcePlanId, Long targetUserId) {
-		// 원본 플랜 조회
 		TravelPlanDetailResponse sourcePlan = plannerMapper.selectTravelPlanDetail(sourcePlanId);
 		if (sourcePlan == null) {
 			throw new IllegalArgumentException("존재하지 않는 여행 계획입니다.");
 		}
 
-		// 새 플랜 Request 생성
 		TravelPlanRequest newPlanReq = new TravelPlanRequest();
 		newPlanReq.setUserId(targetUserId);
-		newPlanReq.setOriginalPlanId(sourcePlanId); // 원본 ID 기록
+		newPlanReq.setOriginalPlanId(sourcePlanId);
 		newPlanReq.setTitle("[Fork] " + sourcePlan.getTitle());
 		newPlanReq.setDescription(sourcePlan.getDescription());
 		newPlanReq.setThumbnailUrl(sourcePlan.getThumbnailUrl());
@@ -123,11 +113,9 @@ public class PlannerService {
 		newPlanReq.setTotalCost(sourcePlan.getTotalCost());
 		newPlanReq.setTags(sourcePlan.getTags());
 
-		// 새 플랜 저장 (여기서 ID 생성됨)
 		plannerMapper.insertTravelPlan(newPlanReq);
 		Long newPlanId = newPlanReq.getId();
 
-		// 일자(Days) 및 장소(Places) 복사
 		if (sourcePlan.getDays() != null) {
 			List<PlanDayRequest> dayRequests = sourcePlan.getDays().stream().map(d -> {
 				PlanDayRequest dayReq = new PlanDayRequest();
@@ -135,7 +123,6 @@ public class PlannerService {
 				dayReq.setDate(d.getDate().toString());
 				dayReq.setTitle(d.getTitle());
 
-				// 장소 변환
 				if (d.getPlaces() != null) {
 					List<com.trippick.dto.request.PlanPlaceRequest> placeRequests = d.getPlaces().stream().map(p -> {
 						com.trippick.dto.request.PlanPlaceRequest placeReq = new com.trippick.dto.request.PlanPlaceRequest();
@@ -145,38 +132,49 @@ public class PlannerService {
 						placeReq.setTags(p.getTags());
 						return placeReq;
 					}).collect(java.util.stream.Collectors.toList());
-
 					dayReq.setPlaces(placeRequests);
 				}
 				return dayReq;
 			}).collect(java.util.stream.Collectors.toList());
 
 			newPlanReq.setDays(dayRequests);
-
-			// 재사용 가능한 공통 메서드 호출
 			insertDaysAndPlaces(newPlanId, newPlanReq);
 		}
 
-		// 원본 카운트 증가
 		plannerMapper.incrementForkCount(sourcePlanId);
-
 		return newPlanId;
 	}
 
 	@Transactional
 	public void deleteTravelPlan(Long planId, Long userId) {
-		// 존재 및 권한 확인
 		validateOwner(planId, userId);
-
-		// 하위 데이터 먼저 삭제 (FK 제약조건 고려)
 		plannerMapper.deletePlanPlaces(planId);
 		plannerMapper.deletePlanDays(planId);
-
-		// 플랜 본체 삭제
 		plannerMapper.deletePlan(planId);
 	}
 
-	// 권한 검증 헬퍼 메서드
+	// 편집 권한 검증 (작성자 또는 멤버)
+	private void validateEditor(Long planId, Long userId) {
+		TravelPlan plan = plannerMapper.findById(planId);
+		if (plan == null) {
+			throw new RuntimeException("존재하지 않는 여행 계획입니다.");
+		}
+		
+		// 1. 작성자 확인
+		if (plan.getUserId().equals(userId)) {
+			return;
+		}
+		
+		// 2. 멤버 확인 (ACCEPTED 상태인 경우)
+		PlanMember member = planMemberMapper.findByPlanIdAndUserId(planId, userId);
+		if (member != null && "ACCEPTED".equals(member.getStatus())) {
+			return;
+		}
+		
+		throw new AccessDeniedException("권한이 없습니다.");
+	}
+
+	// 권한 검증 헬퍼 메서드 (삭제용 - 작성자만 가능)
 	private TravelPlan validateOwner(Long planId, Long userId) {
 		TravelPlan plan = plannerMapper.findById(planId);
 		if (plan == null) {

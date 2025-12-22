@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
-import { Plus, MapPin, Edit, Trash2, FileText } from "lucide-vue-next";
+import { Plus, MapPin, Edit, Trash2, FileText, LogOut } from "lucide-vue-next";
 import Modal from "../../components/Modal.vue";
 import type { TravelPlan } from "../../types/planner";
-import { listMyPlans, deleteTravelPlan } from "@/api/planner";
+import { listMyPlans, deleteTravelPlan, leaveTravelPlan } from "@/api/planner";
+import { useUserStore } from "@/stores/user";
 
 const router = useRouter();
+const userStore = useUserStore();
 
 const emit = defineEmits<{
   createNew: [];
@@ -14,6 +16,7 @@ const emit = defineEmits<{
 
 const deleteConfirmId = ref<string | null>(null);
 const isDeleting = ref(false);
+const deleteActionType = ref<"DELETE" | "LEAVE">("DELETE"); // 삭제 유형
 
 const myPlans = ref<TravelPlan[]>([]);
 
@@ -21,7 +24,7 @@ const myPlans = ref<TravelPlan[]>([]);
 const fetchMyPlans = async () => {
   try {
     const { data } = await listMyPlans();
-    console.log("내 여행 계획 로드 성공:", data);
+    // API 응답에 userId가 포함되어 있어야 함
     myPlans.value = data;
   } catch (error) {
     console.error("내 여행 계획 로드 실패:", error);
@@ -33,19 +36,33 @@ onMounted(() => {
   fetchMyPlans();
 });
 
+const confirmDelete = (plan: any) => {
+  deleteConfirmId.value = plan.id;
+  // 내가 작성자면 DELETE, 아니면 LEAVE
+  if (plan.userId === userStore.currentUser?.id) {
+    deleteActionType.value = "DELETE";
+  } else {
+    deleteActionType.value = "LEAVE";
+  }
+};
 
-
-const handleDelete = async (planId: string) => {
-  if (isDeleting.value) return;
+const handleDelete = async () => {
+  if (isDeleting.value || !deleteConfirmId.value) return;
   isDeleting.value = true;
+  
   try {
-    await deleteTravelPlan(planId);
-    console.log("삭제 성공:", planId);
-    myPlans.value = myPlans.value.filter((p) => p.id !== planId);
+    if (deleteActionType.value === "DELETE") {
+      await deleteTravelPlan(deleteConfirmId.value);
+    } else {
+      await leaveTravelPlan(deleteConfirmId.value);
+    }
+    
+    // 목록 갱신
+    myPlans.value = myPlans.value.filter((p) => p.id !== deleteConfirmId.value);
     deleteConfirmId.value = null;
   } catch (error) {
-    console.error("삭제 실패:", error);
-    alert("삭제 중 오류가 발생했습니다.");
+    console.error("처리 실패:", error);
+    alert("오류가 발생했습니다.");
   } finally {
     isDeleting.value = false;
   }
@@ -152,18 +169,30 @@ const handleSelectPlan = (planId: string) => {
                 편집
               </button>
               <button
-                @click.stop="deleteConfirmId = plan.id || null"
+                @click.stop="plan.id && confirmDelete(plan)"
                 class="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border border-input bg-white/90 backdrop-blur-sm hover:bg-red-50 hover:text-red-600 hover:border-red-300 h-9 px-3"
               >
-                <Trash2 class="w-4 h-4 mr-2" />
-                삭제
+                <Trash2 v-if="plan.userId === userStore.currentUser?.id" class="w-4 h-4 mr-2" />
+                <LogOut v-else class="w-4 h-4 mr-2" />
+                {{ plan.userId === userStore.currentUser?.id ? '삭제' : '나가기' }}
               </button>
             </div>
           </div>
 
           <div class="p-6 pb-3">
-            <h3 class="text-lg font-semibold line-clamp-1 mb-1">
-              {{ plan.title }}
+            <h3 class="text-lg font-bold line-clamp-1 mb-1 flex items-center gap-2 h-8">
+              <!-- Shared Badge -->
+              <span v-if="plan.userId !== userStore.currentUser?.id" class="flex-shrink-0 inline-flex items-center justify-center rounded-md bg-purple-100 px-2.5 py-1 text-xs font-black text-purple-700 uppercase tracking-wider">
+                Shared
+              </span>
+              <!-- Fork Badge -->
+              <span v-else-if="plan.title.startsWith('[Fork]')" class="flex-shrink-0 inline-flex items-center justify-center rounded-md bg-blue-100 px-2.5 py-1 text-xs font-black text-blue-700 uppercase tracking-wider">
+                Fork
+              </span>
+              <!-- Title -->
+              <span class="truncate align-middle">
+                {{ plan.title.replace(/^\[Fork\]\s*/, '') }}
+              </span>
             </h3>
             <p
               v-if="plan.description"
@@ -217,11 +246,11 @@ const handleSelectPlan = (planId: string) => {
       </div>
     </div>
 
-    <!-- 삭제 확인 모달 -->
+    <!-- 삭제/나가기 확인 모달 -->
     <Modal
       :is-open="!!deleteConfirmId"
-      title="여행 계획을 삭제하시겠습니까?"
-      description="이 작업은 되돌릴 수 없습니다. 계획에 포함된 모든 장소와 정보가 영구적으로 삭제됩니다."
+      :title="deleteActionType === 'DELETE' ? '여행 계획을 삭제하시겠습니까?' : '여행 계획에서 나가시겠습니까?'"
+      :description="deleteActionType === 'DELETE' ? '이 작업은 되돌릴 수 없습니다. 계획에 포함된 모든 장소와 정보가 영구적으로 삭제됩니다.' : '목록에서 삭제되며, 다시 초대를 받아야 참여할 수 있습니다.'"
       @close="deleteConfirmId = null"
     >
       <div class="flex justify-end gap-3 mt-6">
@@ -232,12 +261,12 @@ const handleSelectPlan = (planId: string) => {
           취소
         </button>
         <button
-          @click="deleteConfirmId && handleDelete(deleteConfirmId)"
+          @click="handleDelete"
           :disabled="isDeleting"
           class="px-4 py-2 bg-red-600 text-white rounded-md text-sm font-medium hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
         >
           <span v-if="isDeleting" class="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin"></span>
-          {{ isDeleting ? '삭제 중...' : '삭제' }}
+          {{ isDeleting ? '처리 중...' : (deleteActionType === 'DELETE' ? '삭제' : '나가기') }}
         </button>
       </div>
     </Modal>

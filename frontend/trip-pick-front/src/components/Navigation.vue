@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { Map, Users, Home, User, LogOut } from "lucide-vue-next";
+import { Map, Users, Home, User, LogOut, Bell } from "lucide-vue-next";
 import { ref, computed } from "vue";
 import { useRoute } from "vue-router";
 import { useUserStore } from "@/stores/user";
 import { storeToRefs } from "pinia";
+import { useNotificationStore } from "@/stores/notification";
+import InvitationListModal from "./planner/InvitationListModal.vue";
 
 const emit = defineEmits<{
   (e: "navigate", page: string): void;
@@ -11,7 +13,9 @@ const emit = defineEmits<{
 }>();
 
 const userStore = useUserStore();
+const notificationStore = useNotificationStore();
 const { currentUser, isLoggedIn } = storeToRefs(userStore);
+const { unreadCount } = storeToRefs(notificationStore);
 
 const route = useRoute();
 const currentPage = computed(() => route.name as string);
@@ -23,7 +27,6 @@ const navItems = computed(() => {
   ];
 
   if (isLoggedIn.value) {
-    // '홈'과 '커뮤니티' 사이에 '여행 플래너' 삽입
     baseItems.splice(1, 0, { id: "planner", label: "여행 플래너", icon: Map });
   }
 
@@ -31,15 +34,20 @@ const navItems = computed(() => {
 });
 
 const isDropdownOpen = ref(false);
+const isInvitesModalOpen = ref(false);
 
 const toggleDropdown = () => {
   isDropdownOpen.value = !isDropdownOpen.value;
 };
 
+const openNotifications = () => {
+  isInvitesModalOpen.value = true;
+  notificationStore.resetUnread();
+};
+
 const handleLogout = () => {
   userStore.logout();
   isDropdownOpen.value = false;
-  // Optional: redirect to home page after logout
   emit("navigate", "home");
 };
 </script>
@@ -100,7 +108,6 @@ const handleLogout = () => {
               v-if="isDropdownOpen"
               class="absolute right-0 mt-2 w-56 bg-white rounded-md shadow-lg py-1 z-[100] border border-gray-200"
             >
-              <!-- User info header removed -->
               <a
                 href="#"
                 @click.prevent="
@@ -123,6 +130,30 @@ const handleLogout = () => {
             </div>
           </div>
 
+          <!-- 알림 버튼 -->
+          <button
+            v-if="isLoggedIn"
+            @click="openNotifications"
+            class="p-2 rounded-lg transition-all relative group"
+            :class="unreadCount > 0 ? 'text-purple-600 bg-purple-50' : 'text-gray-600 hover:bg-gray-100'"
+            title="알림"
+          >
+            <!-- 알림 있을 때 흔들림 효과 -->
+            <Bell 
+              class="w-5 h-5 transition-transform" 
+              :class="{ 'animate-bounce': unreadCount > 0 }"
+            />
+            
+            <!-- 미확인 알림 배지 (더 눈에 띄게 수정) -->
+            <span 
+              v-if="unreadCount > 0" 
+              class="absolute top-1 right-1 flex h-3 w-3"
+            >
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-3 w-3 bg-red-500 border-2 border-white"></span>
+            </span>
+          </button>
+
           <button
             v-else
             @click="$emit('myPageClick')"
@@ -134,5 +165,10 @@ const handleLogout = () => {
         </div>
       </div>
     </div>
+
+    <InvitationListModal
+      :isOpen="isInvitesModalOpen"
+      @close="isInvitesModalOpen = false"
+    />
   </nav>
 </template>

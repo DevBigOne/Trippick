@@ -38,6 +38,33 @@ const deleteTravelPlan = (planId: string) => {
   return local.delete(`/plans/${planId}`);
 };
 
+// 여행 계획 나가기 (멤버)
+const leaveTravelPlan = (planId: string) => {
+  return local.delete(`/plans/${planId}/members/me`);
+};
+
+// --- 협업 멤버 관련 ---
+
+// 사용자 검색 (아이디로)
+const searchUserByUsername = (username: string) => {
+  return local.get(`/users/search?username=${username}`);
+};
+
+// 멤버 초대
+const inviteMember = (planId: string, userId: string) => {
+  return local.post(`/plans/${planId}/invite/${userId}`);
+};
+
+// 내 초대 목록 조회
+const getMyInvitations = () => {
+  return local.get("/invitations/me");
+};
+
+// 초대 응답 (수락/거절)
+const respondInvitation = (memberId: string, status: "ACCEPTED" | "REJECTED") => {
+  return local.post(`/invitations/${memberId}/respond`, { status });
+};
+
 export {
   createTravelPlan,
   updateTravelPlan,
@@ -46,4 +73,9 @@ export {
   getPublicPlans,
   forkTravelPlan,
   deleteTravelPlan,
+  leaveTravelPlan, // 추가됨
+  searchUserByUsername,
+  inviteMember,
+  getMyInvitations,
+  respondInvitation,
 };

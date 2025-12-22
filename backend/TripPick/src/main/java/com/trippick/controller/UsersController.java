@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import com.trippick.dto.UserDto;
 import com.trippick.dto.UserUpdateDto;
@@ -79,6 +80,19 @@ public class UsersController {
 
         userService.deleteUserAccount(loggedInUser.getId());
         return ResponseEntity.ok("success");
+    }
+
+    /**
+     * [GET] /api/users/search - 사용자 아이디로 검색 (초대용)
+     */
+    @GetMapping("/search")
+    public ResponseEntity<?> searchUser(@RequestParam String username) {
+        try {
+            UserDto user = userService.getUserProfileByUsername(username);
+            return ResponseEntity.ok(user);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("해당 아이디를 가진 사용자를 찾을 수 없습니다.");
+        }
     }
 
 }
