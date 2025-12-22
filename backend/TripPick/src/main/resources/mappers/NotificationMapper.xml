@@ -25,6 +25,7 @@
         LEFT JOIN users u ON n.sender_id = u.id
         WHERE n.receiver_id = #{receiverId}
         ORDER BY n.created_at DESC
+        LIMIT #{limit} OFFSET #{offset}
     </select>
 
     <update id="markAsRead">

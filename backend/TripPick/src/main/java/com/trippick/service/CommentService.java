@@ -24,21 +24,41 @@ public class CommentService {
     @Transactional
     public void createComment(Long planId, Long userId, PlanCommentRequest request) {
         try {
+            Long parentId = request.getParentId();
+            Long notificationReceiverId = null; // 알림 받을 사람 ID
+
+            if (parentId != null) {
+                // 부모 댓글 조회
+                PlanComment parent = commentMapper.findById(parentId)
+                        .orElseThrow(() -> new IllegalArgumentException("삭제된 댓글에는 답글을 달 수 없습니다."));
+
+                // 1. 대댓글의 대댓글인 경우 (Depth 제한: 최대 2단계)
+                // 부모가 이미 대댓글(parentId가 있음)이라면, 최상위 부모를 parentId로 설정
+                if (parent.getParentId() != null) {
+                    parentId = parent.getParentId();
+                    // 알림은 '내가 답글을 달려고 했던 그 사람(중간 댓글 작성자)'에게 가야 함
+                    notificationReceiverId = parent.getUserId();
+                } else {
+                    // 일반 대댓글인 경우, 부모 댓글 작성자에게 알림
+                    notificationReceiverId = parent.getUserId();
+                }
+            }
+
             PlanComment comment = PlanComment.builder()
                     .planId(planId)
                     .userId(userId)
                     .content(request.getContent())
-                    .parentId(request.getParentId())
+                    .parentId(parentId)
                     .build();
 
             commentMapper.insertComment(comment);
 
-            // 알림 처리
+            // 2. 알림 전송 로직
             TravelPlan plan = plannerMapper.findById(planId);
             if (plan == null) return;
 
-            if (request.getParentId() == null) {
-                // 일반 댓글: 계획 소유자에게 알림 (본인이 단 경우 제외)
+            if (comment.getParentId() == null) {
+                // Case A: 일반 댓글 -> 계획 소유자에게 알림 (본인 제외)
                 if (!plan.getUserId().equals(userId)) {
                     notificationService.sendNotification(
                         plan.getUserId(), 
@@ -50,19 +70,17 @@ public class CommentService {
                     );
                 }
             } else {
-                // 대댓글: 부모 댓글 작성자에게 알림 (본인이 단 경우 제외)
-                commentMapper.findById(request.getParentId()).ifPresent(parentComment -> {
-                    if (!parentComment.getUserId().equals(userId)) {
-                        notificationService.sendNotification(
-                            parentComment.getUserId(), 
-                            userId, 
-                            "REPLY", 
-                            "내 댓글에 새로운 답글이 달렸습니다.", 
-                            "/plans/" + planId, 
-                            planId
-                        );
-                    }
-                });
+                // Case B: 답글 -> 원댓글 작성자(혹은 언급된 대상)에게 알림 (본인 제외)
+                if (notificationReceiverId != null && !notificationReceiverId.equals(userId)) {
+                    notificationService.sendNotification(
+                        notificationReceiverId, 
+                        userId, 
+                        "REPLY", 
+                        "내 댓글에 새로운 답글이 달렸습니다.", 
+                        "/plans/" + planId, 
+                        planId
+                    );
+                }
             }
         } catch (SQLException e) {
             throw new RuntimeException("댓글 작성 실패", e);
@@ -112,7 +130,7 @@ public class CommentService {
                             comment.getUserId(), 
                             userId, 
                             "LIKE", 
-                            "내 댓글에 좋아요가 달렸습니다.", 
+                            "회원님의 댓글을 좋아합니다.", 
                             "/plans/" + comment.getPlanId(), 
                             comment.getPlanId()
                         );

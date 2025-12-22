@@ -49,9 +49,10 @@ public class NotificationService {
         }
     }
 
-    public List<NotificationResponse> getNotifications(Long userId) {
+    public List<NotificationResponse> getNotifications(Long userId, int page, int size) {
         try {
-            return notificationMapper.findByReceiverId(userId);
+            int offset = (page - 1) * size;
+            return notificationMapper.findByReceiverId(userId, size, offset);
         } catch (SQLException e) {
             throw new RuntimeException("알림 조회 실패", e);
         }

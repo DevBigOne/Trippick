@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { ref, onMounted, nextTick } from "vue";
 import { 
   MessageCircle, 
   Send, 
@@ -7,8 +7,7 @@ import {
   Trash2, 
   Reply, 
   Loader2, 
-  User as UserIcon,
-  MoreVertical
+  User as UserIcon
 } from "lucide-vue-next";
 import { getComments, createComment, deleteComment, toggleCommentLike } from "../../api/comment";
 import { useUserStore } from "../../stores/user";
@@ -49,7 +48,9 @@ const handleCreateComment = async (parentId: number | null = null) => {
   }
 
   try {
+    // parentId가 있으면 그것을 보냄 (백엔드에서 2depth 제한 로직 처리)
     await createComment(props.planId, content, parentId);
+    
     if (parentId) {
       replyInputs.value[parentId] = "";
       activeReplyId.value = null;
@@ -89,14 +90,24 @@ const handleToggleLike = async (commentId: number) => {
   }
 };
 
-const toggleReplyInput = (commentId: number) => {
-  if (activeReplyId.value === commentId) {
+const toggleReplyInput = async (commentId: number, mentionNickname?: string) => {
+  if (activeReplyId.value === commentId && !mentionNickname) {
     activeReplyId.value = null;
   } else {
     activeReplyId.value = commentId;
-    if (!replyInputs.value[commentId]) {
+    if (mentionNickname) {
+      // 이미 @멘션이 있는지 확인 후 추가
+      const currentInput = replyInputs.value[commentId] || "";
+      if (!currentInput.includes(`@${mentionNickname}`)) {
+        replyInputs.value[commentId] = `@${mentionNickname} ` + currentInput;
+      }
+    } else if (!replyInputs.value[commentId]) {
       replyInputs.value[commentId] = "";
     }
+    
+    await nextTick();
+    const inputEl = document.getElementById(`reply-input-${commentId}`);
+    if (inputEl) inputEl.focus();
   }
 };
 
@@ -173,7 +184,6 @@ onMounted(() => {
                   <span class="font-bold text-gray-900">{{ comment.nickname }}</span>
                   <span class="text-xs text-gray-400">{{ formatDate(comment.createdAt) }}</span>
                 </div>
-                <!-- 삭제 버튼 (내 댓글인 경우만) -->
                 <button 
                   v-if="userStore.currentUser?.id === comment.userId"
                   @click="handleDeleteComment(comment.id)"
@@ -206,6 +216,7 @@ onMounted(() => {
               <div v-if="activeReplyId === comment.id" class="mt-4 flex gap-3 animate-in slide-in-from-top-2 duration-200">
                 <div class="flex-1 relative">
                   <input
+                    :id="'reply-input-' + comment.id"
                     v-model="replyInputs[comment.id]"
                     placeholder="답글을 입력하세요..."
                     class="w-full border border-gray-200 rounded-lg py-2 px-4 pr-10 focus:outline-none focus:border-blue-400"
@@ -213,7 +224,7 @@ onMounted(() => {
                   />
                   <button 
                     @click="handleCreateComment(comment.id)"
-                    class="absolute right-2 top-1/2 -translate-y-1/2 text-blue-600"
+                    class="absolute right-2 top-1/2 -translate-y-1/2 text-blue-600 hover:text-blue-800 transition-colors"
                   >
                     <Send class="w-4 h-4" />
                   </button>
@@ -241,15 +252,30 @@ onMounted(() => {
                         <Trash2 class="w-3.5 h-3.5" />
                       </button>
                     </div>
-                    <p class="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap mb-2">{{ reply.content }}</p>
-                    <button 
-                      @click="handleToggleLike(reply.id)"
-                      class="flex items-center gap-1 text-[12px] font-medium transition-colors"
-                      :class="reply.isLiked ? 'text-red-500' : 'text-gray-500 hover:text-red-500'"
-                    >
-                      <Heart class="w-3.5 h-3.5" :class="{ 'fill-current': reply.isLiked }" />
-                      <span>{{ reply.likeCount }}</span>
-                    </button>
+                    <p class="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap mb-2">
+                        <!-- 멘션 강조 -->
+                        <span v-if="reply.content.startsWith('@')" class="text-blue-600 font-bold mr-1">{{ reply.content.split(' ')[0] }}</span>
+                        <span>{{ reply.content.startsWith('@') ? reply.content.substring(reply.content.indexOf(' ') + 1) : reply.content }}</span>
+                    </p>
+                    
+                    <div class="flex items-center gap-3">
+                        <button 
+                          @click="handleToggleLike(reply.id)"
+                          class="flex items-center gap-1 text-[12px] font-medium transition-colors"
+                          :class="reply.isLiked ? 'text-red-500' : 'text-gray-500 hover:text-red-500'"
+                        >
+                          <Heart class="w-3.5 h-3.5" :class="{ 'fill-current': reply.isLiked }" />
+                          <span>{{ reply.likeCount }}</span>
+                        </button>
+                        <!-- 대댓글의 답글 버튼 -->
+                        <button 
+                          @click="toggleReplyInput(comment.id, reply.nickname)"
+                          class="flex items-center gap-1 text-[12px] font-medium text-gray-500 hover:text-blue-600 transition-colors"
+                        >
+                          <Reply class="w-3.5 h-3.5" />
+                          <span>답글</span>
+                        </button>
+                    </div>
                   </div>
                 </div>
               </div>

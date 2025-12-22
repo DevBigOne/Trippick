@@ -3,8 +3,8 @@ import { localAxios } from "../utils/http-commons";
 const local = localAxios();
 
 // 내 알림 목록 조회
-export const getNotifications = () => {
-  return local.get("/notifications");
+export const getNotifications = (page = 1, size = 5) => {
+  return local.get(`/notifications?page=${page}&size=${size}`);
 };
 
 // 미확인 알림 수 조회
