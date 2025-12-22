@@ -49,6 +49,9 @@ public interface PlannerMapper {
 	// 공개 여행 계획 목록(커뮤니티) 조회
 	List<TravelPlanResponse> selectPublicTravelPlans();
 
+	// 인기 여행 계획(Hot Plans) 조회
+	List<TravelPlanResponse> selectHotPlans();
+
 	// 사용자 통계 조회 메서드 추가
 	UserDto selectUserStats(Long userId);
 

@@ -136,7 +136,7 @@
 		) AS place_count
 		FROM travel_plans tp
 		LEFT JOIN plan_members pm ON tp.id = pm.plan_id
-		WHERE tp.user_id = #{userId} 
+		WHERE tp.user_id = #{userId}
 		   OR (pm.user_id = #{userId} AND pm.status = 'ACCEPTED')
 		ORDER BY tp.created_at DESC
 	</select>
@@ -180,6 +180,24 @@
 		WHERE tp.status =
 		'PUBLIC'
 		ORDER BY tp.created_at DESC
+	</select>
+
+	<!-- 인기 여행 계획 Top 5 조회 (Hot Plans) -->
+	<select id="selectHotPlans" resultMap="TravelPlanResultMap">
+		SELECT
+		tp.id, tp.user_id AS owner_id, tp.title, tp.description, tp.thumbnail_url,
+		tp.start_date, tp.end_date, tp.total_cost, tp.tags,
+		tp.view_count, tp.like_count, tp.fork_count,
+		tp.created_at, tp.updated_at,
+		u.nickname AS author_name,
+		u.profile_image AS author_profile_image,
+		(SELECT COUNT(*) FROM plan_places pp WHERE pp.plan_id = tp.id) AS place_count,
+		(tp.fork_count * 5 + tp.like_count * 3 + tp.view_count) AS hot_score
+		FROM travel_plans tp
+		JOIN users u ON tp.user_id = u.id
+		WHERE tp.status = 'PUBLIC'
+		ORDER BY hot_score DESC, tp.id DESC
+		LIMIT 5
 	</select>
 
 	<!-- 상세 조회 쿼리 -->
@@ -279,18 +297,18 @@
 			+
 			(SELECT COUNT(*) FROM plan_members WHERE user_id = #{userId} AND status = 'ACCEPTED')
 		) as planCount,
-		
+
 		(SELECT COALESCE(SUM(like_count), 0) FROM travel_plans WHERE user_id = #{userId}) as totalLikes,
-		
+
 		(SELECT COALESCE(SUM(fork_count), 0) FROM travel_plans WHERE user_id = #{userId}) as totalForks,
-		
+
 		(
 			SELECT COALESCE(SUM(days_count), 0)
 			FROM (
 				SELECT DISTINCT tp.id, (SELECT COUNT(*) FROM plan_days pd WHERE pd.plan_id = tp.id) as days_count
 				FROM travel_plans tp
 				LEFT JOIN plan_members pm ON tp.id = pm.plan_id
-				WHERE tp.user_id = #{userId} 
+				WHERE tp.user_id = #{userId}
 				   OR (pm.user_id = #{userId} AND pm.status = 'ACCEPTED')
 			) as unique_plans
 		) as totalTravelDays
