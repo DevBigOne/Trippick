@@ -55,7 +55,7 @@ COMMENT = '구군정보테이블';
 -- -----------------------------------------------------
 -- Table `trip_pick`.`contenttypes` (Preserved from TourAPI)
 -- -----------------------------------------------------
-DROP TABLE IF EXISTS `trip_pick`.`contenttypes` ;
+DROP TABLE IF EXISTS `trip_pick`.`content_types` ;
 
 CREATE TABLE IF NOT EXISTS `trip_pick`.`content_types` (
   `content_type_id` INT NOT NULL COMMENT '콘텐츠타입번호',
@@ -224,6 +224,25 @@ CREATE TABLE IF NOT EXISTS `trip_pick`.`travel_plans` (
     INDEX `idx_original_plan_id` (`original_plan_id`),
     INDEX `idx_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='여행 계획 (Fork 지원)';
+
+
+
+-- -----------------------------------------------------
+-- Table `trip_pick`.`plan_likes`
+-- -----------------------------------------------------
+DROP TABLE IF EXISTS `trip_pick`.`plan_likes` ;
+
+CREATE TABLE IF NOT EXISTS `trip_pick`.`plan_likes` (
+    `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
+    `plan_id` BIGINT NOT NULL,
+    `user_id` BIGINT NOT NULL,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (`plan_id`) REFERENCES `trip_pick`.`travel_plans`(`id`) ON DELETE CASCADE,
+    FOREIGN KEY (`user_id`) REFERENCES `trip_pick`.`users`(`id`) ON DELETE CASCADE,
+    UNIQUE KEY `uk_plan_user` (`plan_id`, `user_id`),
+    INDEX `idx_plan_id` (`plan_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='여행 계획 좋아요 (토글용)';
 
 
 -- -----------------------------------------------------
