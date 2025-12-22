@@ -1,5 +1,7 @@
 package com.trippick.service;
 
+import java.util.List;
+
 import com.trippick.dto.UserDto;
 import com.trippick.dto.UserLoginDto;
 import com.trippick.dto.UserSignUpDto;
@@ -46,4 +48,7 @@ public interface UserService {
 
     // 닉네임(nickname) 사용 가능 여부 확인
     boolean isNicknameAvailable(String nickname);
+
+    // 닉네임으로 사용자 검색 (초대용)
+    List<UserDto> searchUsersByNickname(String nickname);
 }

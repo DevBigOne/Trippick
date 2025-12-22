@@ -326,4 +326,18 @@ public class UserServiceImpl implements UserService, UserDetailsService {
 			throw new RuntimeException("데이터베이스 조회 중 오류 발생", e);
 		}
 	}
+
+	@Override
+	public java.util.List<UserDto> searchUsersByNickname(String nickname) {
+		try {
+			java.util.List<User> users = userMapper.searchByNickname(nickname);
+			return users.stream()
+					.map(user -> UserDto.builder().id(user.getId()).username(user.getUsername())
+							.nickname(user.getNickname()).email(user.getEmail()).profileImage(user.getProfileImage())
+							.build())
+					.collect(java.util.stream.Collectors.toList());
+		} catch (SQLException e) {
+			throw new RuntimeException("사용자 검색 중 데이터베이스 오류 발생", e);
+		}
+	}
 }

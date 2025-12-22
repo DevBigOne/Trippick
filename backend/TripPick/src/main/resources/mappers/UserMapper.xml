@@ -38,6 +38,12 @@
 		WHERE nickname = #{nickname}
 	</select>
 
+	<select id="searchByNickname" parameterType="string" resultType="com.trippick.model.User">
+		SELECT id, username, nickname, email, profile_image
+		FROM users
+		WHERE nickname LIKE CONCAT('%', #{nickname}, '%')
+	</select>
+
 	<select id="findByEmail" parameterType="string"
 		resultType="com.trippick.model.User">
 		SELECT id, username, nickname, email, password,

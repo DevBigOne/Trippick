@@ -2,6 +2,7 @@ package com.trippick.mapper;
 
 import java.sql.SQLException;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import org.apache.ibatis.annotations.Mapper;
@@ -20,8 +21,11 @@ public interface UserMapper {
      // 이메일로 사용자 조회
      Optional<User> findByEmail(String email) throws SQLException;
 
-     // 닉네임으로 사용자 조회
+     // 닉네임으로 사용자 조회 (정확 일치)
      Optional<User> findByNickname(String nickname) throws SQLException;
+
+     // 닉네임으로 사용자 검색 (부분 일치)
+     List<User> searchByNickname(@Param("nickname") String nickname) throws SQLException;
 
      // ID로 사용자 조회
      Optional<User> findById(Long id) throws SQLException;

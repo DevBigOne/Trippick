@@ -60,6 +60,11 @@ const searchUserByUsername = (username: string) => {
   return local.get(`/users/search?username=${username}`);
 };
 
+// 사용자 검색 (닉네임으로)
+const searchUserByNickname = (nickname: string) => {
+  return local.get(`/users/search?nickname=${nickname}`);
+};
+
 // 멤버 초대
 const inviteMember = (planId: string, userId: string) => {
   return local.post(`/plans/${planId}/invite/${userId}`);
@@ -100,6 +105,7 @@ export {
   toggleLike,
   leaveTravelPlan,
   searchUserByUsername,
+  searchUserByNickname,
   inviteMember,
   getMyInvitations,
   respondInvitation,
