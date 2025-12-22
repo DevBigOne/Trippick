@@ -567,9 +567,10 @@ const savePlan = async () => {
     const payload = { ...plan.value };
     // API 호출
     if (isNew) {
-      await createTravelPlan(payload);
+      const response = await createTravelPlan(payload);
+      const newPlanId = response.data.id; // 백엔드 응답에서 새 플랜 ID 추출
       alert("여행 계획이 저장되었습니다.");
-      router.push("/planner");
+      router.replace(`/planner/${newPlanId}`); // 새 플랜 ID로 페이지 리플레이스
     } else if (planId) {
       await updateTravelPlan(planId, payload);
       alert("여행 계획이 수정되었습니다.");
@@ -759,10 +760,10 @@ const handleQuickAdd = (item: any) => {
             />
             <!-- 초대 버튼 -->
             <button
-              v-if="!isNew"
               @click="isInviteModalOpen = true"
-              class="flex-shrink-0 p-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors shadow-sm"
-              title="멤버 초대"
+              :disabled="isNew"
+              class="flex-shrink-0 p-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+              :title="isNew ? '계획을 저장한 후 멤버를 초대할 수 있습니다.' : '멤버 초대'"
             >
               <UserPlus class="w-5 h-5" />
             </button>
