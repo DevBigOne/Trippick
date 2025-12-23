@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Map, Users, Home, User, LogOut, Bell } from "lucide-vue-next";
+import { Map, Users, Home, User, LogOut, Bell, ShieldCheck } from "lucide-vue-next";
 import { ref, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useUserStore } from "@/stores/user";
@@ -36,6 +36,11 @@ const navItems = computed(() => {
 
   if (isLoggedIn.value) {
     baseItems.splice(1, 0, { id: "planner", label: "여행 플래너", icon: Map });
+    
+    // 관리자일 경우 관리자 페이지 추가
+    if (userStore.isAdmin) {
+      baseItems.push({ id: "admin", label: "관리자", icon: ShieldCheck });
+    }
   }
 
   return baseItems;
@@ -61,7 +66,9 @@ const openNotifications = () => {
 const handleLogout = () => {
   userStore.logout();
   isDropdownOpen.value = false;
-  emit("navigate", "home");
+  router.push({ name: 'home' }).then(() => {
+    window.location.reload();
+  });
 };
 </script>
 
@@ -152,13 +159,11 @@ const handleLogout = () => {
             :class="unreadCount > 0 ? 'text-purple-600 bg-purple-50' : 'text-gray-600 hover:bg-gray-100'"
             title="알림"
           >
-            <!-- 알림 있을 때 흔들림 효과 -->
             <Bell 
               class="w-5 h-5 transition-transform" 
               :class="{ 'animate-bounce': unreadCount > 0 }"
             />
             
-            <!-- 미확인 알림 배지 (더 눈에 띄게 수정) -->
             <span 
               v-if="unreadCount > 0" 
               class="absolute top-1 right-1 flex h-3 w-3"

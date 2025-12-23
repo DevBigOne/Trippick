@@ -12,15 +12,15 @@
 			LAST_INSERT_ID()
 		</selectKey>
 		INSERT INTO users (username, nickname, email, password,
-		email_verified, profile_image, status, created_at, updated_at)
+		email_verified, profile_image, status, role, created_at, updated_at)
 		VALUES
 		(#{username}, #{nickname}, #{email}, #{password}, #{emailVerified},
-		#{profileImage}, #{status}, NOW(), NOW())
+		#{profileImage}, #{status}, #{role}, NOW(), NOW())
 	</insert>
 
 	<select id="findByUsername" parameterType="string"
 		resultType="com.trippick.model.User">
-		SELECT id, username, nickname, email, password,
+		SELECT id, username, nickname, email, password, role,
 		email_verified,
 		profile_image, status, created_at, updated_at,
 		last_login_at
@@ -30,7 +30,7 @@
 
 	<select id="findByNickname" parameterType="string"
 		resultType="com.trippick.model.User">
-		SELECT id, username, nickname, email, password,
+		SELECT id, username, nickname, email, password, role,
 		email_verified,
 		profile_image, status, created_at, updated_at,
 		last_login_at
@@ -46,7 +46,7 @@
 
 	<select id="findByEmail" parameterType="string"
 		resultType="com.trippick.model.User">
-		SELECT id, username, nickname, email, password,
+		SELECT id, username, nickname, email, password, role,
 		email_verified,
 		profile_image, status, created_at, updated_at,
 		last_login_at
@@ -56,7 +56,7 @@
 
 	<select id="findById" parameterType="long"
 		resultType="com.trippick.model.User">
-		SELECT id, username, nickname, email, password,
+		SELECT id, username, nickname, email, password, role,
 		email_verified,
 		profile_image, status, created_at, updated_at,
 		last_login_at
@@ -93,7 +93,7 @@
 
 	<select id="findByUsernameAndEmail"
 		resultType="com.trippick.model.User">
-		SELECT id, username, nickname, email, password,
+		SELECT id, username, nickname, email, password, role,
 		email_verified,
 		profile_image, status, created_at, updated_at,
 		last_login_at

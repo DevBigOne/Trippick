@@ -50,7 +50,7 @@ public class UserServiceImpl implements UserService, UserDetailsService {
 
 			// 4. User 객체 생성
 			User user = new User(null, userSignUpDto.getUsername(), userSignUpDto.getNickname(),
-					userSignUpDto.getEmail(), encodedPassword, false, null, "ACTIVE", LocalDateTime.now(),
+					userSignUpDto.getEmail(), encodedPassword, false, null, "ACTIVE", "ROLE_USER", LocalDateTime.now(),
 					LocalDateTime.now(), null);
 
 			// 5. DB 저장
@@ -91,7 +91,7 @@ public class UserServiceImpl implements UserService, UserDetailsService {
 			UserDto stats = plannerMapper.selectUserStats(user.getId());
 
 			return UserDto.builder().id(user.getId()).username(user.getUsername()).email(user.getEmail())
-					.nickname(user.getNickname()).profileImage(user.getProfileImage()).createdAt(user.getCreatedAt())
+					.nickname(user.getNickname()).profileImage(user.getProfileImage()).role(user.getRole()).createdAt(user.getCreatedAt())
 					.planCount(stats != null ? stats.getPlanCount() : 0)
 					.totalLikes(stats != null ? stats.getTotalLikes() : 0)
 					.totalForks(stats != null ? stats.getTotalForks() : 0)
@@ -111,7 +111,7 @@ public class UserServiceImpl implements UserService, UserDetailsService {
 			UserDto stats = plannerMapper.selectUserStats(user.getId());
 
 			return UserDto.builder().id(user.getId()).username(user.getUsername()).email(user.getEmail())
-					.nickname(user.getNickname()).profileImage(user.getProfileImage()).createdAt(user.getCreatedAt())
+					.nickname(user.getNickname()).profileImage(user.getProfileImage()).role(user.getRole()).createdAt(user.getCreatedAt())
 					.planCount(stats != null ? stats.getPlanCount() : 0)
 					.totalLikes(stats != null ? stats.getTotalLikes() : 0)
 					.totalForks(stats != null ? stats.getTotalForks() : 0)
@@ -131,7 +131,7 @@ public class UserServiceImpl implements UserService, UserDetailsService {
 			UserDto stats = plannerMapper.selectUserStats(user.getId());
 
 			return UserDto.builder().id(user.getId()).username(user.getUsername()).email(user.getEmail())
-					.nickname(user.getNickname()).profileImage(user.getProfileImage()).createdAt(user.getCreatedAt())
+					.nickname(user.getNickname()).profileImage(user.getProfileImage()).role(user.getRole()).createdAt(user.getCreatedAt())
 					.planCount(stats != null ? stats.getPlanCount() : 0)
 					.totalLikes(stats != null ? stats.getTotalLikes() : 0)
 					.totalForks(stats != null ? stats.getTotalForks() : 0)
