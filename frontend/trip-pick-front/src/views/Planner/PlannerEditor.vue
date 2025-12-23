@@ -426,38 +426,89 @@ const initDays = () => {
 };
 
 const updateDaysFromDateRange = () => {
+  const currentDays = plan.value.days;
+  const newDays: typeof currentDays = [];
+
   const start = new Date(plan.value.startDate);
   const end = new Date(plan.value.endDate);
   const diffTime = Math.abs(end.getTime() - start.getTime());
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
 
-  const currentCount = plan.value.days.length;
+  for (let i = 0; i < diffDays; i++) {
+    const d = new Date(start);
+    d.setDate(start.getDate() + i);
+    const dateStr = d.toISOString().split("T")[0] || "";
 
-  if (diffDays > currentCount) {
-    for (let i = currentCount; i < diffDays; i++) {
-      plan.value.days.push({
+    const existingDay = currentDays.find(
+      (day) => day.dayNumber === i + 1 || day.date === dateStr
+    );
+
+    if (existingDay) {
+      newDays.push({
+        ...existingDay,
         dayNumber: i + 1,
-        date: calculateDate(plan.value.startDate, i),
-        title: `Day ${i + 1}`,
+        date: dateStr,
+        title: existingDay.title || "", // Fallback
+        places: existingDay.places || [], // Fallback
+      });
+    } else {
+      newDays.push({
+        dayNumber: i + 1,
+        date: dateStr,
+        title: "",
         places: [],
         isCollapsed: false,
       });
     }
-  } else if (diffDays < currentCount) {
-    if (
-      confirm(
-        `기간이 줄어들었습니다. ${
-          currentCount - diffDays
-        }일치의 일정이 삭제됩니다.`
-      )
-    ) {
-      plan.value.days = plan.value.days.slice(0, diffDays);
-    }
   }
 
+  plan.value.days = newDays;
+};
+
+// [Day Reorder Logic]
+const handleDayReorder = () => {
+  const start = new Date(plan.value.startDate);
+
   plan.value.days.forEach((day, index) => {
-    day.date = calculateDate(plan.value.startDate, index);
+    // 순서 기반 일차(Day Number) 재할당
+    day.dayNumber = index + 1;
+
+    // 날짜 재계산
+    const newDate = new Date(start);
+    newDate.setDate(start.getDate() + index);
+    // YYYY-MM-DD 포맷팅
+    const offset = newDate.getTimezoneOffset() * 60000;
+    const dateStr = new Date(newDate.getTime() - offset)
+      .toISOString()
+      .split("T")[0];
+    day.date = dateStr || "";
+
+    // 내부 장소들의 dayNumber 정보도 갱신
+    day.places.forEach((place) => {
+      place.dayNumber = day.dayNumber;
+    });
   });
+
+  // [Focus Re-sync]
+  if (capturedFocusedDay) {
+    const newIdx = plan.value.days.findIndex((d) => d === capturedFocusedDay);
+    if (newIdx !== -1) {
+      currentFocusIndex.value = newIdx;
+      expandedDayIndex.value = newIdx;
+    }
+  }
+  capturedFocusedDay = null; // Reset
+};
+
+let capturedFocusedDay: any = null;
+const handleDragStart = () => {
+  drag.value = true;
+  // 드래그 시작 시점의 포커스된 Day 객체 저장
+  if (currentFocusIndex.value !== null) {
+    capturedFocusedDay = plan.value.days[currentFocusIndex.value];
+  } else {
+    capturedFocusedDay = null;
+  }
 };
 
 const toggleFocus = (dayIndex: number) => {
@@ -823,123 +874,131 @@ const handleQuickAdd = (item: any) => {
         </div>
 
         <!-- 일정 목록 (드래그 가능) -->
-        <div class="space-y-6">
-          <div
-            v-for="(dayPlan, dayIndex) in plan.days"
-            :key="dayIndex"
-            class="bg-white rounded-xl border border-gray-100 shadow-sm p-4 cursor-pointer hover:shadow-md transition-all duration-300"
-            :class="{
-              'ring-2 ring-blue-500 border-transparent':
-                expandedDayIndex === dayIndex,
-            }"
-            @click="toggleFocus(dayIndex)"
-          >
-            <!-- 날짜 헤더 -->
+        <!-- 일정 목록 (드래그 가능) -->
+        <VueDraggable
+          v-model="plan.days"
+          item-key="dayNumber"
+          handle=".day-handle"
+          class="space-y-6"
+          ghost-class="day-ghost"
+          drag-class="day-drag-item"
+          @start="handleDragStart"
+          @end="handleDayReorder"
+        >
+          <template #item="{ element: dayPlan, index: dayIndex }">
             <div
-              class="flex items-center justify-between mb-4 pb-2 border-b border-gray-50"
+              class="bg-white rounded-xl border border-gray-100 shadow-sm p-4 cursor-pointer hover:shadow-md transition-all duration-300"
+              :class="{
+                'ring-2 ring-blue-500 border-transparent':
+                  expandedDayIndex === dayIndex,
+              }"
+              @click="toggleFocus(dayIndex)"
             >
-              <div class="flex items-center gap-3">
-                <span
-                  class="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-sm transition-all duration-300 transform active:scale-95 cursor-pointer"
-                  :class="
-                    currentFocusIndex === dayIndex
-                      ? 'bg-blue-500 text-white shadow-md scale-110'
-                      : 'bg-blue-100 text-blue-600 hover:bg-blue-200'
-                  "
-                  @click.stop="toggleMapFocusOnly(dayIndex)"
-                  title="지도를 이 일정에만 집중하기"
-                  >{{ dayPlan.dayNumber }}</span
-                >
-                <div>
-                  <input
-                    v-model="dayPlan.title"
-                    class="font-bold text-lg bg-transparent border border-transparent rounded-md px-1 -ml-1 hover:bg-gray-100 hover:border-gray-200 focus:bg-white focus:border-blue-300 focus:ring-2 focus:ring-blue-100 focus:outline-none transition-all w-40 text-gray-800 placeholder-gray-300"
-                    placeholder="일정 제목"
-                    @click.stop
-                  />
-                  <div class="flex items-center gap-1">
+              <!-- 날짜 헤더 (드래그 핸들) -->
+              <div
+                class="flex items-center justify-between mb-4 pb-2 border-b border-gray-50 day-handle cursor-grab active:cursor-grabbing"
+              >
+                <div class="flex items-center gap-3">
+                  <span
+                    class="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-sm transition-all duration-300 transform active:scale-95 cursor-pointer"
+                    :class="
+                      currentFocusIndex === dayIndex
+                        ? 'bg-blue-500 text-white shadow-md scale-110'
+                        : 'bg-blue-100 text-blue-600 hover:bg-blue-200'
+                    "
+                    @click.stop="toggleMapFocusOnly(dayIndex)"
+                    title="지도를 이 일정에만 집중하기"
+                    >{{ dayPlan.dayNumber }}</span
+                  >
+                  <div>
                     <input
-                      type="date"
-                      v-model="dayPlan.date"
-                      class="block text-xs font-medium text-gray-400 bg-transparent border border-transparent rounded px-1 -ml-1 hover:bg-gray-100 hover:text-gray-600 focus:bg-white focus:text-gray-800 focus:border-blue-300 focus:ring-1 focus:ring-blue-100 focus:outline-none transition-all cursor-pointer"
-                      @click.stop="(e: any) => e.target.showPicker && e.target.showPicker()"
+                      v-model="dayPlan.title"
+                      class="font-bold text-lg bg-transparent border border-transparent rounded-md px-1 -ml-1 hover:bg-gray-100 hover:border-gray-200 focus:bg-white focus:border-blue-300 focus:ring-2 focus:ring-blue-100 focus:outline-none transition-all w-40 text-gray-800 placeholder-gray-300"
+                      placeholder="일정 제목"
+                      @click.stop
                     />
+                    <div class="flex items-center gap-1">
+                      <input
+                        type="date"
+                        v-model="dayPlan.date"
+                        class="block text-xs font-medium text-gray-400 bg-transparent border border-transparent rounded px-1 -ml-1 hover:bg-gray-100 hover:text-gray-600 focus:bg-white focus:text-gray-800 focus:border-blue-300 focus:ring-1 focus:ring-blue-100 focus:outline-none transition-all cursor-pointer"
+                        @click.stop="(e: any) => e.target.showPicker && e.target.showPicker()"
+                      />
+                    </div>
                   </div>
                 </div>
+                <button
+                  v-if="plan.days.length > 1"
+                  @click.stop="deleteDay(dayIndex)"
+                  class="text-gray-400 hover:text-red-600 hover:bg-red-50 p-1 rounded-md transition-colors"
+                  title="일정 삭제"
+                >
+                  <Trash2 class="w-4 h-4" />
+                </button>
               </div>
-              <button
-                v-if="plan.days.length > 1"
-                @click.stop="deleteDay(dayIndex)"
-                class="text-gray-400 hover:text-red-600 hover:bg-red-50 p-1 rounded-md transition-colors"
-                title="일정 삭제"
-              >
-                <Trash2 class="w-4 h-4" />
-              </button>
-            </div>
 
-            <!-- 장소 목록 (아코디언 본문: expandedDayIndex에 따라 표시) -->
-            <div
-              v-show="
-                expandedDayIndex === null || expandedDayIndex === dayIndex
-              "
-            >
-              <VueDraggable
-                v-model="dayPlan.places"
-                group="places"
-                item-key="id"
-                class="space-y-3"
-                ghost-class="ghost"
-                drag-class="drag-item"
-                @start="drag = true"
-                @end="drag = false"
-              >
-                <template #item="{ element: place, index: placeIdx }">
-                  <PlaceBlock
-                    :place="place"
-                    :index="placeIdx"
-                    @delete="() => deletePlace(dayIndex, place.id)"
-                    @edit="openEditModal(place, dayIndex, placeIdx)"
-                    class="mb-3 last:mb-0 cursor-pointer hover:shadow-md transition-all"
-                    @click.stop="openEditModal(place, dayIndex, placeIdx)"
-                  />
-                </template>
-              </VueDraggable>
-
+              <!-- 장소 목록 (아코디언 본문: expandedDayIndex에 따라 표시) -->
               <div
-                v-if="dayPlan.places.length === 0"
-                class="text-center py-4 text-gray-400 text-xs border border-dashed border-gray-200 rounded-lg"
+                v-show="
+                  expandedDayIndex === null || expandedDayIndex === dayIndex
+                "
               >
-                장소를 추가해보세요
+                <VueDraggable
+                  v-model="dayPlan.places"
+                  group="places"
+                  item-key="id"
+                  class="space-y-3"
+                  ghost-class="ghost"
+                  drag-class="drag-item"
+                  @start="drag = true"
+                  @end="drag = false"
+                >
+                  <template #item="{ element: place, index: placeIdx }">
+                    <PlaceBlock
+                      :place="place"
+                      :index="placeIdx"
+                      @delete="() => deletePlace(dayIndex, place.id)"
+                      @edit="openEditModal(place, dayIndex, placeIdx)"
+                      class="mb-3 last:mb-0 cursor-pointer hover:shadow-md transition-all"
+                      @click.stop="openEditModal(place, dayIndex, placeIdx)"
+                    />
+                  </template>
+                </VueDraggable>
+
+                <div
+                  v-if="dayPlan.places.length === 0"
+                  class="text-center py-4 text-gray-400 text-xs border border-dashed border-gray-200 rounded-lg"
+                >
+                  장소를 추가해보세요
+                </div>
+              </div>
+
+              <!-- 접힌 상태 메시지 -->
+              <div
+                v-show="
+                  expandedDayIndex !== null && expandedDayIndex !== dayIndex
+                "
+                class="py-3 px-4 text-center text-gray-600 bg-gray-50 hover:bg-gray-100 transition-colors text-sm font-semibold flex items-center justify-center gap-2 rounded-lg mt-2 cursor-pointer"
+              >
+                <MapPin class="w-4 h-4 text-blue-500" />
+                <span
+                  >총
+                  <span class="text-blue-600">{{ dayPlan.places.length }}</span
+                  >개 장소</span
+                >
+                <ChevronDown class="w-4 h-4 text-gray-400" />
               </div>
             </div>
+          </template>
+        </VueDraggable>
 
-            <!-- 접힌 상태 메시지 -->
-            <div
-              v-show="
-                expandedDayIndex !== null && expandedDayIndex !== dayIndex
-              "
-              class="py-3 px-4 text-center text-gray-600 bg-gray-50 hover:bg-gray-100 transition-colors text-sm font-semibold flex items-center justify-center gap-2 rounded-lg mt-2 cursor-pointer"
-            >
-              <MapPin class="w-4 h-4 text-blue-500" />
-              <span
-                >총
-                <span class="text-blue-600">{{ dayPlan.places.length }}</span
-                >개 장소</span
-              >
-              <ChevronDown class="w-4 h-4 text-gray-400" />
-            </div>
-          </div>
-
-          <button
-            @click="addDay"
-            class="w-full py-3 border-2 border-dashed border-gray-300 rounded-xl text-gray-400 font-bold hover:border-blue-400 hover:text-blue-500 hover:bg-blue-50 transition-all flex items-center justify-center gap-2"
-          >
-            <Plus class="w-5 h-5" /> 일정 추가
-          </button>
-        </div>
+        <button
+          @click="addDay"
+          class="w-full py-3 border-2 border-dashed border-gray-300 rounded-xl text-gray-400 font-bold hover:border-blue-400 hover:text-blue-500 hover:bg-blue-50 transition-all flex items-center justify-center gap-2"
+        >
+          <Plus class="w-5 h-5" /> 일정 추가
+        </button>
       </div>
-
-      <!-- 저장 버튼 (FAB: Floating Action Button) -->
       <button
         @click="savePlan"
         class="absolute bottom-6 right-6 h-14 px-6 bg-blue-600 hover:bg-blue-700 text-white rounded-full font-bold shadow-2xl shadow-blue-400/50 transition-all flex items-center justify-center gap-2 active:scale-95 z-20 hover:-translate-y-1"
@@ -1157,5 +1216,22 @@ const handleQuickAdd = (item: any) => {
     0 10px 10px -5px rgba(0, 0, 0, 0.04); /* shadow-xl */
   z-index: 50; /* 다른 요소보다 위에 표시 */
   cursor: grabbing; /* 꽉 쥔 손 모양 */
+}
+
+/* Day 드래그 스타일 (일정 박스) */
+.day-ghost {
+  opacity: 0.3;
+  background: #f3f4f6; /* gray-100 */
+  border: 3px dashed #9ca3af; /* gray-400 */
+  border-radius: 1rem;
+  min-height: 100px;
+}
+
+.day-drag-item {
+  opacity: 1;
+  transform: scale(1.01) rotate(1deg);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); /* shadow-2xl */
+  z-index: 100;
+  cursor: grabbing;
 }
 </style>
