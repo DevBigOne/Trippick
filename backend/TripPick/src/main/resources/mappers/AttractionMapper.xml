@@ -73,7 +73,7 @@
 		ON DUPLICATE KEY UPDATE
 			gugun_name = #{item.name}
 	</insert>
-	
+
 	<!-- 콘텐츠 타입 정보 Upsert -->
 	<insert id="upsertContentType" parameterType="com.trippick.dto.response.TourApiResponse$Item">
 		INSERT INTO content_types (content_type_id, content_type_name)
@@ -102,5 +102,45 @@
 		SELECT content_type_id as id, content_type_name as name
 		FROM content_types
 		ORDER BY content_type_id
+	</select>
+
+	<!-- 인기 명소 Top 10 조회 (Hot Places) -->
+	<select id="selectHotPlaces" resultType="com.trippick.dto.response.HotPlaceResponse">
+		SELECT
+			a.no AS attractionId,
+			a.title,
+			a.addr1 AS address,
+			a.first_image1 AS firstImage,
+			a.content_type_id AS contentTypeId,
+			a.latitude,
+			a.longitude,
+			COUNT(pp.attraction_id) AS visitCount
+		FROM plan_places pp
+		JOIN attractions a ON pp.attraction_id = a.no
+		GROUP BY pp.attraction_id, a.no
+		ORDER BY visitCount DESC, a.title ASC
+		LIMIT 10
+	</select>
+
+
+	<!-- 통계: 총 여행 계획 수 -->
+	<select id="selectTotalPlansCount" resultType="long">
+		SELECT COUNT(*) FROM travel_plans
+	</select>
+
+	<!-- 통계: 계획에 포함된 총 장소 수 -->
+	<select id="selectTotalPlanPlacesCount" resultType="long">
+		SELECT COUNT(*) FROM plan_places
+	</select>
+
+	<!-- 통계: 가장 많이 방문한 지역 (시도) -->
+	<select id="selectTopRegion" resultType="string">
+		SELECT s.sido_name
+		FROM plan_places pp
+		JOIN attractions a ON pp.attraction_id = a.no
+		JOIN sidos s ON a.sido_code = s.sido_code
+		GROUP BY s.sido_code
+		ORDER BY COUNT(*) DESC
+		LIMIT 1
 	</select>
 </mapper>

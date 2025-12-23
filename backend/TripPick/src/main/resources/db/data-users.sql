@@ -1,0 +1,33 @@
+-- 사용자 300명 생성 (ID 1 ~ 300)
+-- 비밀번호는 모두 '1234' (BCrypt 암호화된 값: $2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy)
+
+-- 기존 데이터 삭제 (ON DELETE CASCADE로 인해 연관된 travel_plans 등도 함께 삭제됨)
+DELETE FROM users;
+
+-- AUTO_INCREMENT 초기화 (선택적: ID를 1부터 다시 시작하고 싶을 때 필요하지만, 아래 INSERT에서 명시적 ID를 사용하므로 필수는 아니지만 안전을 위해)
+-- ALTER TABLE users AUTO_INCREMENT = 1;
+
+INSERT IGNORE INTO users (id, username, email, password, nickname, profile_image, created_at, updated_at)
+WITH RECURSIVE seq AS (
+    SELECT 1 AS n
+    UNION ALL
+    SELECT n + 1 FROM seq WHERE n < 300
+)
+SELECT n,
+       CONCAT('user', n), -- username 추가
+       CONCAT('user', n, '@example.com'), 
+       '$2a$10$7xJx2fqRrCglzt0zG51vxeUb6mwGXmMyBxryQ4QW8oaOm3mW3rbZ6', 
+       CONCAT(
+           CASE (n % 10) 
+               WHEN 0 THEN '행복한' WHEN 1 THEN '졸린' WHEN 2 THEN '배고픈' WHEN 3 THEN '신난' WHEN 4 THEN '우울한' 
+               WHEN 5 THEN '용감한' WHEN 6 THEN '소심한' WHEN 7 THEN '시크한' WHEN 8 THEN '귀여운' ELSE '친절한' 
+           END,
+           CASE (n % 5)
+               WHEN 0 THEN '여행자' WHEN 1 THEN '개발자' WHEN 2 THEN '다람쥐' WHEN 3 THEN '호랑이' ELSE '고양이'
+           END, 
+           n
+       ),
+       CONCAT('https://api.dicebear.com/7.x/avataaars/svg?seed=user', n), 
+       NOW(), 
+       NOW() 
+FROM seq;

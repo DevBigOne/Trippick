@@ -11,30 +11,41 @@ import com.trippick.dto.response.ContentTypeResponse;
 import com.trippick.dto.response.GugunResponse;
 import com.trippick.dto.response.SidoResponse;
 import com.trippick.dto.response.TourApiResponse;
+import com.trippick.dto.response.HotPlaceResponse;
 
 @Mapper
 public interface AttractionMapper {
 	// 검색 조건에 맞는 관광지 목록 조회
 	List<AttractionResponse> searchAttractions(AttractionSearchRequest request);
-	
+
+	// 인기 명소(Hot Places) Top 10 조회
+	List<HotPlaceResponse> selectHotPlaces();
+
 	// 공공데이터 Upsert
 	void upsertAttraction(TourApiResponse.Item item);
-	
+
+	// 통계 관련
+	long selectTotalPlansCount();
+
+	long selectTotalPlanPlacesCount();
+
+	String selectTopRegion();
+
 	// 시도 정보 저장
 	void upsertSido(TourApiResponse.Item item);
-	
+
 	// 구군 정보 저장
 	void upsertGugun(@Param("sidoCode") Integer sidoCode, TourApiResponse.Item item);
-	
+
 	// 콘텐츠 타입 정보 저장
 	void upsertContentType(TourApiResponse.Item item);
-	
+
 	// 시도 정보 조회
 	List<SidoResponse> selectSidos();
-	
+
 	// 구군 정보 조회
 	List<GugunResponse> selectGuguns(int sidoCode);
-	
+
 	// 콘텐츠 타입 목록 조회
 	List<ContentTypeResponse> selectContentTypes();
 }

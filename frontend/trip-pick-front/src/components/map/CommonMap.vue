@@ -21,6 +21,11 @@ const props = defineProps<{
   focusDayIndex?: number | null; // Focus Mode: 특정 Day만 보기 (null=전체)
 }>();
 
+// [Emits] 이벤트를 정의합니다.
+const emit = defineEmits<{
+  (e: 'map-click'): void;
+}>();
+
 // [State] 상태 변수
 const mapContainer = ref<HTMLElement | null>(null);
 // Day별 색상 팔레트 (Tailwind CSS)
@@ -56,6 +61,17 @@ const initMap = () => {
   };
 
   map = new window.kakao.maps.Map(mapContainer.value, options);
+
+  // [Event] 맵 배경 클릭 시 이벤트 (선택 해제용)
+  window.kakao.maps.event.addListener(map, 'click', () => {
+    // 오버레이가 열려있다면 닫기
+    if (activeOverlay) {
+      activeOverlay.setMap(null);
+      activeOverlay = null;
+    }
+    // 부모 컴포넌트에 알림
+    emit('map-click');
+  });
 
   // [Fix] 초기 데이터가 잇는 경우 즉시 렌더링 (상세 페이지 등 Read-Only 모드 대응)
   if (props.places && props.places.length > 0) {
@@ -204,7 +220,8 @@ const updatePlanMarkers = (places: any[]) => {
   // 가시성 및 범위 업데이트
   if (places.length > 0) {
     if (!bounds.isEmpty()) {
-      map.setBounds(bounds);
+      // 20px 패딩을 주어 마커가 가장자리에 붙지 않도록 최적화 (여백 최소화)
+      map.setBounds(bounds, 20, 20, 20, 20);
     }
   }
   updateVisibility();
@@ -306,7 +323,7 @@ const updateSearchMarkers = (attractions: any[], latestPlaces?: any[]) => {
   });
 
   if (attractions.length > 0) {
-    map.setBounds(bounds);
+    if (map) map.setBounds(bounds);
   }
 };
 
@@ -522,15 +539,35 @@ const selectMarker = (contentId: string) => {
   );
 
   if (targetMarker) {
+    // 줌 레벨 조정 (상세 보기)
+    map.setLevel(3, { animate: true });
+
     // 해당 마커의 클릭 이벤트 트리거 (오버레이 열기)
     window.kakao.maps.event.trigger(targetMarker, "click");
+
     // 지도를 해당 마커 위치로 부드럽게 이동
     map.panTo(targetMarker.getPosition());
   }
 };
 
+const resetView = () => {
+  if (map) {
+    // 초기화: 서울 시청, 레벨 7 (initMap 설정값 참조)
+    const defaultCenter = new window.kakao.maps.LatLng(37.566826, 126.9786567);
+    map.setLevel(7, { animate: true });
+    map.panTo(defaultCenter);
+
+    // 오버레이 닫기
+    if (activeOverlay) {
+      activeOverlay.setMap(null);
+      activeOverlay = null;
+    }
+  }
+};
+
 defineExpose({
   selectMarker,
+  resetView
 });
 </script>
 
