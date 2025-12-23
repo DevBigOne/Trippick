@@ -16,7 +16,9 @@ export const API_ENDPOINTS = {
   // prettier-ignore
   "LOGIN": "/api/auth/login",
   // prettier-ignore
-  "FIND_ID": "/api/auth/find-id",
+  "FIND_ID_SEND_CODE": "/api/auth/find-id/send-code",
+  // prettier-ignore
+  "FIND_ID_VERIFY": "/api/auth/find-id/verify",
   // prettier-ignore
   "RESET_PASSWORD": "/api/auth/reset-password",
   // prettier-ignore
@@ -286,10 +288,10 @@ export async function uploadFile(file: File): Promise<string> {
   return result.url;
 }
 /**
- * 아이디 찾기
+ * 아이디 찾기용 인증 코드 발송
  */
-export async function findId(email: string): Promise<FindIdResponseDto> {
-  const response = await fetch(API_ENDPOINTS.FIND_ID, {
+export async function sendVerificationCodeForFindId(email: string): Promise<string> {
+  const response = await fetch(API_ENDPOINTS.FIND_ID_SEND_CODE, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -298,7 +300,30 @@ export async function findId(email: string): Promise<FindIdResponseDto> {
   });
 
   if (!response.ok) {
-    throw new Error("해당 이메일로 가입된 계정을 찾을 수 없습니다.");
+    const errorText = await response.text();
+    throw new Error(errorText || "인증 코드 발송에 실패했습니다.");
+  }
+
+  return response.text();
+}
+
+/**
+ * 아이디 찾기용 이메일 인증 및 아이디 반환
+ */
+export async function verifyCodeAndFindId(
+  verificationData: EmailVerificationRequestDto
+): Promise<FindIdResponseDto> {
+  const response = await fetch(API_ENDPOINTS.FIND_ID_VERIFY, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(verificationData),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(errorText || "인증에 실패했습니다.");
   }
 
   return response.json();

@@ -117,6 +117,20 @@ public class AuthController {
 	}
 
 	/**
+	 * 아이디 찾기용 인증 코드 발송
+	 */
+	@PostMapping("/find-id/send-code")
+	public ResponseEntity<?> sendVerificationCodeForFindId(@RequestBody Map<String, String> request) {
+		try {
+			String email = request.get("email");
+			userService.sendVerificationCodeForFindId(email);
+			return ResponseEntity.ok("인증 코드가 이메일로 전송되었습니다.");
+		} catch (IllegalArgumentException e) {
+			return ResponseEntity.badRequest().body(e.getMessage());
+		}
+	}
+
+	/**
 	 * 인증 코드 발송
 	 */
 	@PostMapping("/send-verification-code")
@@ -140,6 +154,19 @@ public class AuthController {
 			return ResponseEntity.ok("이메일 인증이 성공적으로 완료되었습니다.");
 		} else {
 			return ResponseEntity.badRequest().body("인증 코드가 유효하지 않거나 만료되었습니다.");
+		}
+	}
+
+	/**
+	 * 아이디 찾기용 이메일 인증 및 아이디 반환
+	 */
+	@PostMapping("/find-id/verify")
+	public ResponseEntity<?> verifyCodeAndFindId(@RequestBody EmailVerificationRequest requestDto) {
+		try {
+			String username = userService.verifyCodeAndFindId(requestDto);
+			return ResponseEntity.ok(Map.of("username", username));
+		} catch (IllegalArgumentException e) {
+			return ResponseEntity.badRequest().body(e.getMessage());
 		}
 	}
 }

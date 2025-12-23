@@ -64,7 +64,7 @@ public class UserServiceImpl implements UserService, UserDetailsService {
 			userMapper.saveVerificationCode(user.getEmail(), verificationCode, expiresAt);
 
 			// 8. 인증 이메일 발송
-			emailService.sendVerificationEmail(user.getEmail(), verificationCode);
+			emailService.sendVerificationEmail(user.getEmail(), verificationCode, "[TripPick] 회원가입 이메일 인증 코드입니다.", "TripPick에 가입해주셔서 감사합니다.\n인증 코드: {CODE}\n이 코드를 회원가입 창에 입력해주세요.");
 
 			return user.getId();
 
@@ -236,7 +236,26 @@ public class UserServiceImpl implements UserService, UserDetailsService {
 			LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(10);
 
 			userMapper.saveVerificationCode(email, verificationCode, expiresAt);
-			emailService.sendVerificationEmail(email, verificationCode);
+			emailService.sendVerificationEmail(email, verificationCode, "[TripPick] 회원가입 이메일 인증 코드입니다.", "TripPick에 가입해주셔서 감사합니다.\n인증 코드: {CODE}\n이 코드를 회원가입 창에 입력해주세요.");
+
+		} catch (SQLException e) {
+			throw new RuntimeException("인증 코드 전송 중 데이터베이스 오류 발생", e);
+		}
+	}
+
+	@Override
+	@Transactional
+	public void sendVerificationCodeForFindId(String email) {
+		try {
+			// 아이디 찾기에서는 이메일이 DB에 존재해야 함
+			userMapper.findByEmail(email)
+					.orElseThrow(() -> new IllegalArgumentException("가입되지 않은 이메일입니다."));
+
+			String verificationCode = generateVerificationCode();
+			LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(10);
+
+			userMapper.saveVerificationCode(email, verificationCode, expiresAt);
+			emailService.sendVerificationEmail(email, verificationCode, "[TripPick] 아이디 찾기 이메일 인증 코드입니다.", "요청하신 아이디 찾기를 위한 인증 코드입니다.\n인증 코드: {CODE}\n이 코드를 아이디 찾기 창에 입력해주세요.");
 
 		} catch (SQLException e) {
 			throw new RuntimeException("인증 코드 전송 중 데이터베이스 오류 발생", e);
@@ -257,6 +276,30 @@ public class UserServiceImpl implements UserService, UserDetailsService {
 
 		} catch (SQLException e) {
 			throw new RuntimeException("이메일 인증 중 데이터베이스 오류 발생", e);
+		}
+	}
+
+	@Override
+	@Transactional
+	public String verifyCodeAndFindId(EmailVerificationRequest requestDto) {
+		try {
+			String storedCode = userMapper.findLatestCodeByEmail(requestDto.getEmail()).orElse(null);
+
+			// 1. 코드 유효성 검증
+			if (storedCode == null || !storedCode.equals(requestDto.getCode())) {
+				throw new IllegalArgumentException("인증 코드가 유효하지 않거나 만료되었습니다.");
+			}
+
+			// 2. 아이디 찾기
+			String username = userMapper.findUsernameByEmail(requestDto.getEmail())
+					.orElseThrow(() -> new IllegalArgumentException("코드는 유효하나, 해당 이메일의 아이디를 찾을 수 없습니다."));
+			
+			// (선택적) 인증 완료 후 코드 삭제 또는 비활성화 로직 추가 가능
+
+			return username;
+
+		} catch (SQLException e) {
+			throw new RuntimeException("아이디 찾기 중 데이터베이스 오류 발생", e);
 		}
 	}
 
