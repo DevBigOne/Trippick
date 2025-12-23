@@ -18,44 +18,51 @@ import {
   MessageCircle,
 } from "lucide-vue-next";
 import CommonMap from "../components/map/CommonMap.vue";
+import CommentSection from "../components/planner/CommentSection.vue";
 import type { Place } from "../types/planner";
 
 const route = useRoute();
 const router = useRouter();
 const planId = route.params.id as string;
 
-interface CommunityTravelPlan {
-  id: string;
-  title: string;
-  description: string;
-  author: {
-    name: string;
-    avatar?: string;
-  };
-  thumbnailUrl?: string;
-  days: {
-    dayNumber: number;
-    date: string;
-    places: Place[];
-  }[];
-  tags: string[];
-  // 백엔드 응답이 평탄화되어 옴
-  viewCount: number;
-  likeCount: number;
-  forkCount: number;
-  isLiked?: boolean;
+const commentSectionRef = ref<HTMLElement | null>(null);
 
-  // UI 호환성을 위한 파생 필드 (fetch 시 매핑)
-  stats: {
-    views: number;
-    forks: number;
-    likes: number;
-    comments: number;
-  };
-  createdAt: string;
-  updatedAt: string;
-}
+const scrollToComments = () => {
+  commentSectionRef.value?.scrollIntoView({ behavior: 'smooth' });
+};
 
+  interface CommunityTravelPlan {
+    id: string;
+    title: string;
+    description: string;
+    author: {
+      name: string;
+      nickname: string; // Add this
+      avatar?: string;
+    };
+    thumbnailUrl?: string;
+    days: {
+      dayNumber: number;
+      date: string;
+      places: Place[];
+    }[];
+    tags: string[];
+    // 백엔드 응답이 평탄화되어 옴
+    viewCount: number;
+    likeCount: number;
+    forkCount: number;
+    isLiked?: boolean;
+
+    // UI 호환성을 위한 파생 필드 (fetch 시 매핑)
+    stats: {
+      views: number;
+      forks: number;
+      likes: number;
+      comments: number;
+    };
+    createdAt: string;
+    updatedAt: string;
+  }
 const isLiked = ref(false);
 const isBookmarked = ref(false);
 const likeCount = ref(0);
@@ -77,12 +84,12 @@ const fetchDetail = async () => {
         comments: 0, // 댓글 기능 아직 미구현
       },
       // author 객체 매핑
-      author: {
-        name: data.authorName || "익명",
-        avatar: data.authorProfileImage || "",
-      },
-    };
-
+              author: {
+                name: data.authorName || "익명",
+                nickname: data.authorNickname || data.authorName || "익명",
+                avatar: data.authorProfileImage || "",
+              },
+            };
     plan.value = mappedData;
 
     // author 정보가 없을 경우를 대비한 방어 로직 (이중 안전장치)
@@ -321,12 +328,18 @@ const categoryBudgets = computed(() => {
         ></div>
 
         <!-- 썸네일 이미지 -->
-        <div v-if="plan.thumbnailUrl" class="w-full h-80 overflow-hidden">
+        <div class="relative w-full h-80 overflow-hidden bg-gradient-to-br from-blue-50 to-purple-50">
+          <!-- Fallback UI -->
+          <div class="w-full h-full flex items-center justify-center">
+            <span class="text-5xl font-bold text-purple-300">{{ plan.author.nickname.substring(0, 3) }}</span>
+          </div>
+          <!-- 실제 이미지 -->
           <img
+            v-if="plan.thumbnailUrl"
             :src="plan.thumbnailUrl"
             :alt="plan.title"
-            class="w-full h-full object-cover"
-            @error="(e: Event) => ((e.target as HTMLImageElement).src = 'https://via.placeholder.com/800x400?text=No+Image')"
+            class="absolute inset-0 w-full h-full object-cover"
+            @error="(e) => { (e.target as HTMLImageElement).style.display = 'none' }"
           />
         </div>
 
@@ -337,10 +350,14 @@ const categoryBudgets = computed(() => {
               class="w-16 h-16 rounded-full border-2 border-white shadow-lg overflow-hidden flex-shrink-0"
             >
               <img
+                v-if="plan.author.avatar"
                 :src="plan.author.avatar"
                 :alt="plan.author.name"
                 class="w-full h-full object-cover"
               />
+              <div v-else class="w-full h-full bg-gradient-to-br from-blue-500 to-purple-600 text-white flex items-center justify-center font-bold text-lg">
+                {{ plan.author.nickname.substring(0, 3) }}
+              </div>
             </div>
             <div>
               <div class="flex flex-col gap-1">
@@ -439,6 +456,13 @@ const categoryBudgets = computed(() => {
                 :class="{ 'fill-yellow-500': isBookmarked }"
               />
               {{ isBookmarked ? "저장됨" : "저장" }}
+            </button>
+            <button
+              @click="scrollToComments"
+              class="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border-2 border-gray-200 bg-white hover:border-blue-300 hover:bg-blue-50 h-11 px-8 gap-2"
+            >
+              <MessageCircle class="w-5 h-5" />
+              댓글
             </button>
             <button
               class="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border-2 border-gray-200 bg-white hover:border-blue-300 hover:bg-blue-50 h-11 px-8 gap-2"
@@ -665,6 +689,11 @@ const categoryBudgets = computed(() => {
             </div>
           </div>
         </div>
+      </div>
+
+      <!-- 댓글 섹션 -->
+      <div ref="commentSectionRef" class="mt-12">
+        <CommentSection :planId="planId" />
       </div>
 
       <!-- 하단 Fork 버튼 (고정) -->

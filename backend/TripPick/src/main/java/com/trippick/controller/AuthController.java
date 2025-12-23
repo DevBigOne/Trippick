@@ -9,9 +9,11 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.trippick.config.JwtTokenProvider;
@@ -45,6 +47,30 @@ public class AuthController {
 					.body("회원가입 성공적으로 완료되었습니다.");
 		} catch (IllegalArgumentException e) {
 			return ResponseEntity.badRequest().body(e.getMessage());
+		}
+	}
+
+	/**
+	 * 아이디(username) 중복 확인
+	 */
+	@GetMapping("/check-username")
+	public ResponseEntity<?> checkUsername(@RequestParam String username) {
+		if (userService.isUsernameAvailable(username)) {
+			return ResponseEntity.ok().build();
+		} else {
+			return ResponseEntity.status(HttpStatus.CONFLICT).build();
+		}
+	}
+
+	/**
+	 * 닉네임(nickname) 중복 확인
+	 */
+	@GetMapping("/check-nickname")
+	public ResponseEntity<?> checkNickname(@RequestParam String nickname) {
+		if (userService.isNicknameAvailable(nickname)) {
+			return ResponseEntity.ok().build();
+		} else {
+			return ResponseEntity.status(HttpStatus.CONFLICT).build();
 		}
 	}
 
@@ -91,6 +117,20 @@ public class AuthController {
 	}
 
 	/**
+	 * 아이디 찾기용 인증 코드 발송
+	 */
+	@PostMapping("/find-id/send-code")
+	public ResponseEntity<?> sendVerificationCodeForFindId(@RequestBody Map<String, String> request) {
+		try {
+			String email = request.get("email");
+			userService.sendVerificationCodeForFindId(email);
+			return ResponseEntity.ok("인증 코드가 이메일로 전송되었습니다.");
+		} catch (IllegalArgumentException e) {
+			return ResponseEntity.badRequest().body(e.getMessage());
+		}
+	}
+
+	/**
 	 * 인증 코드 발송
 	 */
 	@PostMapping("/send-verification-code")
@@ -114,6 +154,19 @@ public class AuthController {
 			return ResponseEntity.ok("이메일 인증이 성공적으로 완료되었습니다.");
 		} else {
 			return ResponseEntity.badRequest().body("인증 코드가 유효하지 않거나 만료되었습니다.");
+		}
+	}
+
+	/**
+	 * 아이디 찾기용 이메일 인증 및 아이디 반환
+	 */
+	@PostMapping("/find-id/verify")
+	public ResponseEntity<?> verifyCodeAndFindId(@RequestBody EmailVerificationRequest requestDto) {
+		try {
+			String username = userService.verifyCodeAndFindId(requestDto);
+			return ResponseEntity.ok(Map.of("username", username));
+		} catch (IllegalArgumentException e) {
+			return ResponseEntity.badRequest().body(e.getMessage());
 		}
 	}
 }

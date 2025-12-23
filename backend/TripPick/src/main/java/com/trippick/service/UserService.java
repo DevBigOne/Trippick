@@ -1,5 +1,7 @@
 package com.trippick.service;
 
+import java.util.List;
+
 import com.trippick.dto.UserDto;
 import com.trippick.dto.UserLoginDto;
 import com.trippick.dto.UserSignUpDto;
@@ -23,6 +25,9 @@ public interface UserService {
     // 내 정보 수정
     void updateUserProfile(Long id, UserUpdateDto userUpdateDto);
 
+    // 내 비밀번호 변경
+    void changeUserPassword(Long id, com.trippick.dto.ChangePasswordDto changePasswordDto);
+
     // 회원 탈퇴
     void deleteUserAccount(Long id);
 
@@ -35,6 +40,21 @@ public interface UserService {
     // 이메일 인증 코드 전송
     void sendVerificationCode(String email);
 
+    // 아이디 찾기를 위한 이메일 인증 코드 전송
+    void sendVerificationCodeForFindId(String email);
+
     // 이메일 인증 완료 여부 확인
     boolean verifyEmail(EmailVerificationRequest requestDto);
+
+    // 아이디 찾기를 위한 이메일 인증 및 아이디 반환
+    String verifyCodeAndFindId(EmailVerificationRequest requestDto);
+
+    // 아이디(username) 사용 가능 여부 확인
+    boolean isUsernameAvailable(String username);
+
+    // 닉네임(nickname) 사용 가능 여부 확인
+    boolean isNicknameAvailable(String nickname);
+
+    // 닉네임으로 사용자 검색 (초대용)
+    List<UserDto> searchUsersByNickname(String nickname);
 }

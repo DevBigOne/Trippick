@@ -22,14 +22,16 @@ public interface PlanMemberMapper {
     // 특정 유저의 초대 목록 조회 (플랜 정보 포함)
     List<Map<String, Object>> findPendingInvitationsByUserId(Long userId);
     
-    // 특정 플랜의 모든 멤버 조회
-    List<PlanMember> findByPlanId(Long planId);
+    // 특정 플랜의 모든 멤버 상세 정보 조회 (user 테이블과 join)
+    List<Map<String, Object>> findMembersByPlanId(Long planId);
 
     // 플랜 ID와 유저 ID로 멤버 조회 (재초대 로직용)
     PlanMember findByPlanIdAndUserId(@Param("planId") Long planId, @Param("userId") Long userId);
 
     // 멤버 삭제 (나가기)
     void deleteMember(@Param("planId") Long planId, @Param("userId") Long userId);
+
+    PlanMember findById(Long id);
 
     // 플랜 기본 정보 조회 (권한 체크용)
     com.trippick.model.TravelPlan findPlanById(Long planId);

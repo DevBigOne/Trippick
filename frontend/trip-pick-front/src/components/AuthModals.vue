@@ -7,10 +7,13 @@ import { useNotificationStore } from "../stores/notification";
 import {
   signupUser,
   loginUser,
-  findId,
   resetPassword,
   sendVerificationCode,
+  sendVerificationCodeForFindId,
+  verifyCodeAndFindId,
   verifyEmail,
+  checkUsernameAvailability,
+  checkNicknameAvailability,
   type UserSignUpDto,
   type UserLoginDto,
   type ResetPasswordRequestDto,
@@ -35,6 +38,7 @@ const notificationStore = useNotificationStore();
 type ModalType = "login" | "signup" | "findId" | "findPassword";
 const currentModal = ref<ModalType>("login");
 const showPassword = ref(false);
+const isLoading = ref(false);
 
 // Login form
 const loginUsername = ref("");
@@ -50,14 +54,79 @@ const verificationCode = ref("");
 const isEmailVerified = ref(false);
 const emailSent = ref(false);
 
+// 중복 확인 상태
+type Status = "idle" | "checking" | "available" | "taken";
+const usernameStatus = ref<Status>("idle");
+const nicknameStatus = ref<Status>("idle");
+const usernameMessage = ref("");
+const nicknameMessage = ref("");
+
+
 // Find ID form
 const findIdEmail = ref("");
 const foundId = ref("");
+const findIdVerificationCode = ref("");
+const findIdEmailSent = ref(false);
 
 // Find Password form
 const findPwEmail = ref("");
 const findPwId = ref("");
 const resetSuccess = ref(false);
+
+let usernameTimeout: number;
+const handleUsernameInput = () => {
+  usernameStatus.value = "checking";
+  usernameMessage.value = "아이디 중복 확인 중...";
+  clearTimeout(usernameTimeout);
+  usernameTimeout = setTimeout(async () => {
+    if (!signupId.value) {
+      usernameStatus.value = "idle";
+      usernameMessage.value = "";
+      return;
+    }
+    try {
+      const response = await checkUsernameAvailability(signupId.value);
+      if (response.ok) {
+        usernameStatus.value = "available";
+        usernameMessage.value = "사용 가능한 아이디입니다.";
+      } else {
+        usernameStatus.value = "taken";
+        usernameMessage.value = "이미 사용 중인 아이디입니다.";
+      }
+    } catch {
+      usernameStatus.value = "idle";
+      usernameMessage.value = "확인 중 오류가 발생했습니다.";
+    }
+  }, 500);
+};
+
+let nicknameTimeout: number;
+const handleNicknameInput = () => {
+  nicknameStatus.value = "checking";
+  nicknameMessage.value = "닉네임 중복 확인 중...";
+  clearTimeout(nicknameTimeout);
+  nicknameTimeout = setTimeout(async () => {
+    if (!signupUsername.value) {
+      nicknameStatus.value = "idle";
+      nicknameMessage.value = "";
+      return;
+    }
+    try {
+      const response = await checkNicknameAvailability(signupUsername.value);
+      if (response.ok) {
+        nicknameStatus.value = "available";
+        nicknameMessage.value = "사용 가능한 닉네임입니다.";
+      } else {
+        nicknameStatus.value = "taken";
+        nicknameMessage.value = "이미 사용 중인 닉네임입니다.";
+      }
+    } catch {
+      nicknameStatus.value = "idle";
+      nicknameMessage.value = "확인 중 오류가 발생했습니다.";
+    }
+  }, 500);
+};
+
 
 const handleLogin = async () => {
   const loginData: UserLoginDto = {
@@ -106,7 +175,7 @@ const handleSignup = async () => {
     email: signupEmail.value,
     password: signupPassword.value,
   };
-
+  isLoading.value = true;
   try {
     const successMessage = await signupUser(signupData);
     notificationStore.show("회원가입 성공", successMessage || "회원가입이 완료되었습니다!");
@@ -115,20 +184,46 @@ const handleSignup = async () => {
   } catch (error: any) {
     console.error("Signup failed:", error);
     notificationStore.show("회원가입 실패", error.message || "회원가입 중 오류가 발생했습니다.");
+  } finally {
+    isLoading.value = false;
   }
 };
 
-const handleFindId = async () => {
+const handleFindIdSendCode = async () => {
   if (!findIdEmail.value) {
     notificationStore.show("알림", "이메일을 입력해주세요.");
     return;
   }
+  isLoading.value = true;
   try {
-    const response = await findId(findIdEmail.value);
+    const message = await sendVerificationCodeForFindId(findIdEmail.value);
+    notificationStore.show("성공", message);
+    findIdEmailSent.value = true;
+  } catch (error: any) {
+    notificationStore.show("인증 코드 전송 실패", error.message || "인증 코드 전송에 실패했습니다.");
+  } finally {
+    isLoading.value = false;
+  }
+};
+
+const handleFindId = async () => {
+  if (!findIdVerificationCode.value) {
+    notificationStore.show("알림", "인증 코드를 입력해주세요.");
+    return;
+  }
+  isLoading.value = true;
+  try {
+    const verificationData: EmailVerificationRequestDto = {
+      email: findIdEmail.value,
+      code: findIdVerificationCode.value,
+    };
+    const response = await verifyCodeAndFindId(verificationData);
     foundId.value = response.username;
   } catch (error: any) {
     console.error("Find ID failed:", error);
     notificationStore.show("아이디 찾기 실패", error.message || "아이디 찾기 중 오류가 발생했습니다.");
+  } finally {
+    isLoading.value = false;
   }
 };
 
@@ -163,12 +258,15 @@ const handleSendVerificationCode = async () => {
     notificationStore.show("알림", "이메일을 입력해주세요.");
     return;
   }
+  isLoading.value = true;
   try {
     const message = await sendVerificationCode(signupEmail.value);
     notificationStore.show("성공", message);
     emailSent.value = true;
   } catch (error: any) {
     notificationStore.show("인증 코드 전송 실패", error.message || "인증 코드 전송에 실패했습니다.");
+  } finally {
+    isLoading.value = false;
   }
 };
 
@@ -181,12 +279,15 @@ const handleVerifyCode = async () => {
     email: signupEmail.value,
     code: verificationCode.value,
   };
+  isLoading.value = true;
   try {
     const message = await verifyEmail(verificationData);
     notificationStore.show("성공", message);
     isEmailVerified.value = true;
   } catch (error: any) {
     notificationStore.show("인증 실패", error.message || "인증 코드 확인에 실패했습니다.");
+  } finally {
+    isLoading.value = false;
   }
 };
 
@@ -200,12 +301,18 @@ const resetForms = () => {
   signupUsername.value = "";
   findIdEmail.value = "";
   foundId.value = "";
+  findIdEmailSent.value = false;
+  findIdVerificationCode.value = "";
   findPwEmail.value = "";
   findPwId.value = "";
   showPassword.value = false;
   isEmailVerified.value = false;
   emailSent.value = false;
   verificationCode.value = "";
+  usernameStatus.value = "idle";
+  usernameMessage.value = "";
+  nicknameStatus.value = "idle";
+  nicknameMessage.value = "";
 };
 
 const handleClose = () => {
@@ -312,7 +419,14 @@ const handleClose = () => {
     </div>
 
     <!-- Signup Modal -->
-    <div v-if="currentModal === 'signup'">
+    <div v-if="currentModal === 'signup'" class="relative">
+       <!-- Loading Overlay -->
+        <div v-if="isLoading" class="absolute inset-0 bg-white bg-opacity-80 flex justify-center items-center z-10 rounded-lg">
+            <div class="flex flex-col items-center">
+                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
+                <p class="mt-4 text-purple-600 font-medium">처리 중입니다...</p>
+            </div>
+        </div>
       <div class="text-center mb-6">
         <h2
           class="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent"
@@ -336,10 +450,12 @@ const handleClose = () => {
               type="text"
               placeholder="아이디를 입력하세요"
               v-model="signupId"
+              @input="handleUsernameInput"
               class="w-full pl-10 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
               required
             />
           </div>
+          <div v-if="usernameMessage" class="text-xs mt-1" :class="{'text-green-600': usernameStatus === 'available', 'text-red-600': usernameStatus === 'taken'}">{{ usernameMessage }}</div>
         </div>
 
         <div class="space-y-2">
@@ -355,10 +471,12 @@ const handleClose = () => {
               type="text"
               placeholder="닉네임을 입력하세요"
               v-model="signupUsername"
+              @input="handleNicknameInput"
               class="w-full pl-10 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
               required
             />
           </div>
+           <div v-if="nicknameMessage" class="text-xs mt-1" :class="{'text-green-600': nicknameStatus === 'available', 'text-red-600': nicknameStatus === 'taken'}">{{ nicknameMessage }}</div>
         </div>
 
         <div class="space-y-2">
@@ -389,7 +507,7 @@ const handleClose = () => {
             <button
               type="button"
               @click="handleSendVerificationCode"
-              :disabled="isEmailVerified"
+              :disabled="isEmailVerified || isLoading"
               class="px-3 py-2 border border-gray-300 rounded-md text-sm font-medium hover:bg-gray-50 disabled:opacity-50"
               :class="{ 'bg-gray-100': isEmailVerified }"
             >
@@ -415,7 +533,8 @@ const handleClose = () => {
             <button
               type="button"
               @click="handleVerifyCode"
-              class="px-3 py-2 bg-gray-900 text-white rounded-md text-sm font-medium hover:bg-gray-800"
+              :disabled="isLoading"
+              class="px-3 py-2 bg-gray-900 text-white rounded-md text-sm font-medium hover:bg-gray-800 disabled:opacity-50"
             >
               확인
             </button>
@@ -473,7 +592,8 @@ const handleClose = () => {
 
         <button
           type="submit"
-          class="w-full py-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-md hover:from-blue-600 hover:to-purple-700 transition-all font-medium"
+          :disabled="isLoading || usernameStatus !== 'available' || nicknameStatus !== 'available' || !isEmailVerified"
+          class="w-full py-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-md hover:from-blue-600 hover:to-purple-700 transition-all font-medium disabled:opacity-50"
         >
           회원가입
         </button>
@@ -492,7 +612,15 @@ const handleClose = () => {
     </div>
 
     <!-- Find ID Modal -->
-    <div v-if="currentModal === 'findId'">
+    <div v-if="currentModal === 'findId'" class="relative">
+       <!-- Loading Overlay -->
+        <div v-if="isLoading" class="absolute inset-0 bg-white bg-opacity-80 flex justify-center items-center z-10 rounded-lg">
+            <div class="flex flex-col items-center">
+                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
+                <p class="mt-4 text-purple-600 font-medium">처리 중입니다...</p>
+            </div>
+        </div>
+
       <div class="text-center mb-6">
         <h2
           class="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent"
@@ -511,7 +639,7 @@ const handleClose = () => {
           @click="
             () => {
               currentModal = 'login';
-              foundId = '';
+              resetForms();
             }
           "
           class="w-full py-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-md hover:from-blue-600 hover:to-purple-700 transition-all font-medium"
@@ -525,24 +653,57 @@ const handleClose = () => {
           <label for="find-id-email" class="text-sm font-medium text-gray-700"
             >이메일</label
           >
+          <div class="flex gap-2">
+            <div class="relative flex-1">
+              <Mail
+                class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400"
+              />
+              <input
+                id="find-id-email"
+                type="email"
+                placeholder="이메일을 입력하세요"
+                v-model="findIdEmail"
+                class="w-full pl-10 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                required
+                :disabled="findIdEmailSent"
+              />
+            </div>
+            <button
+              type="button"
+              @click="handleFindIdSendCode"
+              :disabled="isLoading"
+              class="px-3 py-2 border border-gray-300 rounded-md text-sm font-medium hover:bg-gray-50 disabled:opacity-50"
+            >
+              {{ findIdEmailSent ? "재전송" : "인증번호 받기" }}
+            </button>
+          </div>
+        </div>
+        
+        <div v-if="findIdEmailSent" class="space-y-2">
+          <label
+            for="find-id-verification-code" class="text-sm font-medium text-gray-700"
+            >인증 코드</label
+          >
           <div class="relative">
-            <Mail
+             <Lock
               class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400"
             />
             <input
-              id="find-id-email"
-              type="email"
-              placeholder="이메일을 입력하세요"
-              v-model="findIdEmail"
+              id="find-id-verification-code"
+              type="text"
+              placeholder="6자리 인증 코드"
+              v-model="findIdVerificationCode"
+              maxlength="6"
               class="w-full pl-10 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
-              required
             />
           </div>
         </div>
 
         <button
+          v-if="findIdEmailSent"
           type="submit"
           class="w-full py-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-md hover:from-blue-600 hover:to-purple-700 transition-all font-medium"
+          :disabled="!findIdEmailSent || isLoading"
         >
           아이디 찾기
         </button>
@@ -627,5 +788,6 @@ const handleClose = () => {
         </div>
       </form>
     </div>
-  </Modal>
+  
+    </Modal>
 </template>

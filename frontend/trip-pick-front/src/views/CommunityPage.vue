@@ -20,7 +20,8 @@ const router = useRouter();
 interface TravelPlan {
   id: string;
   title: string;
-  author: string;
+  author: string; // This is actually username
+  authorNickname: string; // Add this
   description: string;
   places: number;
   budget: number;
@@ -30,6 +31,7 @@ interface TravelPlan {
   forks: number;
   views: number;
   thumbnailUrl?: string;
+  authorAvatar?: string; // Add this, already exists in mapping
 }
 
 const searchQuery = ref("");
@@ -64,6 +66,7 @@ const fetchPlans = async () => {
       id: item.id.toString(),
       title: item.title,
       author: item.author ,
+      authorNickname: item.authorNickname || item.author, // 닉네임 추가
       authorAvatar: item.authorProfileImage || "",
       description: item.description || "설명 없음",
       places: item.placeCount || 0,
@@ -320,25 +323,20 @@ const filteredPlans = computed(() => {
         @click="handleViewDetail(plan.id)"
       >
         <!-- Thumbnail Image -->
-        <div class="relative w-full h-40 overflow-hidden">
-          <template v-if="plan.thumbnailUrl">
-            <img
-              :src="plan.thumbnailUrl"
-              :alt="plan.title"
-              class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
-              @error="
-                (e) =>
-                  ((e.target as HTMLImageElement).style.display = 'none') // 이미지 로드 실패 시 숨김 처리 (Placeholder가 보이게 하려면 로직 추가 필요)
-              "
-            />
-          </template>
-          <!-- Placeholder (썸네일 없거나 로드 실패 시) -->
-          <div
-            v-else
-            class="w-full h-full bg-gradient-to-br from-blue-50 to-purple-50 flex items-center justify-center group-hover:scale-110 transition-transform duration-300"
-          >
-            <MapPin class="w-8 h-8 text-purple-200" />
+        <div class="relative w-full h-40 overflow-hidden bg-gradient-to-br from-blue-50 to-purple-50">
+          <!-- Fallback UI (항상 배경에 렌더링) -->
+          <div class="w-full h-full flex items-center justify-center">
+            <span class="text-3xl font-bold text-purple-300">{{ plan.authorNickname.substring(0, 3) }}</span>
           </div>
+
+          <!-- 실제 이미지 (Fallback 위에 겹쳐짐) -->
+          <img
+            v-if="plan.thumbnailUrl"
+            :src="plan.thumbnailUrl"
+            :alt="plan.title"
+            class="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
+            @error="(e) => { (e.target as HTMLImageElement).style.display = 'none' }"
+          />
 
           <div class="absolute top-2 right-2">
             <button

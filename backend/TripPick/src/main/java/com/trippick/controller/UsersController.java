@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 import com.trippick.dto.UserDto;
 import com.trippick.dto.UserUpdateDto;
+import com.trippick.dto.ChangePasswordDto;
 import com.trippick.service.UserService;
 
 @RestController
@@ -69,6 +70,24 @@ public class UsersController {
     }
 
     /**
+     * [PUT] /api/users/me/password - 내 비밀번호 변경 (JWT 인증 필요)
+     */
+    @PutMapping("/me/password")
+    public ResponseEntity<?> changeMyPassword(@RequestBody ChangePasswordDto changePasswordDto) {
+        UserDto loggedInUser = getLoggedInUser();
+        if (loggedInUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("로그인이 필요합니다.");
+        }
+
+        try {
+            userService.changeUserPassword(loggedInUser.getId(), changePasswordDto);
+            return ResponseEntity.ok("비밀번호가 성공적으로 변경되었습니다.");
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
+    }
+
+    /**
      * [DELETE] /api/users/me - 회원 탈퇴 (JWT 인증 필요)
      */
     @DeleteMapping("/me")
@@ -83,16 +102,23 @@ public class UsersController {
     }
 
     /**
-     * [GET] /api/users/search - 사용자 아이디로 검색 (초대용)
+     * [GET] /api/users/search - 사용자 검색 (닉네임 또는 아이디)
      */
     @GetMapping("/search")
-    public ResponseEntity<?> searchUser(@RequestParam String username) {
-        try {
-            UserDto user = userService.getUserProfileByUsername(username);
-            return ResponseEntity.ok(user);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("해당 아이디를 가진 사용자를 찾을 수 없습니다.");
+    public ResponseEntity<?> searchUser(@RequestParam(required = false) String username, 
+                                      @RequestParam(required = false) String nickname) {
+        if (nickname != null && !nickname.trim().isEmpty()) {
+             java.util.List<UserDto> users = userService.searchUsersByNickname(nickname);
+             return ResponseEntity.ok(users);
+        } else if (username != null) {
+             try {
+                UserDto user = userService.getUserProfileByUsername(username);
+                return ResponseEntity.ok(java.util.List.of(user));
+             } catch (Exception e) {
+                return ResponseEntity.ok(java.util.List.of());
+             }
         }
+        return ResponseEntity.badRequest().body("검색어를 입력하세요.");
     }
 
 }
