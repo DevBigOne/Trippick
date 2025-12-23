@@ -46,8 +46,11 @@ public interface PlannerMapper {
 	// 여행 계획 기본 정보 조회 (단일 테이블: 존재 여부 및 권한 확인용)
 	TravelPlan findById(Long id);
 
-	// 공개 여행 계획 목록(커뮤니티) 조회
-	List<TravelPlanResponse> selectPublicTravelPlans();
+	// 공개 여행 계획 목록(커뮤니티) 조회 (페이지네이션)
+	List<TravelPlanResponse> selectPublicTravelPlans(@Param("limit") int limit, @Param("offset") int offset);
+
+	// 공개 여행 계획 전체 개수 조회
+	long countPublicTravelPlans();
 
 	// 인기 여행 계획(Hot Plans) 조회
 	List<TravelPlanResponse> selectHotPlans();

@@ -24,7 +24,13 @@ const listMyPlans = () => {
 };
 
 // 공개 여행 계획 목록 조회 (커뮤니티)
-const getPublicPlans = (params?: { keyword?: string; sort?: string }) => {
+// 공개 여행 계획 목록 조회 (커뮤니티)
+const getPublicPlans = (params?: {
+  page: number;
+  size: number;
+  keyword?: string;
+  sort?: string;
+}) => {
   return local.get("/plans/public", { params });
 };
 

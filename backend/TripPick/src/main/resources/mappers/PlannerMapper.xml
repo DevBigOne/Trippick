@@ -180,6 +180,14 @@
 		WHERE tp.status =
 		'PUBLIC'
 		ORDER BY tp.created_at DESC
+		LIMIT #{limit} OFFSET #{offset}
+	</select>
+    
+    <!-- 공개 여행 계획 전체 개수 조회 -->
+	<select id="countPublicTravelPlans" resultType="long">
+		SELECT COUNT(*)
+		FROM travel_plans tp
+		WHERE tp.status = 'PUBLIC'
 	</select>
 
 	<!-- 인기 여행 계획 Top 5 조회 (Hot Plans) -->

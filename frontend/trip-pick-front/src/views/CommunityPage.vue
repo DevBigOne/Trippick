@@ -14,6 +14,7 @@ import {
   Loader2,
 } from "lucide-vue-next";
 import { getPublicPlans, forkTravelPlan } from "@/api/planner";
+import Pagination from "@/components/common/Pagination.vue";
 
 const router = useRouter();
 
@@ -43,6 +44,11 @@ const isLoadingTags = ref(true);
 const plans = ref<TravelPlan[]>([]);
 const isLoading = ref(false);
 
+const currentPage = ref(0);
+const pageSize = 16;
+const totalPages = ref(0);
+const totalElements = ref(0);
+
 // 날짜 차이로 기간 계산 (예: 2박 3일)
 const calculateDuration = (startDate: string, endDate: string) => {
   if (!startDate || !endDate) return "미정";
@@ -58,11 +64,19 @@ const fetchPlans = async () => {
   isLoading.value = true;
   try {
     const response = await getPublicPlans({
-      keyword: searchQuery.value, // 현재 백엔드는 파라미터 미사용하지만 확장성 고려
+      page: currentPage.value,
+      size: pageSize,
+      keyword: searchQuery.value,
     });
+
+    // PageResponse 처리
+    const pageData = response.data;
+    totalPages.value = pageData.totalPageCount;
+    totalElements.value = pageData.totalElementCount;
+
     // 백엔드 DTO를 프론트엔드 인터페이스로 매핑
-    // 백엔드 응답 예시: { totalCost, placeCount, viewCount, likeCount, forkCount, ... }
-    plans.value = response.data.map((item: any) => ({
+    // 백엔드 응답 예시: { content: [], ... }
+    plans.value = pageData.content.map((item: any) => ({
       id: item.id.toString(),
       title: item.title,
       author: item.author,
@@ -113,6 +127,12 @@ onMounted(() => {
   fetchPlans();
   fetchPopularTags();
 });
+
+const handlePageChange = (page: number) => {
+  currentPage.value = page;
+  fetchPlans();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
 
 const toggleTag = (tag: string) => {
   if (selectedTags.value.includes(tag)) {
@@ -409,5 +429,12 @@ const filteredPlans = computed(() => {
         </div>
       </div>
     </div>
+
+    <!-- Pagination -->
+    <Pagination
+      :current-page="currentPage"
+      :total-pages="totalPages"
+      @page-change="handlePageChange"
+    />
   </div>
 </template>

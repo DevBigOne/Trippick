@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 
@@ -19,6 +20,7 @@ import com.trippick.dto.response.TravelPlanResponse;
 import com.trippick.dto.response.TravelPlanDetailResponse;
 import com.trippick.service.PlannerService;
 import com.trippick.model.User;
+import com.trippick.dto.response.PageResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -112,12 +114,11 @@ public class PlannerController {
 
 	@Operation(summary = "커뮤니티 여행 계획 목록 조회", description = "공개된 여행 계획 목록을 조회합니다.")
 	@GetMapping("/public")
-	public ResponseEntity<List<TravelPlanResponse>> getPublicPlans(
-	// @RequestParam(required = false) String keyword,
-	// @RequestParam(required = false) String sort
+	public ResponseEntity<PageResponse<TravelPlanResponse>> getPublicPlans(
+		@RequestParam(defaultValue = "0") int page,
+		@RequestParam(defaultValue = "16") int size
 	) {
-		// 현재는 파라미터 없이 호출
-		List<TravelPlanResponse> plans = plannerService.getPublicTravelPlans(null, null);
+		PageResponse<TravelPlanResponse> plans = plannerService.getPublicTravelPlans(page, size);
 		return ResponseEntity.ok(plans);
 	}
 
