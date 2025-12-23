@@ -6,6 +6,7 @@ import { useUserStore } from "@/stores/user";
 import { storeToRefs } from "pinia";
 import { useNotificationStore } from "@/stores/notification";
 import NotificationListModal from "./planner/NotificationListModal.vue";
+import { useClickOutside } from "@/composables/useClickOutside";
 
 const emit = defineEmits<{
   (e: "navigate", page: string): void;
@@ -42,10 +43,15 @@ const navItems = computed(() => {
 
 const isDropdownOpen = ref(false);
 const isInvitesModalOpen = ref(false);
+const dropdownRef = ref<HTMLElement | null>(null);
 
 const toggleDropdown = () => {
   isDropdownOpen.value = !isDropdownOpen.value;
 };
+
+useClickOutside(dropdownRef, () => {
+  isDropdownOpen.value = false;
+});
 
 const openNotifications = () => {
   isInvitesModalOpen.value = true;
@@ -113,7 +119,8 @@ const handleLogout = () => {
 
             <div
               v-if="isDropdownOpen"
-              class="absolute right-0 bg-white rounded-md shadow-lg py-1 z-[100] border border-gray-200 min-w-max"
+              ref="dropdownRef"
+              class="absolute w-full bg-white rounded-md shadow-lg py-1 z-[100] border border-gray-200"
             >
               <a
                 href="#"
