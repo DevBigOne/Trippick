@@ -47,16 +47,14 @@ const getTypeName = (id: number) => {
 
 <template>
   <div
-    class="bg-white rounded-xl shadow-sm border border-gray-200 relative overflow-hidden group hover:shadow-md transition-all cursor-pointer"
+    class="bg-white rounded-xl shadow-sm border border-gray-200 relative overflow-hidden group hover:shadow-md transition-all cursor-grab active:cursor-grabbing"
     @click="$emit('edit')"
   >
     <!-- Left Stripe (Optional, removed for cleaner look or keep as indicator) -->
 
     <div class="p-4 flex gap-3">
       <!-- 1. Drag Handle -->
-      <div
-        class="mt-1 cursor-grab active:cursor-grabbing text-gray-300 hover:text-gray-500 handle"
-      >
+      <div class="mt-1 text-gray-300 hover:text-gray-500">
         <GripVertical class="w-5 h-5 pointer-events-none" />
       </div>
 

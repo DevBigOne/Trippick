@@ -889,7 +889,6 @@ const handleQuickAdd = (item: any) => {
                 item-key="id"
                 class="space-y-3"
                 ghost-class="ghost"
-                handle=".handle"
                 @start="drag = true"
                 @end="drag = false"
               >
