@@ -121,6 +121,13 @@ public class PlannerController {
 		return ResponseEntity.ok(plans);
 	}
 
+	@Operation(summary = "인기 여행 계획 Top 5 조회", description = "자정마다 갱신된(가정) 인기 여행 계획을 조회합니다.")
+	@GetMapping("/hot")
+	public ResponseEntity<List<TravelPlanResponse>> getHotPlans() {
+		List<TravelPlanResponse> plans = plannerService.getHotPlans();
+		return ResponseEntity.ok(plans);
+	}
+
 	@Operation(summary = "여행 계획 Fork (복사)", description = "다른 사용자의 여행 계획을 내 보관함으로 복사합니다.")
 	@PostMapping("/{planId}/fork")
 	public ResponseEntity<?> forkPlan(@PathVariable Long planId, @AuthenticationPrincipal User user) {

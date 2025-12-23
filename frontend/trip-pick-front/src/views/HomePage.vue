@@ -1,242 +1,186 @@
 <script setup lang="ts">
-import { computed } from "vue";
-import { useRouter } from "vue-router";
-import { Sparkles, RefreshCw, MapPin, TrendingUp } from "lucide-vue-next";
+import HeroSection from "../components/home/HeroSection.vue";
+import StatsBanner from "../components/home/StatsBanner.vue";
+import PlanCarousel from "../components/home/PlanCarousel.vue";
+import PlaceGrid from "../components/home/PlaceGrid.vue";
+import CommonMap from "../components/map/CommonMap.vue"; // Map Re-integration
 import { useHotPlacesRanking } from "../composables/useHotPlaces";
-import HotPlacesStats from "../components/HotPlacesStats.vue";
-import CommonMap from "../components/map/CommonMap.vue";
+import { getTravelPlanDetail } from "../api/planner"; // Import for fetching plan details
+import { computed, ref, nextTick } from "vue";
+import { MapPin } from "lucide-vue-next";
 
-const router = useRouter();
+// 핫플레이스(지도용) 가져오기
+const { ranking: hotPlaces, isLoading } = useHotPlacesRanking(20); // 지도 밀집도를 위해 상위 20개 조회
 
-// API에서 핫플레이스 순위 데이터 가져오기 (1시간마다 자동 업데이트)
-const { ranking, isLoading, error, refresh } = useHotPlacesRanking(16);
-
-// TOP 6 추출
-const topSix = computed(() => ranking.value.slice(0, 6));
-
-// CommonMap용 데이터 변환 (HotPlace -> Attraction 호환)
 const mapAttractions = computed(() => {
-  return ranking.value.map((place) => ({
+  return hotPlaces.value.map((place) => ({
     ...place,
-    latitude: place.lat,
-    longitude: place.lng,
-    title: place.name,
-    contentTypeId: 12, // 관광지로 통일
-    firstImage: place.imageUrl, // 이미지 매핑
+    id: place.attractionId, // CommonMap은 'id'를 기대함
+    contentId: place.attractionId,
+    latitude: place.latitude,
+    longitude: place.longitude,
+    title: place.title,
+    contentTypeId: place.contentTypeId,
+    firstImage: place.firstImage,
+    addr1: place.addr1,
   }));
 });
 
-const onGetStarted = () => {
-  router.push("/planner");
+// 지도 포커싱 로직
+const mapRef = ref<any>(null); // CommonMap 자식 컴포넌트 Ref
+const mapSectionRef = ref<HTMLElement | null>(null); // 지도 섹션 DOM Ref
+const selectedPlanPlaces = ref<any[]>([]); // 선택된 계획의 경로(Place) 목록
+
+// 포커스 상태 관리
+const focusedId = ref<number | string | null>(null);
+const focusedType = ref<'plan' | 'place' | null>(null);
+
+const scrollToMap = () => {
+  if (mapSectionRef.value) {
+    mapSectionRef.value.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
 };
 
-const onGoToCommunity = () => {
-  router.push("/community");
+// "핫플레이스" 클릭 핸들러 (Toggle Logic)
+const handleFocusPlace = async (place: any) => {
+  // 이미 선택된 장소를 다시 클릭하면 선택 해제
+  if (focusedType.value === 'place' && focusedId.value === place.attractionId) {
+    handleMapClick();
+    return;
+  }
+
+  focusedType.value = 'place';
+  focusedId.value = place.attractionId;
+
+  scrollToMap();
+  // 이전 계획 경로가 있다면 제거하여 혼란 방지
+  selectedPlanPlaces.value = [];
+
+  // 지도 위 마커 선택
+  await nextTick();
+  if (mapRef.value) {
+    mapRef.value.selectMarker(place.attractionId);
+  }
 };
 
-const onPlaceClick = (place: any) => {
-  console.log("Selected place:", place);
-  // 추후 상세 정보 모달 표시 가능
+// "지금 뜨는 여행 계획" 클릭 핸들러 (Toggle Logic)
+const handlePlanFocus = async (plan: any) => {
+  // 이미 선택된 계획을 다시 클릭하면 선택 해제
+  if (focusedType.value === 'plan' && focusedId.value === plan.id) {
+    handleMapClick();
+    return;
+  }
+
+  focusedType.value = 'plan';
+  focusedId.value = plan.id;
+
+  // 지도로 스크롤
+  scrollToMap();
+
+  try {
+    // 전체 계획 상세 정보(좌표/장소 포함) 조회
+    // plan.id를 사용한다고 가정
+    const response = await getTravelPlanDetail(String(plan.id));
+    const fullPlan = response.data; // Axios 응답 래퍼
+
+    if (fullPlan && fullPlan.days) {
+      // CommonMap을 위해 days에서 장소들을 평탄화(Flatten)
+      const placesList: any[] = [];
+      fullPlan.days.forEach((day: any) => {
+        if (day.places) {
+          day.places.forEach((p: any, idx: number) => {
+            placesList.push({
+              ...p,
+              dayIndex: day.dayNumber - 1, // CommonMap은 0-based index 색상 사용
+              orderIndex: idx,
+              // 좌표가 숫자인지 확인
+              latitude: Number(p.latitude),
+              longitude: Number(p.longitude),
+            });
+          });
+        }
+      });
+      selectedPlanPlaces.value = placesList;
+
+      // 계획 선택 시, 지도 줌 레벨 조정은 CommonMap이 places prop 변경을 감지하여
+      // 자동으로 bounds를 맞추도록 되어 있으면 좋지만, 현재 로직을 확인해야 함.
+      // CommonMap.vue의 updatePlanMarkers에서 bounds를 맞추는 로직이 있음 (line 207).
+      // 따라서 별도의 줌 컨트롤 호출은 필요 없음.
+    }
+  } catch (err) {
+    console.error("Failed to load plan details for map", err);
+  }
+};
+
+// 지도 클릭(배경) 핸들러 -> 줌 초기화 및 선택 해제
+const handleMapClick = () => {
+  focusedId.value = null;
+  focusedType.value = null;
+  selectedPlanPlaces.value = []; // 계획 경로 제거
+
+  if (mapRef.value) {
+    mapRef.value.resetView();
+  }
 };
 </script>
 
 <template>
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-    <!-- Hero Header -->
-    <div class="text-center mb-8">
-      <h1
-        class="text-4xl mb-4 bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent font-bold"
-      >
-        🤖 AI가 추천하는 핫플레이스
-      </h1>
-      <p class="text-lg text-gray-600">
-        TripPick AI가 실시간 데이터를 분석하여 추천하는 인기 여행지를
-        확인해보세요
-      </p>
-    </div>
+  <div class="min-h-screen bg-white" @click="handleMapClick">
+    <!-- Hero Section -->
+    <HeroSection />
 
-    <!-- AI 추천 TOP 6 카드 섹션 -->
-    <div class="mb-6">
-      <div class="flex items-center gap-2 mb-4">
-        <Sparkles class="w-5 h-5 text-purple-600" />
-        <h2
-          class="text-xl bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent font-bold"
-        >
-          AI 추천 TOP 6
-        </h2>
-      </div>
+    <!-- Live Stats -->
+    <StatsBanner />
 
-      <div v-if="isLoading && ranking.length === 0" class="py-8 text-center">
-        <RefreshCw class="w-6 h-6 text-gray-400 animate-spin mx-auto mb-2" />
-        <p class="text-sm text-gray-500">AI가 추천 장소를 분석하는 중...</p>
-      </div>
+    <!-- Hot Plans -->
+    <PlanCarousel
+      @plan-click="handlePlanFocus"
+      :selected-plan-id="focusedType === 'plan' ? (focusedId as number) : null"
+    />
 
-      <div v-else-if="error" class="py-8 text-center">
-        <p class="text-sm text-red-600 mb-3">{{ error }}</p>
-        <button
-          @click="refresh"
-          class="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-9 px-3"
-        >
-          <RefreshCw class="w-4 h-4 mr-2" />
-          다시 시도
-        </button>
-      </div>
+    <!-- Map Section -->
+    <section ref="mapSectionRef" class="py-16 bg-gray-50" @click.stop>
+      <div class="container mx-auto px-4">
+        <div class="text-center mb-10">
+          <h2 class="text-3xl font-bold text-gray-900 mb-3 flex items-center justify-center gap-2">
+            <MapPin class="w-8 h-8 text-blue-500" />
+            지도에서 핫플 찾기
+          </h2>
+          <p class="text-gray-500">지도로 보면 더 설레는 인기 여행지들을 확인해보세요.</p>
+        </div>
 
-      <div v-else class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-        <div
-          v-for="(place, index) in topSix"
-          :key="`${place.name}-${index}`"
-          class="bg-white rounded-lg border-0 shadow-md overflow-hidden cursor-pointer transition-all hover:scale-105 hover:shadow-lg"
-        >
-          <div
-            class="h-1.5 bg-gradient-to-r"
-            :class="
-              index === 0
-                ? 'from-yellow-400 to-orange-500'
-                : index === 1
-                ? 'from-gray-400 to-gray-500'
-                : index === 2
-                ? 'from-amber-600 to-amber-700'
-                : 'from-blue-500 to-purple-600'
-            "
-          ></div>
-          <div class="pt-4 pb-3 px-3">
-            <div class="flex items-start justify-between mb-2">
-              <div
-                class="w-8 h-8 rounded-full flex items-center justify-center text-white flex-shrink-0 shadow-sm font-bold text-sm"
-                :class="
-                  index === 0
-                    ? 'bg-gradient-to-br from-yellow-400 to-orange-500'
-                    : index === 1
-                    ? 'bg-gradient-to-br from-gray-400 to-gray-500'
-                    : index === 2
-                    ? 'bg-gradient-to-br from-amber-600 to-amber-700'
-                    : 'bg-gradient-to-br from-blue-500 to-purple-600'
-                "
-              >
-                {{ index + 1 }}
-              </div>
-              <div
-                v-if="place.previousRank && place.rank"
-                class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent"
-                :class="
-                  place.previousRank - place.rank > 0
-                    ? 'bg-green-100 text-green-700'
-                    : 'bg-red-100 text-red-700'
-                "
-              >
-                {{
-                  place.previousRank - place.rank > 0
-                    ? `▲${place.previousRank - place.rank}`
-                    : `▼${Math.abs(place.previousRank - place.rank)}`
-                }}
-              </div>
-            </div>
-
-            <div class="mb-2">
-              <div class="flex items-center gap-1 mb-1">
-                <h3 class="font-semibold text-sm truncate">{{ place.name }}</h3>
-                <span v-if="index < 3" class="text-sm">🔥</span>
-              </div>
-              <div class="flex items-center gap-1 text-xs text-gray-600">
-                <MapPin class="w-3 h-3 flex-shrink-0" />
-                <p class="truncate">{{ place.location }}</p>
-              </div>
-            </div>
-
-            <div
-              class="bg-gradient-to-r from-blue-50 to-purple-50 rounded-lg p-2 text-center"
-            >
-              <p
-                class="text-xs font-semibold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent"
-              >
-                {{ place.count }}개
-              </p>
-              <p class="text-xs text-gray-500">여행 계획</p>
-            </div>
+        <div class="w-full h-[600px] rounded-2xl overflow-hidden shadow-lg border border-gray-200 relative">
+          <!-- Loading State for Map -->
+          <div v-if="isLoading && mapAttractions.length === 0" class="absolute inset-0 bg-gray-100 animate-pulse flex items-center justify-center text-gray-400">
+            지도를 불러오는 중입니다...
           </div>
-        </div>
-      </div>
-    </div>
 
-    <!-- Hot Places Map -->
-    <div class="mb-8">
-      <div
-        v-if="isLoading && ranking.length === 0"
-        class="h-[600px] bg-gray-100 rounded-lg flex items-center justify-center"
-      >
-        <div class="text-center">
-          <RefreshCw
-            class="w-12 h-12 text-gray-400 animate-spin mx-auto mb-2"
+          <CommonMap
+            v-else
+            ref="mapRef"
+            :attractions="focusedType === 'plan' ? [] : mapAttractions"
+            :places="selectedPlanPlaces"
           />
-          <p class="text-gray-500">핫플레이스 데이터를 불러오는 중...</p>
         </div>
       </div>
+    </section>
 
-      <div
-        v-else-if="error"
-        class="h-[600px] bg-red-50 rounded-lg flex items-center justify-center"
+    <!-- 4. Hot Places (Discovery) -->
+    <PlaceGrid
+      @place-click="handleFocusPlace"
+      :selected-place-id="focusedType === 'place' ? (focusedId as number) : null"
+    />
+
+    <!-- 5. Bottom CTA (Conversion) -->
+    <div class="bg-gray-900 py-20 text-center text-white">
+      <h2 class="text-3xl font-bold mb-4">나만의 여행을 시작할 준비가 되셨나요?</h2>
+      <p class="text-gray-400 mb-8">수천 명의 여행자가 공유한 코스가 기다리고 있습니다.</p>
+      <router-link
+        to="/plan/write"
+        class="inline-block px-8 py-4 bg-white text-gray-900 rounded-full font-bold hover:bg-gray-100 transform hover:-translate-y-1 transition-all"
       >
-        <div class="text-center">
-          <p class="text-red-600 mb-4">{{ error }}</p>
-          <button
-            @click="refresh"
-            class="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-9 px-3"
-          >
-            <RefreshCw class="w-4 h-4 mr-2" />
-            다시 시도
-          </button>
-        </div>
-      </div>
-
-      <div
-        v-else
-        class="h-[600px] bg-white rounded-lg shadow-lg overflow-hidden border border-gray-100 relative"
-      >
-        <CommonMap
-          :attractions="mapAttractions"
-          :places="[]"
-        />
-      </div>
-    </div>
-
-    <!-- 실시간 통계 TOP 5 -->
-    <div class="mb-8">
-      <div class="flex items-center gap-2 mb-4">
-        <TrendingUp class="w-6 h-6 text-blue-600" />
-        <h2
-          class="text-2xl bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent font-bold"
-        >
-          실시간 통계
-        </h2>
-      </div>
-      <HotPlacesStats :limit="5" />
-    </div>
-
-    <!-- Call to Action -->
-    <div
-      class="mt-12 text-center p-8 rounded-2xl bg-gradient-to-r from-blue-500 to-purple-600 text-white"
-    >
-      <h2 class="text-3xl mb-4 font-bold">
-        나만의 여행 계획을 만들어보세요! ✈️
-      </h2>
-      <p class="text-lg mb-6 opacity-90">
-        AI 추천 인기 여행지를 참고하여 완벽한 여행 계획을 세워보세요
-      </p>
-      <div class="flex gap-4 justify-center flex-wrap">
-        <button
-          class="px-6 py-3 bg-white text-purple-600 rounded-lg hover:shadow-lg transition-all font-semibold"
-          @click="onGetStarted"
-        >
-          여행 계획 만들기
-        </button>
-        <button
-          class="px-6 py-3 bg-transparent border-2 border-white text-white rounded-lg hover:bg-white/10 transition-all font-semibold"
-          @click="onGoToCommunity"
-        >
-          다른 사람의 계획 구경하기
-        </button>
-      </div>
+        지금 계획 세우기
+      </router-link>
     </div>
   </div>
 </template>

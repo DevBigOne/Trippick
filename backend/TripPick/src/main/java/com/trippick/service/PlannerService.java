@@ -103,6 +103,11 @@ public class PlannerService {
 		return plannerMapper.selectPublicTravelPlans();
 	}
 
+	@Transactional(readOnly = true)
+	public List<TravelPlanResponse> getHotPlans() {
+		return plannerMapper.selectHotPlans();
+	}
+
 	@Transactional
 	public Long forkTravelPlan(Long sourcePlanId, Long targetUserId) {
 		// 원본 플랜 조회 (Fork 시에는 좋아요 여부 불필요하므로 userId=null)
@@ -181,18 +186,18 @@ public class PlannerService {
 		if (plan == null) {
 			throw new RuntimeException("존재하지 않는 여행 계획입니다.");
 		}
-		
+
 		// 1. 작성자 확인
 		if (plan.getUserId().equals(userId)) {
 			return;
 		}
-		
+
 		// 2. 멤버 확인 (ACCEPTED 상태인 경우)
 		PlanMember member = planMemberMapper.findByPlanIdAndUserId(planId, userId);
 		if (member != null && "ACCEPTED".equals(member.getStatus())) {
 			return;
 		}
-		
+
 		throw new AccessDeniedException("권한이 없습니다.");
 	}
 

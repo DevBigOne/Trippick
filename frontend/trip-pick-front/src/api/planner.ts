@@ -83,6 +83,11 @@ const respondInvitation = (
   return local.post(`/invitations/${memberId}/respond`, { status });
 };
 
+// 인기 여행 계획 Top 5 조회 (Hot Plans)
+const getHotPlans = () => {
+  return local.get("/plans/hot");
+};
+
 // 계획 멤버 목록 조회
 const getPlanMembers = (planId: string) => {
   return local.get(`/plans/${planId}/members`);
@@ -99,6 +104,7 @@ export {
   getTravelPlanDetail,
   listMyPlans,
   getPublicPlans,
+  getHotPlans,
   forkTravelPlan,
   deleteTravelPlan,
   increaseViewCount,
