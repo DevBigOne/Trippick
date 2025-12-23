@@ -14,6 +14,7 @@ import {
   Loader2,
 } from "lucide-vue-next";
 import { getPublicPlans, forkTravelPlan } from "@/api/planner";
+import Pagination from "@/components/common/Pagination.vue";
 
 const router = useRouter();
 
@@ -43,6 +44,11 @@ const isLoadingTags = ref(true);
 const plans = ref<TravelPlan[]>([]);
 const isLoading = ref(false);
 
+const currentPage = ref(0);
+const pageSize = 16;
+const totalPages = ref(0);
+const totalElements = ref(0);
+
 // 날짜 차이로 기간 계산 (예: 2박 3일)
 const calculateDuration = (startDate: string, endDate: string) => {
   if (!startDate || !endDate) return "미정";
@@ -58,14 +64,22 @@ const fetchPlans = async () => {
   isLoading.value = true;
   try {
     const response = await getPublicPlans({
-      keyword: searchQuery.value, // 현재 백엔드는 파라미터 미사용하지만 확장성 고려
+      page: currentPage.value,
+      size: pageSize,
+      keyword: searchQuery.value,
     });
+
+    // PageResponse 처리
+    const pageData = response.data;
+    totalPages.value = pageData.totalPageCount;
+    totalElements.value = pageData.totalElementCount;
+
     // 백엔드 DTO를 프론트엔드 인터페이스로 매핑
-    // 백엔드 응답 예시: { totalCost, placeCount, viewCount, likeCount, forkCount, ... }
-    plans.value = response.data.map((item: any) => ({
+    // 백엔드 응답 예시: { content: [], ... }
+    plans.value = pageData.content.map((item: any) => ({
       id: item.id.toString(),
       title: item.title,
-      author: item.author ,
+      author: item.author,
       authorNickname: item.authorNickname || item.author, // 닉네임 추가
       authorAvatar: item.authorProfileImage || "",
       description: item.description || "설명 없음",
@@ -114,6 +128,12 @@ onMounted(() => {
   fetchPopularTags();
 });
 
+const handlePageChange = (page: number) => {
+  currentPage.value = page;
+  fetchPlans();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
 const toggleTag = (tag: string) => {
   if (selectedTags.value.includes(tag)) {
     selectedTags.value = selectedTags.value.filter((t) => t !== tag);
@@ -149,7 +169,7 @@ const handleForkPlan = async (e: Event, planId: string) => {
     }
   } catch (error) {
     console.error("Fork 실패:", error);
-    alert("로그인이 필요하거나 오류가 발생했습니다.");
+    alert("로그인이 필요합니다.");
   }
 };
 
@@ -323,10 +343,14 @@ const filteredPlans = computed(() => {
         @click="handleViewDetail(plan.id)"
       >
         <!-- Thumbnail Image -->
-        <div class="relative w-full h-40 overflow-hidden bg-gradient-to-br from-blue-50 to-purple-50">
+        <div
+          class="relative w-full h-40 overflow-hidden bg-gradient-to-br from-blue-50 to-purple-50"
+        >
           <!-- Fallback UI (항상 배경에 렌더링) -->
           <div class="w-full h-full flex items-center justify-center">
-            <span class="text-3xl font-bold text-purple-300">{{ plan.authorNickname.substring(0, 3) }}</span>
+            <span class="text-3xl font-bold text-purple-300">{{
+              plan.authorNickname.substring(0, 3)
+            }}</span>
           </div>
 
           <!-- 실제 이미지 (Fallback 위에 겹쳐짐) -->
@@ -405,5 +429,12 @@ const filteredPlans = computed(() => {
         </div>
       </div>
     </div>
+
+    <!-- Pagination -->
+    <Pagination
+      :current-page="currentPage"
+      :total-pages="totalPages"
+      @page-change="handlePageChange"
+    />
   </div>
 </template>

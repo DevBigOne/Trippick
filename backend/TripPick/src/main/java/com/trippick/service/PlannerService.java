@@ -16,6 +16,7 @@ import com.trippick.mapper.PlanMemberMapper;
 import com.trippick.mapper.PlannerMapper;
 import com.trippick.model.TravelPlan;
 import com.trippick.model.PlanMember;
+import com.trippick.dto.response.PageResponse;
 
 import lombok.RequiredArgsConstructor;
 
@@ -98,9 +99,23 @@ public class PlannerService {
 		return plannerMapper.selectTravelPlanDetail(planId, userId);
 	}
 
+
+
 	@Transactional(readOnly = true)
-	public List<TravelPlanResponse> getPublicTravelPlans(String keyword, String sort) {
-		return plannerMapper.selectPublicTravelPlans();
+	public PageResponse<TravelPlanResponse> getPublicTravelPlans(int page, int size) {
+		long totalElements = plannerMapper.countPublicTravelPlans();
+		int totalPages = (int) Math.ceil((double) totalElements / size);
+		int offset = page * size;
+		
+		List<TravelPlanResponse> content = plannerMapper.selectPublicTravelPlans(size, offset);
+		
+		return PageResponse.<TravelPlanResponse>builder()
+				.content(content)
+				.currPageNum(page)
+				.totalPageCount(totalPages)
+				.totalElementCount(totalElements)
+				.pageSize(size)
+				.build();
 	}
 
 	@Transactional(readOnly = true)
