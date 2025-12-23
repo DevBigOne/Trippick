@@ -37,7 +37,10 @@ public class SecurityConfig {
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/api/auth/**", "/api/attractions/**", "/uploads/**", "/ws-stomp/**", "/api/ai/**").permitAll() // 공개 허용 경로
+                        .requestMatchers("/api/auth/**", "/api/attractions/**", "/uploads/**", "/ws-stomp/**", "/api/ai/**").permitAll() // 기본 공개 경로
+                        .requestMatchers("/api/plans/my").authenticated() // '내 플랜'은 반드시 인증 필요
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/plans/**").permitAll() // 그 외 플랜 조회(상세, 댓글 등)는 공개
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/plans/*/view").permitAll() // 조회수 증가는 공개
                         .anyRequest().authenticated());
 
         return http.build();

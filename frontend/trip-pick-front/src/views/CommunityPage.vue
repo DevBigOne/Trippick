@@ -65,7 +65,7 @@ const fetchPlans = async () => {
     plans.value = response.data.map((item: any) => ({
       id: item.id.toString(),
       title: item.title,
-      author: item.author ,
+      author: item.author,
       authorNickname: item.authorNickname || item.author, // 닉네임 추가
       authorAvatar: item.authorProfileImage || "",
       description: item.description || "설명 없음",
@@ -149,7 +149,7 @@ const handleForkPlan = async (e: Event, planId: string) => {
     }
   } catch (error) {
     console.error("Fork 실패:", error);
-    alert("로그인이 필요하거나 오류가 발생했습니다.");
+    alert("로그인이 필요합니다.");
   }
 };
 
@@ -323,10 +323,14 @@ const filteredPlans = computed(() => {
         @click="handleViewDetail(plan.id)"
       >
         <!-- Thumbnail Image -->
-        <div class="relative w-full h-40 overflow-hidden bg-gradient-to-br from-blue-50 to-purple-50">
+        <div
+          class="relative w-full h-40 overflow-hidden bg-gradient-to-br from-blue-50 to-purple-50"
+        >
           <!-- Fallback UI (항상 배경에 렌더링) -->
           <div class="w-full h-full flex items-center justify-center">
-            <span class="text-3xl font-bold text-purple-300">{{ plan.authorNickname.substring(0, 3) }}</span>
+            <span class="text-3xl font-bold text-purple-300">{{
+              plan.authorNickname.substring(0, 3)
+            }}</span>
           </div>
 
           <!-- 실제 이미지 (Fallback 위에 겹쳐짐) -->

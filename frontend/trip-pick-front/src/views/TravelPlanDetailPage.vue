@@ -28,41 +28,41 @@ const planId = route.params.id as string;
 const commentSectionRef = ref<HTMLElement | null>(null);
 
 const scrollToComments = () => {
-  commentSectionRef.value?.scrollIntoView({ behavior: 'smooth' });
+  commentSectionRef.value?.scrollIntoView({ behavior: "smooth" });
 };
 
-  interface CommunityTravelPlan {
-    id: string;
-    title: string;
-    description: string;
-    author: {
-      name: string;
-      nickname: string; // Add this
-      avatar?: string;
-    };
-    thumbnailUrl?: string;
-    days: {
-      dayNumber: number;
-      date: string;
-      places: Place[];
-    }[];
-    tags: string[];
-    // 백엔드 응답이 평탄화되어 옴
-    viewCount: number;
-    likeCount: number;
-    forkCount: number;
-    isLiked?: boolean;
+interface CommunityTravelPlan {
+  id: string;
+  title: string;
+  description: string;
+  author: {
+    name: string;
+    nickname: string; // Add this
+    avatar?: string;
+  };
+  thumbnailUrl?: string;
+  days: {
+    dayNumber: number;
+    date: string;
+    places: Place[];
+  }[];
+  tags: string[];
+  // 백엔드 응답이 평탄화되어 옴
+  viewCount: number;
+  likeCount: number;
+  forkCount: number;
+  isLiked?: boolean;
 
-    // UI 호환성을 위한 파생 필드 (fetch 시 매핑)
-    stats: {
-      views: number;
-      forks: number;
-      likes: number;
-      comments: number;
-    };
-    createdAt: string;
-    updatedAt: string;
-  }
+  // UI 호환성을 위한 파생 필드 (fetch 시 매핑)
+  stats: {
+    views: number;
+    forks: number;
+    likes: number;
+    comments: number;
+  };
+  createdAt: string;
+  updatedAt: string;
+}
 const isLiked = ref(false);
 const isBookmarked = ref(false);
 const likeCount = ref(0);
@@ -84,12 +84,12 @@ const fetchDetail = async () => {
         comments: 0, // 댓글 기능 아직 미구현
       },
       // author 객체 매핑
-              author: {
-                name: data.authorName || "익명",
-                nickname: data.authorNickname || data.authorName || "익명",
-                avatar: data.authorProfileImage || "",
-              },
-            };
+      author: {
+        name: data.authorName || "익명",
+        nickname: data.authorNickname || data.authorName || "익명",
+        avatar: data.authorProfileImage || "",
+      },
+    };
     plan.value = mappedData;
 
     // author 정보가 없을 경우를 대비한 방어 로직 (이중 안전장치)
@@ -152,7 +152,7 @@ const handleLike = async () => {
     likeCount.value = previousIsLiked
       ? likeCount.value + 1
       : likeCount.value - 1;
-    alert("로그인이 필요하거나 오류가 발생했습니다.");
+    alert("로그인이 필요합니다.");
   }
 };
 
@@ -195,7 +195,7 @@ const handleFork = async () => {
     }
   } catch (error) {
     console.error("Fork 실패:", error);
-    alert("로그인이 필요하거나 오류가 발생했습니다.");
+    alert("로그인이 필요합니다.");
   }
 };
 
@@ -328,10 +328,14 @@ const categoryBudgets = computed(() => {
         ></div>
 
         <!-- 썸네일 이미지 -->
-        <div class="relative w-full h-80 overflow-hidden bg-gradient-to-br from-blue-50 to-purple-50">
+        <div
+          class="relative w-full h-80 overflow-hidden bg-gradient-to-br from-blue-50 to-purple-50"
+        >
           <!-- Fallback UI -->
           <div class="w-full h-full flex items-center justify-center">
-            <span class="text-5xl font-bold text-purple-300">{{ plan.author.nickname.substring(0, 3) }}</span>
+            <span class="text-5xl font-bold text-purple-300">{{
+              plan.author.nickname.substring(0, 3)
+            }}</span>
           </div>
           <!-- 실제 이미지 -->
           <img
@@ -355,7 +359,10 @@ const categoryBudgets = computed(() => {
                 :alt="plan.author.name"
                 class="w-full h-full object-cover"
               />
-              <div v-else class="w-full h-full bg-gradient-to-br from-blue-500 to-purple-600 text-white flex items-center justify-center font-bold text-lg">
+              <div
+                v-else
+                class="w-full h-full bg-gradient-to-br from-blue-500 to-purple-600 text-white flex items-center justify-center font-bold text-lg"
+              >
                 {{ plan.author.nickname.substring(0, 3) }}
               </div>
             </div>
