@@ -23,10 +23,10 @@ public class NotificationController {
 
     @Operation(summary = "내 알림 목록 조회")
     @GetMapping
-    public ResponseEntity<List<NotificationResponse>> getNotifications(
+    public ResponseEntity<Map<String, Object>> getNotifications(
             @AuthenticationPrincipal User user,
             @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "5") int size) {
+            @RequestParam(defaultValue = "4") int size) {
         return ResponseEntity.ok(notificationService.getNotifications(user.getId(), page, size));
     }
 

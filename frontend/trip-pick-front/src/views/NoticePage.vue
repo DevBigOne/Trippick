@@ -1,685 +1,306 @@
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import { ref, computed, onMounted, watch } from "vue";
 import {
-  Bell,
-  Pin,
-  Calendar,
-  ChevronRight,
-  Search,
-  TrendingUp,
-  AlertCircle,
-  Sparkles,
-  Megaphone,
-  Plus,
+  Bell, Pin, Calendar, ChevronRight, Search, TrendingUp,
+  AlertCircle, Sparkles, Megaphone, ChevronLeft, ChevronsLeft,
+  ChevronsRight, Info
 } from "lucide-vue-next";
-import Modal from "../components/Modal.vue";
+import axios from "axios";
+import { useUserStore } from "@/stores/user";
+import { storeToRefs } from "pinia";
 
-interface Notice {
-  id: number;
-  title: string;
-  content: string;
-  date: string;
-  category: "업데이트" | "점검" | "이벤트" | "안내" | "긴급";
-  isPinned?: boolean;
-  isNew?: boolean;
-  views?: number;
-}
+const userStore = useUserStore();
+const { isAdmin } = storeToRefs(userStore);
 
+// State
+const notices = ref<any[]>([]);
+const pinnedNotices = ref<any[]>([]);
+const selectedNotice = ref<any>(null);
+const isLoading = ref(false);
+
+// Filter & Pagination
 const searchQuery = ref("");
-const selectedNotice = ref<Notice | null>(null);
-const selectedCategory = ref<string>("전체");
-const isWriteDialogOpen = ref(false);
+const currentPage = ref(1);
+const totalPages = ref(1);
+const limit = 8;
 
-const noticeList = ref<Notice[]>([
-  {
-    id: 1,
-    title: "🎉 TripPick 정식 오픈을 축하합니다!",
-    content: `안녕하세요, TripPick 팀입니다.
+const categories = ["전체", "안내", "점검", "이벤트", "긴급"];
+const selectedCategory = ref("전체");
 
-드디어 여러분과 함께할 수 있게 되어 매우 기쁩니다! 🎊
+const loadNotices = async () => {
+  isLoading.value = true;
+  try {
+    // 1. 고정 공지 가져오기 (첫 페이지일 때만 또는 항상)
+    if (currentPage.value === 1) {
+      const pinnedRes = await axios.get("/api/notices/pinned");
+      pinnedNotices.value = pinnedRes.data;
+    }
 
-TripPick은 여행을 사랑하는 모든 분들을 위한 플랫폼입니다. 여행 계획을 쉽게 세우고, 다른 사람들의 멋진 여행 계획을 참고하며, 함께 여행을 준비할 수 있는 공간을 만들고자 했습니다.
-
-주요 기능:
-• 직관적인 여행 플래너
-• 위치 기반 핫플레이스 추천
-• 커뮤니티 공유 및 Fork 기능
-• 협업 여행 계획
-• AI 챗봇 도우미
-
-앞으로도 여러분의 소중한 의견을 바탕으로 더 나은 서비스를 제공하겠습니다.
-
-감사합니다! ✈️`,
-    date: "2025-11-17",
-    category: "안내",
-    isPinned: true,
-    isNew: true,
-    views: 1247,
-  },
-  {
-    id: 2,
-    title: "[긴급] 서버 점검 안내 (11/20 02:00~04:00)",
-    content: `안정적인 서비스 제공을 위한 서버 점검이 예정되어 있습니다.
-
-점검 일시: 2025년 11월 20일 (수) 02:00 ~ 04:00 (약 2시간)
-
-점검 내용:
-• 서버 안정화 작업
-• 데이터베이스 최적화
-• 보안 업데이트
-
-점검 시간 동안 서비스 이용이 일시적으로 중단될 수 있습니다.
-이용에 불편을 드려 죄송합니다.`,
-    date: "2025-11-16",
-    category: "점검",
-    isPinned: true,
-    isNew: true,
-    views: 892,
-  },
-  {
-    id: 3,
-    title: "🎁 11월 이벤트: 여행 계획 공유하고 상품 받자!",
-    content: `11월 한 달간 진행되는 특별 이벤트를 소개합니다!
-
-이벤트 기간: 2025.11.01 ~ 2025.11.30
-
-참여 방법:
-1. 나만의 여행 계획 만들기
-2. 커뮤니티에 공유하기
-3. #11월이벤트 태그 추가하기
-
-경품:
-• 1등 (1명): 제주도 왕복 항공권
-• 2등 (3명): 스타벅스 기프티콘 5만원권
-• 3등 (10명): 편의점 상품권 1만원권
-
-많은 참여 부탁드립니다! 🎉`,
-    date: "2025-11-15",
-    category: "이벤트",
-    isPinned: false,
-    isNew: true,
-    views: 2341,
-  },
-  {
-    id: 4,
-    title: "새로운 기능 업데이트: 이미지 업로드 기능 추가",
-    content: `여행 계획에 더욱 생동감을 불어넣을 수 있는 기능이 추가되었습니다!
-
-업데이트 내용:
-• 여행 계획 대표 이미지 업로드 가능
-• 드래그 & 드롭 업로드 지원
-• 이미지 미리보기 기능
-• 최대 5MB까지 업로드 가능
-
-커뮤니티에 공유할 때 여러분의 여행 계획이 더욱 돋보일 거예요!
-
-지금 바로 플래너에서 확인해보세요! 📸`,
-    date: "2025-11-14",
-    category: "업데이트",
-    isPinned: false,
-    isNew: false,
-    views: 1523,
-  },
-  {
-    id: 5,
-    title: "Google Maps API 설정 가이드",
-    content: `TripPick의 지도 기능을 사용하기 위한 설정 방법을 안내합니다.
-
-개발자 가이드:
-
-1. Google Cloud Console에서 API 키 발급
-2. Maps JavaScript API 활성화
-3. Places API 활성화
-4. 코드에 API 키 설정
-
-자세한 내용은 사용 가이드를 참고해주세요.
-
-문의사항이 있으시면 언제든지 고객지원으로 연락주세요!`,
-    date: "2025-11-13",
-    category: "안내",
-    isPinned: false,
-    isNew: false,
-    views: 756,
-  },
-  {
-    id: 6,
-    title: "커뮤니티 가이드라인 안내",
-    content: `모두가 즐거운 커뮤니티를 만들기 위한 가이드라인입니다.
-
-금지 사항:
-• 욕설 및 비방
-• 상업적 광고
-• 개인정보 무단 게시
-• 저작권 침해 콘텐츠
-
-위반 시 게시물 삭제 및 계정 정지 조치가 있을 수 있습니다.
-
-함께 만드는 건강한 커뮤니티, TripPick이 함께합니다! 🤝`,
-    date: "2025-11-10",
-    category: "안내",
-    isPinned: false,
-    isNew: false,
-    views: 634,
-  },
-  {
-    id: 7,
-    title: "v1.0.0 정식 버전 릴리즈",
-    content: `TripPick v1.0.0 정식 버전이 출시되었습니다!
-
-주요 기능:
-✅ 여행 플래너
-✅ 커뮤니티 게시판
-✅ 핫플레이스 지도
-✅ Fork 기능
-✅ 협업 초대 기능
-✅ AI 챗봇
-
-앞으로도 지속적인 업데이트를 통해 더 나은 서비스를 제공하겠습니다.
-
-여러분의 피드백을 기다립니다! 💜`,
-    date: "2025-11-05",
-    category: "업데이트",
-    isPinned: false,
-    isNew: false,
-    views: 1891,
-  },
-]);
-
-// Form state
-const formTitle = ref("");
-const formContent = ref("");
-const formCategory = ref<"업데이트" | "점검" | "이벤트" | "안내" | "긴급">(
-  "안내"
-);
-const formIsPinned = ref(false);
-
-const categories = ["전체", "업데이트", "점검", "이벤트", "안내", "긴급"];
-
-const handleSubmit = () => {
-  if (!formTitle.value.trim() || !formContent.value.trim()) {
-    alert("제목과 내용을 입력해주세요.");
-    return;
+    // 2. 일반 공지 가져오기
+    const res = await axios.get("/api/notices", {
+      params: {
+        keyword: searchQuery.value,
+        page: currentPage.value,
+        limit: limit
+      }
+    });
+    
+    // 고정 공지가 목록에 중복될 수 있으므로 필터링 (선택 사항)
+    notices.value = res.data.notices.filter((n: any) => !n.isPinned);
+    totalPages.value = res.data.totalPages;
+  } catch (error) {
+    console.error("Failed to load notices:", error);
+  } finally {
+    isLoading.value = false;
   }
-
-  const newNotice: Notice = {
-    id: Math.max(...noticeList.value.map((n) => n.id), 0) + 1,
-    title: formTitle.value,
-    content: formContent.value,
-    category: formCategory.value,
-    date: new Date().toISOString().split("T")[0] || "",
-    isPinned: formIsPinned.value,
-    isNew: true,
-    views: 0,
-  };
-
-  noticeList.value = [newNotice, ...noticeList.value];
-  selectedNotice.value = newNotice;
-  isWriteDialogOpen.value = false;
-
-  // Reset form
-  formTitle.value = "";
-  formContent.value = "";
-  formCategory.value = "안내";
-  formIsPinned.value = false;
 };
 
-const getCategoryColor = (category: string) => {
+const fetchDetail = async (id: number) => {
+  try {
+    const res = await axios.get(`/api/notices/${id}`);
+    selectedNotice.value = res.data;
+    // 상세 조회 시 목록의 조회수도 업데이트 (선택 사항)
+    const notice = notices.value.find(n => n.id === id) || pinnedNotices.value.find(n => n.id === id);
+    if (notice) notice.viewCount++;
+  } catch (error) {
+    console.error("Failed to fetch notice detail:", error);
+  }
+};
+
+const handleSearch = () => {
+  currentPage.value = 1;
+  loadNotices();
+};
+
+const changePage = (page: number) => {
+  if (page < 1 || page > totalPages.value) return;
+  currentPage.value = page;
+  loadNotices();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
+const formatDate = (dateStr: string) => {
+  if (!dateStr) return "-";
+  const date = new Date(dateStr);
+  return `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}.${String(date.getDate()).padStart(2, '0')}`;
+};
+
+const getCategoryStyles = (category: string) => {
   switch (category) {
-    case "업데이트":
-      return "bg-blue-100 text-blue-700 border-blue-300";
-    case "점검":
-      return "bg-red-100 text-red-700 border-red-300";
-    case "이벤트":
-      return "bg-purple-100 text-purple-700 border-purple-300";
-    case "안내":
-      return "bg-green-100 text-green-700 border-green-300";
-    case "긴급":
-      return "bg-orange-100 text-orange-700 border-orange-300";
-    default:
-      return "bg-gray-100 text-gray-700 border-gray-300";
+    case "긴급": return "bg-red-50 text-red-600 border-red-100";
+    case "이벤트": return "bg-purple-50 text-purple-600 border-purple-100";
+    case "점검": return "bg-amber-50 text-amber-600 border-amber-100";
+    default: return "bg-blue-50 text-blue-600 border-blue-100";
   }
 };
 
 const getCategoryIcon = (category: string) => {
   switch (category) {
-    case "업데이트":
-      return Sparkles;
-    case "점검":
-      return AlertCircle;
-    case "이벤트":
-      return Megaphone;
-    case "안내":
-      return Bell;
-    case "긴급":
-      return AlertCircle;
-    default:
-      return Bell;
+    case "긴급": return AlertCircle;
+    case "이벤트": return Megaphone;
+    case "점검": return Sparkles;
+    default: return Info;
   }
 };
 
-const filteredNotices = computed(() => {
-  return noticeList.value.filter((notice) => {
-    const matchesCategory =
-      selectedCategory.value === "전체" ||
-      notice.category === selectedCategory.value;
-    const matchesSearch =
-      notice.title.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
-      notice.content.toLowerCase().includes(searchQuery.value.toLowerCase());
-    return matchesCategory && matchesSearch;
-  });
+onMounted(() => {
+  loadNotices();
 });
 
-const pinnedNotices = computed(() =>
-  filteredNotices.value.filter((n) => n.isPinned)
-);
-const regularNotices = computed(() =>
-  filteredNotices.value.filter((n) => !n.isPinned)
-);
+// 검색어 입력 시 실시간 필터링 (디바운싱 없이 우선 구현)
+watch(selectedCategory, () => {
+  // 실제 백엔드에 카테고리 필터가 있다면 API 호출, 없다면 클라이언트 필터
+  // 현재는 keyword 검색에 포함시키거나 전체 로드
+  handleSearch();
+});
 </script>
 
 <template>
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-    <!-- Header -->
-    <div class="mb-8">
-      <div class="flex items-center justify-between gap-3 mb-4">
-        <div class="flex items-center gap-3">
-          <div
-            class="w-12 h-12 bg-gradient-to-br from-blue-500 to-purple-600 rounded-xl flex items-center justify-center"
-          >
-            <Bell class="w-6 h-6 text-white" />
-          </div>
+  <div class="min-h-screen bg-gray-50/50 pb-20">
+    <!-- Hero Section -->
+    <div class="bg-white border-b border-gray-200 pt-12 pb-8 mb-8">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div>
-            <h1
-              class="text-3xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent"
-            >
-              공지사항
-            </h1>
-            <p class="text-sm text-gray-600">
-              TripPick의 새로운 소식을 확인하세요
-            </p>
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 text-blue-600 text-xs font-bold mb-4 uppercase tracking-wider">
+              <Bell class="w-3 h-3" /> Notice & News
+            </div>
+            <h1 class="text-4xl font-extrabold text-gray-900 tracking-tight mb-2">공지사항</h1>
+            <p class="text-lg text-gray-500">TripPick의 새로운 소식과 안내사항을 전해드립니다.</p>
           </div>
+          
+          <!-- 관리자용 대시보드 이동 버튼 (선택 사항) -->
+          <router-link v-if="isAdmin" to="/admin" class="inline-flex items-center gap-2 px-5 py-2.5 bg-gray-900 text-white rounded-xl font-bold hover:bg-gray-800 transition-all shadow-lg shadow-gray-200">
+            관리자 모드 이동
+          </router-link>
         </div>
-        <button
-          @click="isWriteDialogOpen = true"
-          class="bg-gradient-to-r from-blue-500 to-purple-600 text-white px-4 py-2 rounded-md flex items-center gap-2 hover:from-blue-600 hover:to-purple-700 transition-colors"
-        >
-          <Plus class="w-4 h-4" />
-          <span class="hidden sm:inline">글쓰기</span>
-        </button>
-      </div>
 
-      <!-- Search and Filter -->
-      <div class="flex flex-col sm:flex-row gap-4 mb-6">
-        <div class="flex-1 relative">
-          <Search
-            class="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400"
-          />
-          <input
-            placeholder="공지사항 검색..."
+        <!-- Search Bar -->
+        <div class="mt-10 relative max-w-2xl">
+          <Search class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+          <input 
             v-model="searchQuery"
-            class="w-full pl-10 h-10 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+            @keyup.enter="handleSearch"
+            type="text" 
+            placeholder="궁금한 내용을 검색해보세요" 
+            class="w-full pl-12 pr-24 py-4 bg-gray-50 border border-gray-200 rounded-2xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none transition-all text-gray-900"
           />
-        </div>
-      </div>
-
-      <!-- Category Filters -->
-      <div class="flex gap-2 flex-wrap">
-        <button
-          v-for="category in categories"
-          :key="category"
-          @click="selectedCategory = category"
-          class="px-3 py-1.5 rounded-md text-sm font-medium transition-colors border"
-          :class="
-            selectedCategory === category
-              ? 'bg-gradient-to-r from-blue-500 to-purple-600 text-white border-transparent'
-              : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
-          "
-        >
-          {{ category }}
-        </button>
-      </div>
-    </div>
-
-    <!-- Stats -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
-      <div
-        class="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-6 shadow-md"
-      >
-        <div class="flex items-center gap-3">
-          <div
-            class="w-10 h-10 rounded-lg bg-blue-500 flex items-center justify-center"
+          <button 
+            @click="handleSearch"
+            class="absolute right-2 top-1/2 -translate-y-1/2 px-5 py-2 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-700 transition-all"
           >
-            <Bell class="w-5 h-5 text-white" />
-          </div>
-          <div>
-            <p class="text-sm text-gray-600">전체 공지</p>
-            <p class="text-2xl font-bold text-blue-900">
-              {{ noticeList.length }}개
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div
-        class="bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg p-6 shadow-md"
-      >
-        <div class="flex items-center gap-3">
-          <div
-            class="w-10 h-10 rounded-lg bg-purple-500 flex items-center justify-center"
-          >
-            <Sparkles class="w-5 h-5 text-white" />
-          </div>
-          <div>
-            <p class="text-sm text-gray-600">새 소식</p>
-            <p class="text-2xl font-bold text-purple-900">
-              {{ noticeList.filter((n) => n.isNew).length }}개
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div
-        class="bg-gradient-to-br from-orange-50 to-orange-100 rounded-lg p-6 shadow-md"
-      >
-        <div class="flex items-center gap-3">
-          <div
-            class="w-10 h-10 rounded-lg bg-orange-500 flex items-center justify-center"
-          >
-            <Pin class="w-5 h-5 text-white" />
-          </div>
-          <div>
-            <p class="text-sm text-gray-600">고정 공지</p>
-            <p class="text-2xl font-bold text-orange-900">
-              {{ pinnedNotices.length }}개
-            </p>
-          </div>
+            검색
+          </button>
         </div>
       </div>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <!-- Notice List -->
-      <div class="lg:col-span-1 space-y-3">
-        <!-- Pinned Notices -->
-        <div v-if="pinnedNotices.length > 0" class="mb-4">
-          <div class="flex items-center gap-2 mb-2 px-2">
-            <Pin class="w-4 h-4 text-orange-600" />
-            <p class="text-sm font-semibold text-gray-700">고정 공지</p>
-          </div>
-          <div
-            v-for="notice in pinnedNotices"
-            :key="notice.id"
-            @click="selectedNotice = notice"
-            class="bg-white rounded-lg shadow-sm cursor-pointer transition-all hover:shadow-lg border-l-4 p-4 mb-3"
-            :class="
-              selectedNotice?.id === notice.id
-                ? 'border-l-purple-500 bg-purple-50'
-                : 'border-l-orange-400 hover:border-l-purple-400'
-            "
-          >
-            <div class="flex items-start justify-between gap-2 mb-2">
-              <span
-                class="border flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium"
-                :class="getCategoryColor(notice.category)"
-              >
-                <component
-                  :is="getCategoryIcon(notice.category)"
-                  class="w-3 h-3"
-                />
-                {{ notice.category }}
-              </span>
-              <span
-                v-if="notice.isNew"
-                class="bg-red-500 text-white text-xs px-1.5 py-0.5 rounded font-bold"
-              >
-                NEW
-              </span>
-            </div>
-            <h3 class="font-semibold text-sm mb-2 line-clamp-2">
-              {{ notice.title }}
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        
+        <!-- Notice List (L) -->
+        <div class="lg:col-span-5 space-y-4">
+          <!-- Pinned Section -->
+          <div v-if="currentPage === 1 && pinnedNotices.length > 0" class="space-y-3 mb-8">
+            <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2 px-1">
+              <Pin class="w-3 h-3 text-blue-500" /> 중요 공지사항
             </h3>
-            <div
-              class="flex items-center justify-between text-xs text-gray-500"
+            <div 
+              v-for="notice in pinnedNotices" 
+              :key="'pinned-'+notice.id"
+              @click="fetchDetail(notice.id)"
+              class="group relative bg-blue-50/50 border border-blue-100 rounded-2xl p-5 cursor-pointer transition-all hover:shadow-md hover:border-blue-200"
+              :class="{'ring-2 ring-blue-500 border-transparent': selectedNotice?.id === notice.id}"
             >
-              <div class="flex items-center gap-1">
-                <Calendar class="w-3 h-3" />
-                {{ notice.date }}
+              <div class="flex items-start justify-between gap-4 mb-3">
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-blue-100 text-blue-600 text-[10px] font-bold">
+                  <component :is="getCategoryIcon(notice.category)" class="w-3 h-3" />
+                  {{ notice.category }}
+                </span>
+                <span class="text-[10px] font-bold text-blue-400 bg-white px-2 py-1 rounded-md border border-blue-50">PINNED</span>
               </div>
-              <div class="flex items-center gap-1">
-                <TrendingUp class="w-3 h-3" />
-                {{ notice.views }}
+              <h4 class="font-bold text-gray-900 leading-snug group-hover:text-blue-600 transition-colors mb-2">{{ notice.title }}</h4>
+              <div class="flex items-center gap-4 text-[11px] text-gray-400 font-medium">
+                <span class="flex items-center gap-1"><Calendar class="w-3 h-3" /> {{ formatDate(notice.createdAt) }}</span>
+                <span class="flex items-center gap-1"><TrendingUp class="w-3 h-3" /> {{ notice.viewCount }} views</span>
               </div>
             </div>
           </div>
-        </div>
 
-        <!-- Regular Notices -->
-        <div v-if="regularNotices.length > 0">
-          <p class="text-sm font-semibold text-gray-700 mb-2 px-2">일반 공지</p>
-          <div
-            v-for="notice in regularNotices"
-            :key="notice.id"
-            @click="selectedNotice = notice"
-            class="bg-white rounded-lg shadow-sm cursor-pointer transition-all hover:shadow-lg border-l-4 p-4 mb-3"
-            :class="
-              selectedNotice?.id === notice.id
-                ? 'border-l-purple-500 bg-purple-50'
-                : 'border-l-blue-300 hover:border-l-purple-400'
-            "
-          >
-            <div class="flex items-start justify-between gap-2 mb-2">
-              <span
-                class="border flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium"
-                :class="getCategoryColor(notice.category)"
-              >
-                <component
-                  :is="getCategoryIcon(notice.category)"
-                  class="w-3 h-3"
-                />
-                {{ notice.category }}
-              </span>
-              <span
-                v-if="notice.isNew"
-                class="bg-red-500 text-white text-xs px-1.5 py-0.5 rounded font-bold"
-              >
-                NEW
-              </span>
-            </div>
-            <h3 class="font-semibold text-sm mb-2 line-clamp-2">
-              {{ notice.title }}
-            </h3>
-            <div
-              class="flex items-center justify-between text-xs text-gray-500"
+          <!-- Regular Section -->
+          <div class="space-y-3">
+            <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest px-1">일반 소식</h3>
+            <div 
+              v-for="notice in notices" 
+              :key="notice.id"
+              @click="fetchDetail(notice.id)"
+              class="group bg-white border border-gray-100 rounded-2xl p-5 cursor-pointer transition-all hover:shadow-md hover:border-blue-200"
+              :class="{'ring-2 ring-blue-500 border-transparent bg-blue-50/30': selectedNotice?.id === notice.id}"
             >
-              <div class="flex items-center gap-1">
-                <Calendar class="w-3 h-3" />
-                {{ notice.date }}
+              <div class="flex items-center gap-2 mb-3">
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border" :class="getCategoryStyles(notice.category)">
+                  {{ notice.category }}
+                </span>
               </div>
-              <div class="flex items-center gap-1">
-                <TrendingUp class="w-3 h-3" />
-                {{ notice.views }}
+              <h4 class="font-bold text-gray-900 leading-snug group-hover:text-blue-600 transition-colors mb-2 line-clamp-1">{{ notice.title }}</h4>
+              <div class="flex items-center gap-4 text-[11px] text-gray-400 font-medium">
+                <span>{{ formatDate(notice.createdAt) }}</span>
+                <span class="w-1 h-1 rounded-full bg-gray-200"></span>
+                <span>{{ notice.viewCount }} views</span>
               </div>
             </div>
+
+            <div v-if="notices.length === 0 && !isLoading" class="py-20 text-center bg-white rounded-3xl border border-dashed border-gray-200">
+              <Search class="w-10 h-10 text-gray-200 mx-auto mb-4" />
+              <p class="text-gray-400 font-medium">검색 결과가 없습니다.</p>
+            </div>
+          </div>
+
+          <!-- Pagination -->
+          <div v-if="totalPages > 1" class="flex items-center justify-center gap-2 pt-6">
+            <button @click="changePage(currentPage - 1)" :disabled="currentPage === 1" class="p-2 rounded-xl bg-white border border-gray-200 text-gray-400 disabled:opacity-30 hover:bg-gray-50 transition-all">
+              <ChevronLeft class="w-5 h-5" />
+            </button>
+            <div class="flex gap-1">
+              <button 
+                v-for="p in totalPages" :key="p"
+                @click="changePage(p)"
+                class="w-10 h-10 rounded-xl text-sm font-bold transition-all"
+                :class="p === currentPage ? 'bg-blue-600 text-white shadow-lg shadow-blue-100' : 'bg-white border border-gray-200 text-gray-500 hover:bg-gray-50'"
+              >
+                {{ p }}
+              </button>
+            </div>
+            <button @click="changePage(currentPage + 1)" :disabled="currentPage === totalPages" class="p-2 rounded-xl bg-white border border-gray-200 text-gray-400 disabled:opacity-30 hover:bg-gray-50 transition-all">
+              <ChevronRight class="w-5 h-5" />
+            </button>
           </div>
         </div>
 
-        <div
-          v-if="filteredNotices.length === 0"
-          class="border-2 border-dashed rounded-lg p-8 text-center"
-        >
-          <Bell class="w-12 h-12 text-gray-300 mx-auto mb-3" />
-          <p class="text-gray-500">검색 결과가 없습니다</p>
-        </div>
-      </div>
-
-      <!-- Notice Detail -->
-      <div class="lg:col-span-2">
-        <div
-          v-if="selectedNotice"
-          class="bg-white rounded-lg shadow-lg sticky top-4 overflow-hidden"
-        >
-          <div
-            class="bg-gradient-to-r from-blue-50 via-purple-50 to-pink-50 border-b border-purple-100 p-6"
-          >
-            <div class="flex items-start justify-between gap-4 mb-4">
-              <span
-                class="border-2 flex items-center gap-1.5 px-3 py-1.5 rounded-full shadow-sm font-semibold text-sm"
-                :class="getCategoryColor(selectedNotice.category)"
-              >
-                <component
-                  :is="getCategoryIcon(selectedNotice.category)"
-                  class="w-4 h-4"
-                />
-                {{ selectedNotice.category }}
-              </span>
-              <span
-                v-if="selectedNotice.isNew"
-                class="bg-gradient-to-r from-red-500 to-pink-500 text-white border-0 px-3 py-1.5 rounded-full shadow-md animate-pulse text-xs font-bold"
-              >
-                ✨ NEW
-              </span>
-            </div>
-            <h2 class="text-2xl font-bold leading-relaxed mb-4">
-              {{ selectedNotice.title }}
-            </h2>
-            <div
-              class="flex flex-wrap items-center gap-3 text-sm text-gray-600"
-            >
-              <div
-                class="flex items-center gap-1.5 bg-white/70 px-3 py-1.5 rounded-full"
-              >
-                <Calendar class="w-4 h-4 text-blue-500" />
-                <span>{{ selectedNotice.date }}</span>
+        <!-- Notice Detail (R) -->
+        <div class="lg:col-span-7">
+          <div v-if="selectedNotice" class="bg-white rounded-3xl border border-gray-100 shadow-xl shadow-gray-100 overflow-hidden sticky top-24">
+            <div class="p-8 border-b border-gray-100">
+              <div class="flex items-center gap-3 mb-6">
+                <span class="px-3 py-1 rounded-full text-xs font-bold border" :class="getCategoryStyles(selectedNotice.category)">
+                  {{ selectedNotice.category }}
+                </span>
+                <span class="text-xs text-gray-400 font-medium">{{ formatDate(selectedNotice.createdAt) }}</span>
+                <span v-if="selectedNotice.isPinned" class="ml-auto inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-600 text-[10px] font-bold uppercase">
+                  <Pin class="w-3 h-3" /> Pinned
+                </span>
               </div>
-              <div
-                class="flex items-center gap-1.5 bg-white/70 px-3 py-1.5 rounded-full"
-              >
-                <TrendingUp class="w-4 h-4 text-purple-500" />
-                <span>조회수 {{ selectedNotice.views }}</span>
-              </div>
-              <div
-                v-if="selectedNotice.isPinned"
-                class="flex items-center gap-1.5 bg-orange-100 text-orange-700 px-3 py-1.5 rounded-full font-medium"
-              >
-                <Pin class="w-4 h-4" />
-                <span>고정됨</span>
+              <h2 class="text-3xl font-extrabold text-gray-900 leading-tight mb-6">{{ selectedNotice.title }}</h2>
+              <div class="flex items-center gap-4">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-blue-500 to-purple-500 flex items-center justify-center text-white font-bold text-sm shadow-md">
+                    {{ selectedNotice.authorNickname?.charAt(0) || 'A' }}
+                  </div>
+                  <div>
+                    <p class="text-sm font-bold text-gray-900">{{ selectedNotice.authorNickname || '관리자' }}</p>
+                    <p class="text-[11px] text-gray-400 font-medium">TripPick Official Team</p>
+                  </div>
+                </div>
+                <div class="ml-auto flex items-center gap-2 text-xs text-gray-400 bg-gray-50 px-3 py-1.5 rounded-full">
+                  <TrendingUp class="w-3.5 h-3.5" />
+                  조회수 <span class="font-bold text-gray-600">{{ selectedNotice.viewCount }}</span>
+                </div>
               </div>
             </div>
-          </div>
-          <div class="p-6">
-            <div class="prose max-w-none">
-              <p
-                class="whitespace-pre-line text-gray-700 leading-relaxed text-base"
-              >
-                {{ selectedNotice.content }}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div
-          v-else
-          class="border-2 border-dashed h-full rounded-3xl overflow-hidden bg-white"
-        >
-          <div
-            class="flex flex-col items-center justify-center p-12 h-full min-h-[400px]"
-          >
-            <div
-              class="w-24 h-24 bg-gradient-to-br from-blue-100 via-purple-100 to-pink-100 rounded-3xl flex items-center justify-center mb-6 shadow-lg transform hover:scale-105 transition-transform duration-300"
-            >
-              <ChevronRight class="w-12 h-12 text-purple-600" />
-            </div>
-            <p class="text-gray-500 text-center leading-relaxed">
-              왼쪽 목록에서 공지사항을 선택하면<br />
-              자세한 내용을 확인할 수 있습니다
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Write Dialog -->
-    <Modal
-      :isOpen="isWriteDialogOpen"
-      title="공지사항 작성"
-      maxWidth="max-w-2xl"
-      @close="isWriteDialogOpen = false"
-    >
-      <div class="grid grid-cols-2 gap-4">
-        <div class="col-span-2">
-          <label class="block text-sm font-medium text-gray-700 mb-1"
-            >제목</label
-          >
-          <input
-            v-model="formTitle"
-            placeholder="공지사항 제목"
-            class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
-          />
-        </div>
-        <div class="col-span-2">
-          <label class="block text-sm font-medium text-gray-700 mb-1"
-            >내용</label
-          >
-          <textarea
-            v-model="formContent"
-            placeholder="공지사항 내용"
-            class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500 h-40"
-          ></textarea>
-        </div>
-        <div class="col-span-2">
-          <label class="block text-sm font-medium text-gray-700 mb-1"
-            >카테고리</label
-          >
-          <select
-            v-model="formCategory"
-            class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
-          >
-            <option value="업데이트">업데이트</option>
-            <option value="점검">점검</option>
-            <option value="이벤트">이벤트</option>
-            <option value="안내">안내</option>
-            <option value="긴급">긴급</option>
-          </select>
-        </div>
-        <div class="col-span-2">
-          <div
-            class="flex items-center gap-3 p-4 border rounded-lg hover:bg-gray-50 transition-colors"
-          >
-            <input
-              type="checkbox"
-              id="isPinned"
-              v-model="formIsPinned"
-              class="w-4 h-4 text-purple-600 rounded focus:ring-purple-500"
-            />
-            <label
-              for="isPinned"
-              class="flex items-center gap-2 cursor-pointer flex-1"
-            >
-              <Pin class="w-4 h-4 text-orange-500" />
-              <div>
-                <p class="font-medium">상단 고정</p>
-                <p class="text-xs text-gray-500">
-                  이 공지사항을 목록 상단에 고정합니다
+            <div class="p-8 lg:p-10">
+              <div class="prose prose-blue max-w-none">
+                <p class="text-gray-700 leading-[1.8] text-lg whitespace-pre-line">
+                  {{ selectedNotice.content }}
                 </p>
               </div>
-            </label>
+              
+              <div class="mt-12 pt-8 border-t border-gray-50 flex items-center justify-between text-gray-400 text-sm">
+                <span>TripPick과 함께 즐거운 여행 되세요.</span>
+                <img src="/vite.svg" class="w-6 h-6 grayscale opacity-30" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Placeholder -->
+          <div v-else class="h-[600px] flex flex-col items-center justify-center bg-white rounded-3xl border border-dashed border-gray-200">
+            <div class="w-20 h-20 bg-gray-50 rounded-full flex items-center justify-center mb-6">
+              <Bell class="w-10 h-10 text-gray-200" />
+            </div>
+            <h3 class="text-lg font-bold text-gray-900 mb-2">공지사항을 선택해주세요</h3>
+            <p class="text-gray-400 text-center">좌측 목록에서 궁금한 소식을 클릭하면<br/>상세 내용을 확인하실 수 있습니다.</p>
           </div>
         </div>
+
       </div>
-      <div class="flex justify-end gap-2 mt-6">
-        <button
-          @click="isWriteDialogOpen = false"
-          class="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50"
-        >
-          취소
-        </button>
-        <button
-          @click="handleSubmit"
-          class="px-4 py-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-md hover:from-blue-600 hover:to-purple-700"
-        >
-          작성
-        </button>
-      </div>
-    </Modal>
+    </div>
   </div>
 </template>
+
+<style scoped>
+.line-clamp-1 {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+</style>

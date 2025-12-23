@@ -15,6 +15,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor 
 @AllArgsConstructor
 public class User implements UserDetails {
+     private static final long serialVersionUID = 1L;
      private Long id;
      private String username; // 아이디 (로그인용)
      private String nickname; // 닉네임 (화면 표시용)
@@ -23,13 +24,17 @@ public class User implements UserDetails {
      private Boolean emailVerified; // 이메일 인증 여부
      private String profileImage; // 프로필 이미지 URL
      private String status; // 계정 상태 
+     private String role; // 권한 (ROLE_USER, ROLE_ADMIN)
      private LocalDateTime createdAt;
      private LocalDateTime updatedAt;
      private LocalDateTime lastLoginAt;
 
      @Override
      public Collection<? extends GrantedAuthority> getAuthorities() {
-          return Collections.emptyList(); // 역할(Role) 기반 인증 시 수정 필요
+          if (this.role != null && !this.role.isEmpty()) {
+               return Collections.singletonList(new org.springframework.security.core.authority.SimpleGrantedAuthority(this.role));
+          }
+          return Collections.emptyList();
      }
 
      @Override

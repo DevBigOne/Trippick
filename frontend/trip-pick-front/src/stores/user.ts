@@ -2,11 +2,11 @@ import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 
 export interface User {
-  id?: number; // 숫자 ID 추가
-  username: string; // from JWT 'sub'
+  id?: number;
+  username: string;
   nickname: string;
-  email: string; // from JWT 'user_email'
-  roles: string[]; // from JWT 'auth'
+  email: string;
+  role: string; // roles: string[]에서 role: string으로 변경
   profileImage?: string;
   planCount?: number;
   totalLikes?: number;
@@ -45,6 +45,7 @@ export const useUserStore = defineStore("user", () => {
   const token = ref<string | null>(localStorage.getItem("trippick_token"));
 
   const isLoggedIn = computed(() => !!currentUser.value);
+  const isAdmin = computed(() => currentUser.value?.role === 'ROLE_ADMIN');
 
   const setToken = (newToken: string | null) => {
     token.value = newToken;
@@ -62,8 +63,8 @@ export const useUserStore = defineStore("user", () => {
       currentUser.value = {
         username: payload.sub,
         nickname: payload.nickname || payload.sub,
-        email: payload.user_email, // JWT에서 'user_email' 클레임 정보 가져오기
-        roles: payload.auth ? payload.auth.split(",") : [],
+        email: payload.user_email,
+        role: payload.role || 'ROLE_USER', // 'auth' 대신 'role' 사용
         profileImage: payload.profile_image || "",
       };
     }
@@ -102,12 +103,12 @@ export const useUserStore = defineStore("user", () => {
             const userData = await response.json();
             // 받아온 정보로 currentUser 갱신
             currentUser.value = {
-              id: userData.id, // 추가
-              username: userData.username, // UserDto 필드명 확인 필요 (보통 username)
+              id: userData.id,
+              username: userData.username,
               nickname: userData.nickname,
               email: userData.email,
-              roles: [], // 백엔드 응답에 roles가 없다면 빈 배열 또는 기존 값 유지
-              profileImage: userData.profileImage, // 백엔드에서 보내주는 필드명
+              role: userData.role || 'ROLE_USER', // roles: [] 대신 role 사용
+              profileImage: userData.profileImage,
               planCount: userData.planCount,
               totalLikes: userData.totalLikes,
               totalForks: userData.totalForks,
@@ -126,6 +127,7 @@ export const useUserStore = defineStore("user", () => {
     currentUser,
     token,
     isLoggedIn,
+    isAdmin, // 추가
     login,
     logout,
     checkAuth,

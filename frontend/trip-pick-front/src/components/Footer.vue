@@ -98,7 +98,7 @@ const showCookieModal = ref(false);
           <ul class="space-y-2 text-sm">
             <li>
               <button
-                @click="$emit('navigate', 'notice')"
+                @click="$emit('navigate', 'NoticePage')"
                 class="hover:text-purple-400 transition-colors text-left"
               >
                 공지사항
@@ -106,7 +106,7 @@ const showCookieModal = ref(false);
             </li>
             <li>
               <button
-                @click="$emit('navigate', 'guide')"
+                @click="$emit('navigate', 'UserGuidePage')"
                 class="hover:text-purple-400 transition-colors text-left"
               >
                 사용 가이드

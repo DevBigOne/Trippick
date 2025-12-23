@@ -25,6 +25,7 @@ public class PlannerService {
 
 	private final PlannerMapper plannerMapper;
 	private final PlanMemberMapper planMemberMapper;
+	private final NotificationService notificationService;
 
 	@Transactional
 	public void createTravelPlan(TravelPlanRequest request) {
@@ -155,6 +156,19 @@ public class PlannerService {
 		}
 
 		plannerMapper.incrementForkCount(sourcePlanId);
+
+		// 알림 전송
+		if (!sourcePlan.getUserId().equals(targetUserId)) {
+			notificationService.sendNotification(
+					sourcePlan.getUserId(),
+					targetUserId,
+					"COMMUNITY_FORK",
+					"회원님의 계획을 다른 사용자가 복사했습니다.",
+					"/plans/" + newPlanId,
+					newPlanId
+			);
+		}
+
 		return newPlanId;
 	}
 
@@ -215,6 +229,18 @@ public class PlannerService {
 			// 아직 안 누른 상태 -> 추가
 			plannerMapper.insertLike(planId, userId);
 			plannerMapper.incrementLikeCount(planId);
+
+			// 알림 전송
+			TravelPlan plan = plannerMapper.findById(planId);
+			if (plan != null && !plan.getUserId().equals(userId)) {
+				notificationService.sendNotification(
+						plan.getUserId(),
+						userId,
+						"COMMUNITY_LIKE",
+						"회원님의 계획을 좋아합니다.",
+						"/plans/" + planId,
+						planId);
+			}
 		}
 	}
 }

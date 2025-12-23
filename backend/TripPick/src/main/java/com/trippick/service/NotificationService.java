@@ -49,10 +49,17 @@ public class NotificationService {
         }
     }
 
-    public List<NotificationResponse> getNotifications(Long userId, int page, int size) {
+    public Map<String, Object> getNotifications(Long userId, int page, int size) {
         try {
             int offset = (page - 1) * size;
-            return notificationMapper.findByReceiverId(userId, size, offset);
+            List<NotificationResponse> notifications = notificationMapper.findByReceiverId(userId, size, offset);
+            int totalCount = notificationMapper.countByReceiverId(userId);
+
+            Map<String, Object> response = new java.util.HashMap<>();
+            response.put("notifications", notifications);
+            response.put("totalCount", totalCount);
+
+            return response;
         } catch (SQLException e) {
             throw new RuntimeException("알림 조회 실패", e);
         }

@@ -15,5 +15,6 @@ public interface NotificationMapper {
     void markAsRead(@Param("id") Long id) throws SQLException;
     void markAllAsRead(@Param("receiverId") Long receiverId) throws SQLException;
     int countUnread(@Param("receiverId") Long receiverId) throws SQLException;
+    int countByReceiverId(@Param("receiverId") Long receiverId) throws SQLException;
     void deleteNotification(@Param("id") Long id) throws SQLException;
 }

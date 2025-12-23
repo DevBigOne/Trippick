@@ -54,4 +54,21 @@ public interface UserMapper {
      // 사용자 이메일 인증 상태 업데이트
      int updateUserEmailVerified(String email) throws SQLException;
      
+     		// --- 관리자 전용 ---
+     
+     		List<User> findAll(@Param("role") String role, @Param("keyword") String keyword, @Param("offset") int offset, @Param("limit") int limit);
+     
+     		int countAll(@Param("role") String role, @Param("keyword") String keyword);
+     
+     		
+     
+     		// 통계용
+     
+     		int countByStatus(@Param("status") String status);
+     
+     		int countDormant(@Param("dormantDate") java.time.LocalDateTime dormantDate);
+     
+     		
+     
+     		void updateStatus(@Param("id") Long id, @Param("status") String status);     void updateRole(@Param("id") Long id, @Param("role") String role);
 }

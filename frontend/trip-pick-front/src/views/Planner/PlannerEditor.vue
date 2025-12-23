@@ -155,6 +155,14 @@ const calculatedTotalCost = computed(() => {
 });
 
 // --- Methods ----------------------------------------
+const handleManageButtonClick = () => {
+  if (isNew) {
+    alert("저장 후 사용 가능합니다.");
+  } else {
+    isInviteModalOpen.value = true;
+  }
+};
+
 const checkMobile = () => {
   isMobile.value = window.innerWidth < 768;
 };
@@ -735,17 +743,13 @@ const handleQuickAdd = (item: any) => {
             />
             <!-- 멤버 관리/목록 버튼 -->
             <button
-              @click="isInviteModalOpen = true"
-              :disabled="isNew && myRole === 'OWNER'"
+              @click="handleManageButtonClick"
+              :disabled="isNew"
               class="flex-shrink-0 p-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
-              :title="
-                isNew && myRole === 'OWNER'
-                  ? '계획을 저장한 후 멤버를 초대/관리할 수 있습니다.'
-                  : (myRole === 'OWNER' ? '멤버 관리' : '멤버 목록 보기')
-              "
+              title="계획 관리"
             >
               <component :is="myRole === 'OWNER' ? UserPlus : Users" class="w-5 h-5" />
-              <span class="text-sm font-semibold hidden sm:inline">{{ myRole === 'OWNER' ? '관리' : '목록' }}</span>
+              <span class="text-sm font-semibold hidden sm:inline">관리</span>
             </button>
           </div>
 

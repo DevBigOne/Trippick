@@ -79,23 +79,30 @@ public class AuthController {
 	 */
 	@PostMapping("/login")
 	public ResponseEntity<?> authenticateUser(@RequestBody UserLoginDto loginRequest) {
+		try {
+			// 1. 사용자 인증
+			Authentication authentication = authenticationManager.authenticate(
+					new UsernamePasswordAuthenticationToken(
+							loginRequest.getUsername(),
+							loginRequest.getPassword()
+					)
+			);
 
-		// 1. 사용자 인증
-		Authentication authentication = authenticationManager.authenticate(
-				new UsernamePasswordAuthenticationToken(
-						loginRequest.getUsername(),
-						loginRequest.getPassword()
-				)
-		);
+			// 2. 인증 정보 저장
+			SecurityContextHolder.getContext().setAuthentication(authentication);
 
-		// 2. 인증 정보 저장
-		SecurityContextHolder.getContext().setAuthentication(authentication);
+			// 3. JWT 생성
+			String jwt = tokenProvider.generateToken(authentication);
 
-		// 3. JWT 생성
-		String jwt = tokenProvider.generateToken(authentication);
-
-		// 4. 응답 반환
-		return ResponseEntity.ok(new JwtAuthenticationResponse(jwt));
+			// 4. 응답 반환
+			return ResponseEntity.ok(new JwtAuthenticationResponse(jwt));
+		} catch (org.springframework.security.core.AuthenticationException e) {
+			String message = "아이디 또는 비밀번호가 올바르지 않습니다.";
+			if (e instanceof org.springframework.security.authentication.DisabledException) {
+				message = "정지된 계정입니다. 고객센터(2025trippick@gmail.com)로 문의해주세요.";
+			}
+			return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", message));
+		}
 	}
 
 	/**
