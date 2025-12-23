@@ -10,18 +10,26 @@ import MyPage from "../views/MyPage.vue";
 import NoticePage from "../views/NoticePage.vue";
 import UserGuidePage from "../views/UserGuidePage.vue";
 
-// '경비원' 역할을 하는 네비게이션 가드 함수
+// '경비원' 역할을 하는 네비게이션 가드 함수 (정의를 최상단으로)
 const requireAuth: NavigationGuard = (_to, _from, next) => {
   const userStore = useUserStore();
-  
-  // 조건: 로그인 했는가?
   if (!userStore.isLoggedIn) {
-    // 조건 불충족 시: 알림을 띄우고 홈으로 리디렉션
     const notificationStore = useNotificationStore();
     notificationStore.show("인증 필요", "로그인이 필요한 서비스입니다.");
-    next({ name: "home" }); // 홈 페이지로 보냄
+    next({ name: "home" });
   } else {
-    // 조건 충족 시: 원래 가려던 페이지로 보내줌
+    next();
+  }
+};
+
+// 관리자 권한 확인 가드
+const requireAdmin: NavigationGuard = (_to, _from, next) => {
+  const userStore = useUserStore();
+  if (!userStore.isLoggedIn || !userStore.isAdmin) {
+    const notificationStore = useNotificationStore();
+    notificationStore.show("권한 없음", "관리자만 접근 가능한 페이지입니다.");
+    next({ name: "home" });
+  } else {
     next();
   }
 };
@@ -35,16 +43,22 @@ const router = createRouter({
       component: HomePage,
     },
     {
+      path: "/admin",
+      name: "admin",
+      component: () => import("../views/AdminDashboard.vue"),
+      beforeEnter: requireAdmin,
+    },
+    {
       path: "/planner",
       name: "planner",
       component: MyPlans,
-      beforeEnter: requireAuth, // 경비원 배치
+      beforeEnter: requireAuth,
     },
     {
       path: "/planner/:id",
       name: "planner-editor",
       component: PlannerEditor,
-      beforeEnter: requireAuth, // 경비원 배치
+      beforeEnter: requireAuth,
     },
     {
       path: "/community",
@@ -60,7 +74,7 @@ const router = createRouter({
       path: "/mypage",
       name: "MyPage",
       component: MyPage,
-      beforeEnter: requireAuth, // 마이페이지에도 경비원 배치
+      beforeEnter: requireAuth,
     },
     {
       path: "/notices",

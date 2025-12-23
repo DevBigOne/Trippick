@@ -40,6 +40,10 @@
         SELECT COUNT(*) FROM notifications WHERE receiver_id = #{receiverId} AND is_read = 0
     </select>
 
+    <select id="countByReceiverId" resultType="int">
+        SELECT COUNT(*) FROM notifications WHERE receiver_id = #{receiverId}
+    </select>
+
     <delete id="deleteNotification">
         DELETE FROM notifications WHERE id = #{id}
     </delete>

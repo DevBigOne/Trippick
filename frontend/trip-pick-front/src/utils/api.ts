@@ -162,8 +162,16 @@ export async function loginUser(
   });
 
   if (!response.ok) {
-    // 401 Unauthorized 와 같은 에러를 포함하여 처리
-    throw new Error("아이디 또는 비밀번호가 올바르지 않습니다.");
+    let errorMessage = "아이디 또는 비밀번호가 올바르지 않습니다.";
+    try {
+      const errorData = await response.json();
+      if (errorData.message) {
+        errorMessage = errorData.message;
+      }
+    } catch (e) {
+      // JSON 파싱 실패 시 기본 메시지 유지
+    }
+    throw new Error(errorMessage);
   }
 
   return response.json();

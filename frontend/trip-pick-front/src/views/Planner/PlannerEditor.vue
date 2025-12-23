@@ -159,6 +159,14 @@ const calculatedTotalCost = computed(() => {
 });
 
 // --- Methods ----------------------------------------
+const handleManageButtonClick = () => {
+  if (isNew) {
+    alert("저장 후 사용 가능합니다.");
+  } else {
+    isInviteModalOpen.value = true;
+  }
+};
+
 const checkMobile = () => {
   isMobile.value = window.innerWidth < 768;
 };
@@ -819,8 +827,8 @@ const handleQuickAdd = (item: any) => {
             />
             <!-- 멤버 관리/목록 버튼 -->
             <button
-              @click="isInviteModalOpen = true"
-              :disabled="isNew && myRole === 'OWNER'"
+              @click="handleManageButtonClick"
+              :disabled="isNew"
               class="flex-shrink-0 p-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
               :title="
                 isNew && myRole === 'OWNER'

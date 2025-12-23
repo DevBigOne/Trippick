@@ -7,7 +7,7 @@ DELETE FROM users;
 -- AUTO_INCREMENT 초기화 (선택적: ID를 1부터 다시 시작하고 싶을 때 필요하지만, 아래 INSERT에서 명시적 ID를 사용하므로 필수는 아니지만 안전을 위해)
 -- ALTER TABLE users AUTO_INCREMENT = 1;
 
-INSERT IGNORE INTO users (id, username, email, password, nickname, profile_image, created_at, updated_at)
+INSERT IGNORE INTO users (id, username, email, password, nickname, profile_image, role, created_at, updated_at)
 WITH RECURSIVE seq AS (
     SELECT 1 AS n
     UNION ALL
@@ -17,6 +17,7 @@ SELECT n,
        CONCAT('user', n), -- username 추가
        CONCAT('user', n, '@example.com'), 
        '$2a$10$7xJx2fqRrCglzt0zG51vxeUb6mwGXmMyBxryQ4QW8oaOm3mW3rbZ6', 
+       CASE WHEN n = 1 THEN 'ADMIN1' ELSE
        CONCAT(
            CASE (n % 10) 
                WHEN 0 THEN '행복한' WHEN 1 THEN '졸린' WHEN 2 THEN '배고픈' WHEN 3 THEN '신난' WHEN 4 THEN '우울한' 
@@ -26,8 +27,9 @@ SELECT n,
                WHEN 0 THEN '여행자' WHEN 1 THEN '개발자' WHEN 2 THEN '다람쥐' WHEN 3 THEN '호랑이' ELSE '고양이'
            END, 
            n
-       ),
+       ) END,
        CONCAT('https://api.dicebear.com/7.x/avataaars/svg?seed=user', n), 
+       CASE WHEN n = 1 THEN 'ROLE_ADMIN' ELSE 'ROLE_USER' END,
        NOW(), 
        NOW() 
 FROM seq;

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, watch } from "vue";
+import { ref, onMounted, watch, computed } from "vue";
 import { 
   Bell, 
   Check, 
@@ -11,7 +11,8 @@ import {
   Info,
   ChevronRight,
   Mail,
-  CheckCheck
+  CheckCheck,
+  Copy
 } from "lucide-vue-next";
 import { getNotifications, markAsRead, markAllAsRead } from "../../api/notification";
 import { respondInvitation } from "../../api/planner";
@@ -32,12 +33,19 @@ const router = useRouter();
 const notificationStore = useNotificationStore();
 const notifications = ref<any[]>([]);
 const isLoading = ref(false);
+const currentPage = ref(1);
+const totalCount = ref(0);
+const pageSize = 4;
 
-const fetchNotifications = async () => {
+const totalPages = computed(() => Math.ceil(totalCount.value / pageSize));
+
+const fetchNotifications = async (page = 1) => {
   isLoading.value = true;
   try {
-    const { data } = await getNotifications();
-    notifications.value = data.map((n: any) => ({ ...n, responseStatus: null }));
+    const { data } = await getNotifications(page, pageSize);
+    notifications.value = data.notifications.map((n: any) => ({ ...n, responseStatus: null }));
+    totalCount.value = data.totalCount;
+    currentPage.value = page;
   } catch (error) {
     console.error("알림 목록 조회 실패:", error);
   } finally {
@@ -92,6 +100,8 @@ const getTypeIcon = (type: string) => {
     case 'COMMENT': return MessageSquare;
     case 'REPLY': return MessageSquare;
     case 'LIKE': return Heart;
+    case 'COMMUNITY_LIKE': return Heart;
+    case 'COMMUNITY_FORK': return Copy;
     case 'KICK': return Info;
     default: return Bell;
   }
@@ -103,6 +113,8 @@ const getTypeColor = (type: string) => {
     case 'COMMENT': return 'text-green-500 bg-green-50';
     case 'REPLY': return 'text-purple-500 bg-purple-50';
     case 'LIKE': return 'text-red-500 bg-red-50';
+    case 'COMMUNITY_LIKE': return 'text-red-500 bg-red-50';
+    case 'COMMUNITY_FORK': return 'text-indigo-500 bg-indigo-50';
     case 'KICK': return 'text-orange-500 bg-orange-50';
     default: return 'text-gray-500 bg-gray-50';
   }
@@ -119,12 +131,22 @@ const formatDate = (dateStr: string) => {
   return d.toLocaleDateString();
 };
 
+const changePage = (page: number) => {
+  if (page < 1 || page > totalPages.value) return;
+  fetchNotifications(page);
+}
+
 watch(() => props.isOpen, (newVal) => {
-  if (newVal) fetchNotifications();
+  if (newVal) {
+    currentPage.value = 1;
+    fetchNotifications(1);
+  }
 });
 
 onMounted(() => {
-  if (props.isOpen) fetchNotifications();
+  if (props.isOpen) {
+    fetchNotifications(1);
+  }
 });
 </script>
 
@@ -212,6 +234,19 @@ onMounted(() => {
               <ChevronRight v-if="noti.relatedUrl && noti.type !== 'INVITE'" class="w-4 h-4 text-gray-300 self-center group-hover:text-blue-400 transition-colors" />
             </div>
           </div>
+        </div>
+
+        <!-- Pagination -->
+        <div v-if="totalPages > 1" class="flex justify-center items-center mt-4">
+          <button @click="changePage(currentPage - 1)" :disabled="currentPage === 1" class="px-3 py-1 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed">
+            이전
+          </button>
+          <span class="mx-4 text-sm text-gray-700">
+            {{ currentPage }} / {{ totalPages }}
+          </span>
+          <button @click="changePage(currentPage + 1)" :disabled="currentPage === totalPages" class="px-3 py-1 text-sm font-medium text-gray-500 bg-white border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed">
+            다음
+          </button>
         </div>
       </div>
     </template>

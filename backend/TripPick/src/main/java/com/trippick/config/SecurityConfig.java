@@ -37,10 +37,29 @@ public class SecurityConfig {
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/api/auth/**", "/api/attractions/**", "/uploads/**", "/ws-stomp/**", "/api/ai/**").permitAll() // 기본 공개 경로
-                        .requestMatchers("/api/plans/my").authenticated() // '내 플랜'은 반드시 인증 필요
-                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/plans/**").permitAll() // 그 외 플랜 조회(상세, 댓글 등)는 공개
-                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/plans/*/view").permitAll() // 조회수 증가는 공개
+                        // 1. 관리자 전용
+                        .requestMatchers("/api/admin/**").hasAuthority("ROLE_ADMIN")
+
+                        // 2. 인증이 반드시 필요한 경로 (순서 중요: /api/plans/** 보다 먼저 와야 함)
+                        .requestMatchers("/api/plans/my").authenticated()
+
+                        // 3. 공개 허용 경로 (비회원 접근 가능)
+                        .requestMatchers(
+                                "/api/auth/**",
+                                "/api/attractions/**",
+                                "/api/notices/**",
+                                "/uploads/**",
+                                "/ws-stomp/**",
+                                "/api/ai/**",
+                                "/api/plans/public",
+                                "/api/plans/hot",
+                                "/api/plans/*/view")
+                        .permitAll()
+
+                        // 4. 특정 엔티티 조회(GET) 허용
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/plans/**").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/comments/**").permitAll()
+
                         .anyRequest().authenticated());
 
         return http.build();

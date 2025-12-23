@@ -17,6 +17,7 @@ public class UserDto {
 	private String email;
 	private String nickname;
 	private String profileImage;
+	private String role; // 추가
 	private LocalDateTime createdAt;
 	private int planCount;
 	private int totalLikes;
