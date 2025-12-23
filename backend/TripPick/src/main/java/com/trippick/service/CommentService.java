@@ -81,6 +81,18 @@ public class CommentService {
                         planId
                     );
                 }
+                
+                // 또한, 계획 소유자가 답글 작성자도 아니고, 원댓글 작성자도 아닐 경우 알림
+                if (!plan.getUserId().equals(userId) && !plan.getUserId().equals(notificationReceiverId)) {
+                    notificationService.sendNotification(
+                        plan.getUserId(),
+                        userId,
+                        "REPLY",
+                        "'" + plan.getTitle() + "' 계획에 새로운 답글이 달렸습니다.",
+                        "/plans/" + planId,
+                        planId
+                    );
+                }
             }
         } catch (SQLException e) {
             throw new RuntimeException("댓글 작성 실패", e);
