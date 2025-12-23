@@ -33,6 +33,23 @@
 		LIMIT 100
 	</select>
 
+	<!-- AI 생성을 위한 장소명 기반 검색 (Hybrid Search) -->
+	<select id="searchAttractionsByName" resultType="com.trippick.dto.response.AttractionResponse">
+		SELECT
+			no,
+			title,
+			addr1,
+			first_image1 AS firstImage1,
+			map_level AS mapLevel,
+			content_type_id AS contentTypeId,
+			latitude,
+			longitude
+		FROM attractions
+		WHERE title LIKE CONCAT('%', #{keyword}, '%')
+		ORDER BY first_image1 DESC, title ASC
+		LIMIT 1
+	</select>
+
 	<!-- 공공데이터 Upsert -->
 	<insert id="upsertAttraction" parameterType="com.trippick.dto.response.TourApiResponse$Item">
 		INSERT INTO attractions (

@@ -49,14 +49,14 @@ const confirmDelete = (plan: any) => {
 const handleDelete = async () => {
   if (isDeleting.value || !deleteConfirmId.value) return;
   isDeleting.value = true;
-  
+
   try {
     if (deleteActionType.value === "DELETE") {
       await deleteTravelPlan(deleteConfirmId.value);
     } else {
       await leaveTravelPlan(deleteConfirmId.value);
     }
-    
+
     // 목록 갱신
     myPlans.value = myPlans.value.filter((p) => p.id !== deleteConfirmId.value);
     deleteConfirmId.value = null;
@@ -69,7 +69,7 @@ const handleDelete = async () => {
 };
 
 const handleCreateNew = () => {
-  router.push("/planner/new");
+  router.push("/planner/create");
 };
 
 const handleViewPlan = (planId: string) => {

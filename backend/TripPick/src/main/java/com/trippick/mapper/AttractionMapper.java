@@ -18,6 +18,9 @@ public interface AttractionMapper {
 	// 검색 조건에 맞는 관광지 목록 조회
 	List<AttractionResponse> searchAttractions(AttractionSearchRequest request);
 
+	// AI 생성을 위한 장소명 기반 검색 (유사도 검색)
+	List<AttractionResponse> searchAttractionsByName(@Param("keyword") String keyword);
+
 	// 인기 명소(Hot Places) Top 10 조회
 	List<HotPlaceResponse> selectHotPlaces();
 
