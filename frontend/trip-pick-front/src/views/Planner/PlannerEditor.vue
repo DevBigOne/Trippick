@@ -685,7 +685,7 @@ const handleQuickAdd = (item: any) => {
 
     <!-- 플래너 에디터 패널 (반응형) -->
     <div
-      class="z-20 flex flex-col bg-white/90 backdrop-blur-md shadow-2xl transition-all duration-300 ease-in-out border border-white/50 fixed bottom-0 left-0 right-0 w-full rounded-t-3xl max-h-[85vh] md:absolute md:top-4 md:left-4 md:bottom-4 md:right-auto md:w-[360px] lg:w-[410px] 2xl:w-[480px] md:h-auto md:max-h-none md:rounded-2xl md:rounded-bl-2xl"
+      class="z-20 flex flex-col bg-white/90 backdrop-blur-md shadow-2xl transition-all duration-300 ease-in-out border border-white/50 fixed bottom-0 left-0 right-0 w-full rounded-t-3xl max-h-[85vh] md:absolute md:top-4 md:left-4 md:bottom-4 md:right-auto md:w-[390px] lg:w-[450px] 2xl:w-[520px] md:h-auto md:max-h-none md:rounded-2xl md:rounded-bl-2xl"
       :class="[
         isLeftPanelOpen
           ? isMobile
@@ -693,7 +693,7 @@ const handleQuickAdd = (item: any) => {
             : 'translate-x-0'
           : isMobile
           ? 'h-[140px]'
-          : 'md:-translate-x-[380px] lg:-translate-x-[430px] 2xl:-translate-x-[500px]',
+          : 'md:-translate-x-[410px] lg:-translate-x-[470px] 2xl:-translate-x-[540px]',
       ]"
     >
       <!-- 모바일 핸들 바 -->
@@ -889,6 +889,7 @@ const handleQuickAdd = (item: any) => {
                 item-key="id"
                 class="space-y-3"
                 ghost-class="ghost"
+                drag-class="drag-item"
                 @start="drag = true"
                 @end="drag = false"
               >
@@ -1142,8 +1143,19 @@ const handleQuickAdd = (item: any) => {
 
 /* 드래그 앤 드롭 스타일 */
 .ghost {
-  opacity: 0.5;
-  background: #eff6ff;
-  border: 2px dashed #60a5fa;
+  opacity: 0.4;
+  background: #dbeafe; /* blue-100 */
+  border: 2px dashed #3b82f6; /* blue-500 */
+  border-radius: 0.75rem;
+}
+
+/* 드래그 중인 실제 아이템 */
+.drag-item {
+  opacity: 1; /* 투명도 원복 */
+  transform: scale(1.02) rotate(2deg); /* 살짝 커지면서 기울기 */
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1),
+    0 10px 10px -5px rgba(0, 0, 0, 0.04); /* shadow-xl */
+  z-index: 50; /* 다른 요소보다 위에 표시 */
+  cursor: grabbing; /* 꽉 쥔 손 모양 */
 }
 </style>
