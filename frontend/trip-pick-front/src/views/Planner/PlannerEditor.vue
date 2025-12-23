@@ -21,7 +21,7 @@ import {
   Save,
   Zap,
   UserPlus,
-  Users
+  Users,
 } from "lucide-vue-next";
 import {
   createTravelPlan,
@@ -37,7 +37,11 @@ import InviteMemberModal from "../../components/planner/InviteMemberModal.vue";
 import TagSelector from "../../components/TagSelector.vue";
 import VueDraggable from "vuedraggable";
 import type { Place, TravelPlan } from "../../types/planner";
-import { listAttractions, listSidos, listContentTypes } from "../../api/attraction";
+import {
+  listAttractions,
+  listSidos,
+  listContentTypes,
+} from "../../api/attraction";
 import { uploadImage } from "../../api/file";
 import SockJS from "sockjs-client";
 import Stomp from "stompjs";
@@ -124,7 +128,7 @@ const drag = ref(false);
 // --- Computed Properties -----------------------------
 const myRole = computed(() => {
   if (!userStore.currentUser || !members.value) return null;
-  const me = members.value.find(m => m.user_id === userStore.currentUser!.id);
+  const me = members.value.find((m) => m.user_id === userStore.currentUser!.id);
   return me ? me.role : null;
 });
 
@@ -167,7 +171,7 @@ const fetchMembers = async () => {
   } catch (error) {
     console.error("멤버 목록 로드 실패:", error);
   }
-}
+};
 
 // --- Lifecycle Hooks & Watchers ----------------------
 onMounted(async () => {
@@ -180,7 +184,7 @@ onMounted(async () => {
     try {
       isInitializing.value = true;
       const { data } = await getTravelPlanDetail(planId);
-      
+
       if (data.days) {
         data.days.forEach((day: any) => {
           if (day.places) {
@@ -195,16 +199,17 @@ onMounted(async () => {
       if (data.thumbnailUrl) {
         thumbnailUrl.value = data.thumbnailUrl;
       }
-      
+
       connectSocket();
       fetchMembers();
-      
     } catch (error) {
       console.error("여행 계획 불러오기 실패:", error);
       alert("여행 계획을 불러올 수 없습니다.");
       router.push("/planner");
     } finally {
-      setTimeout(() => { isInitializing.value = false; }, 500);
+      setTimeout(() => {
+        isInitializing.value = false;
+      }, 500);
     }
   } else {
     initDays();
@@ -245,13 +250,13 @@ const connectSocket = () => {
   stompClient = Stomp.over(socket);
   stompClient.debug = () => {};
 
-    stompClient.connect({}, () => {
+  stompClient.connect({}, () => {
     console.log("WebSocket 연결 성공");
-    
+
     // 이 플랜에 대한 변경 사항 구독
     stompClient.subscribe(`/sub/plan/${planId}`, (message: any) => {
       const receivedData = JSON.parse(message.body);
-      
+
       // 내가 보낸 메시지가 아니라면 데이터 갱신
       if (receivedData.sender !== mySessionId) {
         isSyncing.value = true;
@@ -260,18 +265,26 @@ const connectSocket = () => {
         if (receivedData.plan.thumbnailUrl) {
           thumbnailUrl.value = receivedData.plan.thumbnailUrl;
         }
-        setTimeout(() => { isSyncing.value = false; }, 100);
+        setTimeout(() => {
+          isSyncing.value = false;
+        }, 100);
       }
     });
 
     // 멤버 초대 거절/수락 알림 구독 (멤버 목록 갱신)
     if (userStore.currentUser) {
-      stompClient.subscribe(`/sub/user/${userStore.currentUser.id}/notifications`, (message: any) => {
-        const data = JSON.parse(message.body);
-        if (data.type === 'INVITATION_REJECT' || data.type === 'INVITATION_ACCEPT') {
-          fetchMembers();
+      stompClient.subscribe(
+        `/sub/user/${userStore.currentUser.id}/notifications`,
+        (message: any) => {
+          const data = JSON.parse(message.body);
+          if (
+            data.type === "INVITATION_REJECT" ||
+            data.type === "INVITATION_ACCEPT"
+          ) {
+            fetchMembers();
+          }
         }
-      });
+      );
     }
   });
 };
@@ -283,13 +296,18 @@ const disconnectSocket = () => {
 };
 
 const sendSocketMessage = () => {
-  if (stompClient && stompClient.connected && !isSyncing.value && !isInitializing.value) {
+  if (
+    stompClient &&
+    stompClient.connected &&
+    !isSyncing.value &&
+    !isInitializing.value
+  ) {
     stompClient.send(
       `/pub/plan/${planId}/edit`,
       {},
       JSON.stringify({
         sender: mySessionId,
-        plan: plan.value
+        plan: plan.value,
       })
     );
   }
@@ -603,6 +621,13 @@ const handlePlaceClick = (item: any) => {
   }
 };
 
+// --- Image Helper -----------------------------------
+const handleImageError = (e: Event) => {
+  const target = e.target as HTMLImageElement;
+  target.src = "/images/no-image-placeholder.png";
+  target.onerror = null; // Prevent infinite loop
+};
+
 const handleQuickAdd = (item: any) => {
   let targetIdx = 0;
   if (currentFocusIndex.value !== null) {
@@ -741,11 +766,18 @@ const handleQuickAdd = (item: any) => {
               :title="
                 isNew && myRole === 'OWNER'
                   ? '계획을 저장한 후 멤버를 초대/관리할 수 있습니다.'
-                  : (myRole === 'OWNER' ? '멤버 관리' : '멤버 목록 보기')
+                  : myRole === 'OWNER'
+                  ? '멤버 관리'
+                  : '멤버 목록 보기'
               "
             >
-              <component :is="myRole === 'OWNER' ? UserPlus : Users" class="w-5 h-5" />
-              <span class="text-sm font-semibold hidden sm:inline">{{ myRole === 'OWNER' ? '관리' : '목록' }}</span>
+              <component
+                :is="myRole === 'OWNER' ? UserPlus : Users"
+                class="w-5 h-5"
+              />
+              <span class="text-sm font-semibold hidden sm:inline">{{
+                myRole === "OWNER" ? "관리" : "목록"
+              }}</span>
             </button>
           </div>
 
@@ -990,7 +1022,8 @@ const handleQuickAdd = (item: any) => {
               @click="handlePlaceClick(item)"
             >
               <img
-                :src="item.firstImage || '/placeholder.png'"
+                :src="item.firstImage || '/images/no-image-placeholder.png'"
+                @error="handleImageError"
                 class="w-20 h-20 rounded-lg bg-gray-200 object-cover shrink-0 shadow-sm"
               />
               <div
