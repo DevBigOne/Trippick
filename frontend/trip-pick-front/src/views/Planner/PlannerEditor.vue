@@ -1,4 +1,3 @@
-```vue
 <script setup lang="ts">
 // --- Imports ------------------------------------------
 import { ref, computed, onMounted, onUnmounted, watch } from "vue";
@@ -22,17 +21,19 @@ import {
   Save,
   Zap,
   UserPlus,
+  Users
 } from "lucide-vue-next";
 import {
   createTravelPlan,
   updateTravelPlan,
   getTravelPlanDetail,
+  getPlanMembers,
 } from "../../api/planner";
 import CommonMap from "../../components/map/CommonMap.vue";
 import AttractionSearchForm from "../../components/map/AttractionSearchForm.vue";
 import PlaceBlock from "../../components/PlaceBlock.vue";
-import PlaceDetailModal from "../../components/planner/PlaceDetailModal.vue"; // Import Modal
-import InviteMemberModal from "../../components/planner/InviteMemberModal.vue"; // 추가
+import PlaceDetailModal from "../../components/planner/PlaceDetailModal.vue";
+import InviteMemberModal from "../../components/planner/InviteMemberModal.vue";
 import TagSelector from "../../components/TagSelector.vue";
 import VueDraggable from "vuedraggable";
 import type { Place, TravelPlan } from "../../types/planner";
@@ -40,18 +41,22 @@ import { listAttractions, listSidos, listContentTypes } from "../../api/attracti
 import { uploadImage } from "../../api/file";
 import SockJS from "sockjs-client";
 import Stomp from "stompjs";
+import { useUserStore } from "@/stores/user";
 
 // --- Refs ---------------------------------------------
 const mapRef = ref<InstanceType<typeof CommonMap> | null>(null);
-let stompClient: any = null; // WebSocket 클라이언트 객체
-const isSyncing = ref(false); // 소켓 메시지 전송 중 무한 루프 방지용 플래그
-const mySessionId = Math.random().toString(36).substring(2, 15); // 나를 식별하는 고유 ID 생성
+let stompClient: any = null;
+const isSyncing = ref(false);
+const mySessionId = Math.random().toString(36).substring(2, 15);
 
 // --- Route Setup --------------------------------------
 const route = useRoute();
 const router = useRouter();
 const planId = route.params.id as string;
 const isNew = planId === "new";
+
+// --- User Store ---------------------------------------
+const userStore = useUserStore();
 
 // --- Helper Functions ---------------------------------
 const getToday = () => {
@@ -72,25 +77,12 @@ const calculateDate = (startDate: string, dayOffset: number) => {
 };
 
 // --- State Management --------------------------------
-// UI 상태 (패널 토글 및 모바일 감지)
-const isLeftPanelOpen = ref(true); // 좌측 패널(일정) 토글
-const isRightPanelOpen = ref(true); // 우측 패널(검색) 토글
-const isMobile = ref(false); // 모바일 화면 감지
+const isLeftPanelOpen = ref(true);
+const isRightPanelOpen = ref(true);
+const isMobile = ref(false);
+const isInitializing = ref(false);
+const members = ref<any[]>([]);
 
-const checkMobile = () => {
-  isMobile.value = window.innerWidth < 768; // Tailwind md 브레이크포인트 기준
-};
-
-// 모바일 전환 시 패널 자동 닫기
-watch(isMobile, (newVal) => {
-  if (newVal) {
-    // 모바일: 지도를 보여주기 위해 양쪽 패널 닫기
-    isLeftPanelOpen.value = false;
-    isRightPanelOpen.value = false;
-  }
-});
-
-// 여행 계획 전체 데이터
 const plan = ref<TravelPlan>({
   title: "",
   description: "",
@@ -109,8 +101,75 @@ const plan = ref<TravelPlan>({
   ],
 });
 
-const isInitializing = ref(false); // 데이터 로딩 중 감지 플래그
+const searchResults = ref<any[]>([]);
+const isSearchMarkersVisible = ref(true);
+const thumbnailUrl = ref("");
+const thumbnailFile = ref<File | null>(null);
 
+const isDetailModalOpen = ref(false);
+const isInviteModalOpen = ref(false);
+const targetPlaceForModal = ref<any>(null);
+
+const sidos = ref<any[]>([]);
+const contentTypes = ref<any[]>([]);
+
+const targetDayIndex = ref(0);
+const isEditingMode = ref(false);
+const editingDayIndex = ref(-1);
+const editingPlaceIndex = ref(-1);
+const currentFocusIndex = ref<number | null>(null);
+const expandedDayIndex = ref<number | null>(null);
+const drag = ref(false);
+
+// --- Computed Properties -----------------------------
+const myRole = computed(() => {
+  if (!userStore.currentUser || !members.value) return null;
+  const me = members.value.find(m => m.user_id === userStore.currentUser!.id);
+  return me ? me.role : null;
+});
+
+const mapPlaces = computed(() => {
+  if (currentFocusIndex.value !== null) {
+    const day = plan.value.days[currentFocusIndex.value];
+    if (!day) return [];
+    return day.places.map((place) => ({
+      ...place,
+      dayIndex: currentFocusIndex.value!,
+    }));
+  }
+  return plan.value.days.flatMap((day, index) =>
+    day.places.map((place) => ({
+      ...place,
+      dayIndex: index,
+    }))
+  );
+});
+
+const calculatedTotalCost = computed(() => {
+  return plan.value.days.reduce((total, day) => {
+    return (
+      total +
+      day.places.reduce((dayTotal, place) => dayTotal + (place.cost || 0), 0)
+    );
+  }, 0);
+});
+
+// --- Methods ----------------------------------------
+const checkMobile = () => {
+  isMobile.value = window.innerWidth < 768;
+};
+
+const fetchMembers = async () => {
+  if (isNew || !planId) return;
+  try {
+    const { data } = await getPlanMembers(planId);
+    members.value = data;
+  } catch (error) {
+    console.error("멤버 목록 로드 실패:", error);
+  }
+}
+
+// --- Lifecycle Hooks & Watchers ----------------------
 onMounted(async () => {
   checkMobile();
   window.addEventListener("resize", checkMobile);
@@ -119,16 +178,13 @@ onMounted(async () => {
 
   if (!isNew && planId) {
     try {
-      isInitializing.value = true; // 로딩 시작 (Watcher 차단)
+      isInitializing.value = true;
       const { data } = await getTravelPlanDetail(planId);
-      // ... (중략) ...
       
-      // [버그 수정] 백엔드는 'attractionId'를 반환하지만, 프론트엔드/수정 로직은 'contentId'를 사용함
       if (data.days) {
         data.days.forEach((day: any) => {
           if (day.places) {
             day.places.forEach((place: any) => {
-              // 수정 요청 시 payload에 contentId가 포함되도록 보장
               place.contentId = place.attractionId;
             });
           }
@@ -136,20 +192,18 @@ onMounted(async () => {
       }
 
       plan.value = data;
-      // 썸네일 URL 동기화 (이미지 업로드 UI용)
       if (data.thumbnailUrl) {
         thumbnailUrl.value = data.thumbnailUrl;
       }
       
-      // 데이터 로드 완료 후 소켓 연결 (안전한 시점)
       connectSocket();
-
+      fetchMembers();
+      
     } catch (error) {
       console.error("여행 계획 불러오기 실패:", error);
       alert("여행 계획을 불러올 수 없습니다.");
       router.push("/planner");
     } finally {
-      // 중요: 데이터 세팅 후 약간의 지연을 두어 Watcher가 모두 무시된 뒤 풀리도록 함
       setTimeout(() => { isInitializing.value = false; }, 500);
     }
   } else {
@@ -159,16 +213,39 @@ onMounted(async () => {
 
 onUnmounted(() => {
   window.removeEventListener("resize", checkMobile);
-  disconnectSocket(); // 연결 해제
+  disconnectSocket();
 });
+
+watch(isMobile, (newVal) => {
+  if (newVal) {
+    isLeftPanelOpen.value = false;
+    isRightPanelOpen.value = false;
+  }
+});
+
+watch(
+  () => [plan.value.startDate, plan.value.endDate],
+  () => {
+    if (isInitializing.value) return;
+    updateDaysFromDateRange();
+  }
+);
+
+watch(
+  plan,
+  () => {
+    sendSocketMessage();
+  },
+  { deep: true }
+);
 
 // --- WebSocket Logic ---
 const connectSocket = () => {
   const socket = new SockJS("http://localhost:8080/ws-stomp");
   stompClient = Stomp.over(socket);
-  stompClient.debug = () => {}; // 콘솔 로그 숨기기
+  stompClient.debug = () => {};
 
-  stompClient.connect({}, () => {
+    stompClient.connect({}, () => {
     console.log("WebSocket 연결 성공");
     
     // 이 플랜에 대한 변경 사항 구독
@@ -186,6 +263,16 @@ const connectSocket = () => {
         setTimeout(() => { isSyncing.value = false; }, 100);
       }
     });
+
+    // 멤버 초대 거절/수락 알림 구독 (멤버 목록 갱신)
+    if (userStore.currentUser) {
+      stompClient.subscribe(`/sub/user/${userStore.currentUser.id}/notifications`, (message: any) => {
+        const data = JSON.parse(message.body);
+        if (data.type === 'INVITATION_REJECT' || data.type === 'INVITATION_ACCEPT') {
+          fetchMembers();
+        }
+      });
+    }
   });
 };
 
@@ -208,15 +295,6 @@ const sendSocketMessage = () => {
   }
 };
 
-// 데이터 변경 감지하여 소켓 전송
-watch(
-  plan,
-  () => {
-    sendSocketMessage();
-  },
-  { deep: true }
-);
-
 // --- Scroll Helpers ---
 const scrollToTop = () => {
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -226,61 +304,6 @@ const scrollToBottom = () => {
   window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
 };
 
-// 검색 결과 및 모달 상태
-const searchResults = ref<any[]>([]);
-const isSearchMarkersVisible = ref(true); // 검색 마커 표시 여부 토글
-const thumbnailUrl = ref("");
-const thumbnailFile = ref<File | null>(null);
-
-const isDetailModalOpen = ref(false);
-const isInviteModalOpen = ref(false); // 추가
-const targetPlaceForModal = ref<any>(null);
-
-// 지역 및 콘텐츠 타입 상태
-const sidos = ref<any[]>([]);
-const contentTypes = ref<any[]>([]);
-
-// 에디터 및 포커스 상태
-const targetDayIndex = ref(0); // 현재 선택된 Day
-const isEditingMode = ref(false);
-const editingDayIndex = ref(-1);
-const editingPlaceIndex = ref(-1);
-const currentFocusIndex = ref<number | null>(null); // 포커스된 Day (지도 제어)
-const expandedDayIndex = ref<number | null>(null); // 펼쳐진 Day (UI 제어)
-const drag = ref(false); // 드래그 상태
-
-// 지도 표시 데이터 (포커스 모드 반영)
-const mapPlaces = computed(() => {
-  // 포커스 모드: 선택된 Day의 장소만 표시
-  if (currentFocusIndex.value !== null) {
-    const day = plan.value.days[currentFocusIndex.value];
-    if (!day) return [];
-    return day.places.map((place) => ({
-      ...place,
-      dayIndex: currentFocusIndex.value!,
-    }));
-  }
-
-  // 전체 모드: 모든 Day의 장소 표시
-  return plan.value.days.flatMap((day, index) =>
-    day.places.map((place) => ({
-      ...place,
-      dayIndex: index,
-    }))
-  );
-});
-
-// 총 비용 자동 계산 (Computed)
-const calculatedTotalCost = computed(() => {
-  return plan.value.days.reduce((total, day) => {
-    return (
-      total +
-      day.places.reduce((dayTotal, place) => dayTotal + (place.cost || 0), 0)
-    );
-  }, 0);
-});
-
-// --- Methods ----------------------------------------
 // [Search Logic]
 const handleSearch = async (params: any) => {
   try {
@@ -295,7 +318,7 @@ const handleSearch = async (params: any) => {
         firstImage: item.firstImage1,
         contentTypeId: item.contentTypeId,
       }));
-      isRightPanelOpen.value = true; // 검색 결과 시 패널 열기
+      isRightPanelOpen.value = true;
     }
   } catch (error) {
     console.error("관광지 검색 실패:", error);
@@ -390,11 +413,9 @@ const updateDaysFromDateRange = () => {
   const diffTime = Math.abs(end.getTime() - start.getTime());
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
 
-  // 기존 Day 유지하면서 날짜 업데이트 또는 추가/삭제
   const currentCount = plan.value.days.length;
 
   if (diffDays > currentCount) {
-    // 늘어난 경우
     for (let i = currentCount; i < diffDays; i++) {
       plan.value.days.push({
         dayNumber: i + 1,
@@ -405,7 +426,6 @@ const updateDaysFromDateRange = () => {
       });
     }
   } else if (diffDays < currentCount) {
-    // 줄어든 경우 (뒤에서부터 삭제)
     if (
       confirm(
         `기간이 줄어들었습니다. ${
@@ -414,60 +434,38 @@ const updateDaysFromDateRange = () => {
       )
     ) {
       plan.value.days = plan.value.days.slice(0, diffDays);
-    } else {
-      // 취소 시 날짜 원복 (복잡하니 일단 생략하거나 재설정)
     }
   }
 
-  // 날짜 재계산
   plan.value.days.forEach((day, index) => {
     day.date = calculateDate(plan.value.startDate, index);
   });
 };
 
-// [Watch] - 날짜 변경 감지
-watch(
-  () => [plan.value.startDate, plan.value.endDate],
-  () => {
-    if (isInitializing.value) return; // 초기 로딩 중에는 반응하지 않음
-    updateDaysFromDateRange();
-  }
-);
-
-// 포커스 모드: 박스 전체 클릭 시 지도 포커스 및 아코디언 토글
-// 뱃지 포커스 상태였다면 박스 포커스로 확장, 이미 박스 포커스라면 해제
 const toggleFocus = (dayIndex: number) => {
   if (expandedDayIndex.value === dayIndex) {
-    // 이미 박스 포커스 상태라면 해제 (전체 보기)
     currentFocusIndex.value = null;
     expandedDayIndex.value = null;
   } else {
-    // 박스 포커스 적용
     currentFocusIndex.value = dayIndex;
     expandedDayIndex.value = dayIndex;
   }
 };
 
-// 헤더(뱃지) 클릭 시 지도만 포커스 (아코디언 작동 안 함)
-// 이미 박스 포커스 상태였다면 포커스 해제
 const toggleMapFocusOnly = (dayIndex: number) => {
   if (currentFocusIndex.value === dayIndex) {
-    // 이미 포커스 상태라면 해제
     currentFocusIndex.value = null;
     expandedDayIndex.value = null;
   } else {
-    // 지도 포커스만 적용
     currentFocusIndex.value = dayIndex;
     expandedDayIndex.value = null;
   }
 };
 
-// [Modal] 장소 추가 모달 열기
 const openAddModal = (place: any) => {
   isEditingMode.value = false;
   targetPlaceForModal.value = place;
 
-  // 현재 포커스된 Day를 감지하여 기본값으로 설정
   if (currentFocusIndex.value !== null) {
     targetDayIndex.value = currentFocusIndex.value;
   } else if (expandedDayIndex.value !== null) {
@@ -479,20 +477,16 @@ const openAddModal = (place: any) => {
   isDetailModalOpen.value = true;
 };
 
-// 장소 클릭 시 모달 열기 (Update Mode)
 const openEditModal = (place: Place, dayIdx: number, placeIdx: number) => {
   isEditingMode.value = true;
   editingDayIndex.value = dayIdx;
   editingPlaceIndex.value = placeIdx;
-  // 수정 취소 시 반응형 변이가 직접 일어나지 않도록 복제본 사용
   targetPlaceForModal.value = { ...place };
   isDetailModalOpen.value = true;
 };
 
-// 모달에서 저장 클릭 시 실제 리스트에 추가 또는 수정
 const handleModalSave = (enrichedPlace: any) => {
   if (isEditingMode.value) {
-    // [UPDATE]
     const day = plan.value.days[editingDayIndex.value];
     const targetPlace = day?.places[editingPlaceIndex.value];
     if (day && targetPlace) {
@@ -503,8 +497,6 @@ const handleModalSave = (enrichedPlace: any) => {
       });
     }
   } else {
-    // [CREATE]
-    // 모달에서 선택한 Day 또는 현재 타겟 Day 사용
     const destinationDayIndex =
       enrichedPlace.targetDayIndex === undefined
         ? targetDayIndex.value
@@ -539,7 +531,6 @@ const handleModalSave = (enrichedPlace: any) => {
     }
   }
 
-  // 초기화
   isDetailModalOpen.value = false;
   targetPlaceForModal.value = null;
   isEditingMode.value = false;
@@ -554,7 +545,6 @@ const deletePlace = (dayIndex: number, placeId: string) => {
   dayPlan.places = dayPlan.places.filter((p) => p.id !== placeId);
 };
 
-// [Save] 여행 계획 저장 (API 호출)
 const savePlan = async () => {
   if (!plan.value.title) {
     alert("여행 제목을 입력해주세요.");
@@ -562,14 +552,13 @@ const savePlan = async () => {
   }
 
   try {
-    // 저장 전 총 비용 최신화
     plan.value.totalCost = calculatedTotalCost.value;
     const payload = { ...plan.value };
-    // API 호출
     if (isNew) {
-      await createTravelPlan(payload);
+      const response = await createTravelPlan(payload);
+      const newPlanId = response.data.id;
       alert("여행 계획이 저장되었습니다.");
-      router.push("/planner");
+      router.replace(`/planner/${newPlanId}`);
     } else if (planId) {
       await updateTravelPlan(planId, payload);
       alert("여행 계획이 수정되었습니다.");
@@ -581,7 +570,6 @@ const savePlan = async () => {
   }
 };
 
-// [UI/Image Logic]
 const handleImageUpload = async (e: Event) => {
   const file = (e.target as HTMLInputElement).files?.[0];
   if (file) {
@@ -592,7 +580,6 @@ const handleImageUpload = async (e: Event) => {
 
     try {
       const { data } = await uploadImage(formData);
-      // 서버에서 반환된 URL 저장
       thumbnailUrl.value = data.url;
       plan.value.thumbnailUrl = data.url;
       console.log("업로드 성공:", data.url);
@@ -608,20 +595,15 @@ const removeThumbnail = () => {
   thumbnailFile.value = null;
 };
 
-// [Method] 검색 결과 클릭 시 지도 마커 활성화
 const handlePlaceClick = (item: any) => {
-  // 지도에서 해당 마커 선택 (Overlay 열기 + 이동)
   mapRef.value?.selectMarker(item.no);
 
-  // 모바일인 경우: 패널을 닫아야 지도가 보임 (UX 선택)
   if (isMobile.value) {
     isRightPanelOpen.value = false;
   }
 };
 
-// [Quick Add] 장소 바로 추가 로직
 const handleQuickAdd = (item: any) => {
-  // 타겟 Day 결정 (현재 포커스된 Day 우선)
   let targetIdx = 0;
   if (currentFocusIndex.value !== null) {
     targetIdx = currentFocusIndex.value;
@@ -629,11 +611,9 @@ const handleQuickAdd = (item: any) => {
     targetIdx = expandedDayIndex.value;
   }
 
-  // Day 존재 여부 확인
   const targetDay = plan.value.days[targetIdx];
   if (!targetDay) return;
 
-  // Place 객체 생성 (기본값 매핑)
   const newPlace: Place = {
     id: Date.now().toString(),
     contentId: item.contentId || item.no,
@@ -643,17 +623,15 @@ const handleQuickAdd = (item: any) => {
     latitude: Number(item.latitude || item.mapy),
     longitude: Number(item.longitude || item.mapx),
     imageUrl: item.firstImage || item.first_image,
-    memo: "", // 기본값
-    cost: 0, // 기본값
-    tags: [], // 기본값
+    memo: "",
+    cost: 0,
+    tags: [],
   };
 
-  // 추가 및 패널 열기
   targetDay.places.push(newPlace);
   if (!isLeftPanelOpen.value) isLeftPanelOpen.value = true;
 };
 </script>
-
 <template>
   <div class="relative w-full h-[calc(100vh-64px)] overflow-hidden bg-gray-100">
     <!-- 배경 지도 (전체 화면) -->
@@ -673,11 +651,9 @@ const handleQuickAdd = (item: any) => {
     ></div>
 
     <!-- 플래너 에디터 패널 (반응형) -->
-    <!-- 데스크탑: 좌측 플로팅 / 모바일: 바텀 시트 -->
     <div
-      class="z-20 flex flex-col bg-white/90 backdrop-blur-md shadow-2xl transition-all duration-300 ease-in-out border border-white/50 /* Mobile: Bottom Sheet */ fixed bottom-0 left-0 right-0 w-full rounded-t-3xl max-h-[85vh] /* Desktop: Floating Left Panel (Responsive Widths) */ md:absolute md:top-4 md:left-4 md:bottom-4 md:right-auto md:w-[360px] lg:w-[410px] 2xl:w-[480px] md:h-auto md:max-h-none md:rounded-2xl md:rounded-bl-2xl"
+      class="z-20 flex flex-col bg-white/90 backdrop-blur-md shadow-2xl transition-all duration-300 ease-in-out border border-white/50 fixed bottom-0 left-0 right-0 w-full rounded-t-3xl max-h-[85vh] md:absolute md:top-4 md:left-4 md:bottom-4 md:right-auto md:w-[360px] lg:w-[410px] 2xl:w-[480px] md:h-auto md:max-h-none md:rounded-2xl md:rounded-bl-2xl"
       :class="[
-        /* Display visualization logic */
         isLeftPanelOpen
           ? isMobile
             ? 'h-[80vh]'
@@ -757,14 +733,19 @@ const handleQuickAdd = (item: any) => {
               placeholder="여행 제목"
               class="flex-1 text-2xl md:text-3xl font-black bg-transparent border-none p-0 focus:ring-0 placeholder-gray-400 text-center md:text-left min-w-0"
             />
-            <!-- 초대 버튼 -->
+            <!-- 멤버 관리/목록 버튼 -->
             <button
-              v-if="!isNew"
               @click="isInviteModalOpen = true"
-              class="flex-shrink-0 p-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors shadow-sm"
-              title="멤버 초대"
+              :disabled="isNew && myRole === 'OWNER'"
+              class="flex-shrink-0 p-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
+              :title="
+                isNew && myRole === 'OWNER'
+                  ? '계획을 저장한 후 멤버를 초대/관리할 수 있습니다.'
+                  : (myRole === 'OWNER' ? '멤버 관리' : '멤버 목록 보기')
+              "
             >
-              <UserPlus class="w-5 h-5" />
+              <component :is="myRole === 'OWNER' ? UserPlus : Users" class="w-5 h-5" />
+              <span class="text-sm font-semibold hidden sm:inline">{{ myRole === 'OWNER' ? '관리' : '목록' }}</span>
             </button>
           </div>
 
@@ -930,7 +911,6 @@ const handleQuickAdd = (item: any) => {
     </div>
 
     <!-- 우측 패널: 검색 및 결과 (반응형 툴팁) -->
-    <!-- 모바일: 상단 중앙 / 데스크탑: 우측 상단 플로팅 -->
     <div
       class="absolute z-20 flex flex-col gap-2 pointer-events-none transition-all duration-300 ease-in-out w-[90%] left-1/2 -translate-x-1/2 top-4 md:w-auto md:left-auto md:translate-x-0 md:top-4 md:right-4 md:items-end"
     >
@@ -1091,7 +1071,11 @@ const handleQuickAdd = (item: any) => {
       v-if="!isNew"
       :isOpen="isInviteModalOpen"
       :planId="planId"
+      :members="members"
+      :my-role="myRole"
       @close="isInviteModalOpen = false"
+      @member-invited="fetchMembers"
+      @member-removed="fetchMembers"
     />
   </div>
 </template>

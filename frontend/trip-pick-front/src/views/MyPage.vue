@@ -77,7 +77,7 @@ const currentUser = computed(() => userStore.currentUser);
             <div v-else
               class="w-full h-full bg-gradient-to-br from-blue-500 to-purple-600 text-white flex items-center justify-center text-3xl font-bold"
             >
-              {{ currentUser?.username?.substring(0, 3)}}
+              {{ currentUser?.nickname?.substring(0, 3)}}
             </div>
           </div>
 

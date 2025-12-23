@@ -17,14 +17,14 @@ public class EmailServiceImpl implements EmailService {
 	private String fromAddress;
 	 
 	@Override
-	public void sendVerificationEmail(String to, String verificationCode) {
+	public void sendVerificationEmail(String to, String verificationCode, String subject, String text) {
 		SimpleMailMessage message = new SimpleMailMessage();
 		message.setFrom(fromAddress);
 		message.setTo(to);
-		message.setSubject("[TripPick] 회원가입 이메일 인증 코드입니다.");
+		message.setSubject(subject);
 
-		String text = "TripPick에 가입해주셔서 감사합니다.\n" + "인증 코드: " + verificationCode + "\n" + "이 코드를 회원가입 창에 입력해주세요.";
-		message.setText(text);
+		String fullText = text.replace("{CODE}", verificationCode);
+		message.setText(fullText);
 
 		try {
 			emailSender.send(message);

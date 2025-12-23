@@ -37,7 +37,7 @@ public class SecurityConfig {
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/api/auth/**", "/api/attractions/**", "/uploads/**").permitAll() // 공개 허용 경로
+                        .requestMatchers("/api/auth/**", "/api/attractions/**", "/uploads/**", "/ws-stomp/**").permitAll() // 공개 허용 경로
                         .anyRequest().authenticated());
 
         return http.build();

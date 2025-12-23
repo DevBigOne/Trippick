@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { Map, Users, Home, User, LogOut, Bell } from "lucide-vue-next";
 import { ref, computed } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { useUserStore } from "@/stores/user";
 import { storeToRefs } from "pinia";
 import { useNotificationStore } from "@/stores/notification";
-import InvitationListModal from "./planner/InvitationListModal.vue";
+import NotificationListModal from "./planner/NotificationListModal.vue";
 
 const emit = defineEmits<{
   (e: "navigate", page: string): void;
@@ -18,7 +18,14 @@ const { currentUser, isLoggedIn } = storeToRefs(userStore);
 const { unreadCount } = storeToRefs(notificationStore);
 
 const route = useRoute();
+const router = useRouter();
 const currentPage = computed(() => route.name as string);
+
+const handleInvitationUpdate = () => {
+  if (route.path === '/planner') {
+    router.go(0);
+  }
+};
 
 const navItems = computed(() => {
   const baseItems = [
@@ -90,7 +97,7 @@ const handleLogout = () => {
             <span class="hidden sm:inline">{{ item.label }}</span>
           </button>
 
-          <div v-if="isLoggedIn && currentUser" class="relative">
+          <div v-if="isLoggedIn && currentUser" class="relative inline-block">
             <button
               @click="toggleDropdown"
               class="flex items-center gap-2 px-4 py-2 rounded-lg transition-all border"
@@ -106,7 +113,7 @@ const handleLogout = () => {
 
             <div
               v-if="isDropdownOpen"
-              class="absolute right-0 mt-2 w-56 bg-white rounded-md shadow-lg py-1 z-[100] border border-gray-200"
+              class="absolute right-0 bg-white rounded-md shadow-lg py-1 z-[100] border border-gray-200 min-w-max"
             >
               <a
                 href="#"
@@ -166,9 +173,10 @@ const handleLogout = () => {
       </div>
     </div>
 
-    <InvitationListModal
+    <NotificationListModal
       :isOpen="isInvitesModalOpen"
       @close="isInvitesModalOpen = false"
+      @updated="handleInvitationUpdate"
     />
   </nav>
 </template>

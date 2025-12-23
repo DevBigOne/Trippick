@@ -16,7 +16,9 @@ export const API_ENDPOINTS = {
   // prettier-ignore
   "LOGIN": "/api/auth/login",
   // prettier-ignore
-  "FIND_ID": "/api/auth/find-id",
+  "FIND_ID_SEND_CODE": "/api/auth/find-id/send-code",
+  // prettier-ignore
+  "FIND_ID_VERIFY": "/api/auth/find-id/verify",
   // prettier-ignore
   "RESET_PASSWORD": "/api/auth/reset-password",
   // prettier-ignore
@@ -24,7 +26,13 @@ export const API_ENDPOINTS = {
   // prettier-ignore
   "VERIFY_EMAIL": "/api/auth/verify-email",
   // prettier-ignore
+  "CHECK_USERNAME": "/api/auth/check-username",
+  // prettier-ignore
+  "CHECK_NICKNAME": "/api/auth/check-nickname",
+  // prettier-ignore
   "UPDATE_MY_PROFILE": "/api/users/me",
+  // prettier-ignore
+  "CHANGE_MY_PASSWORD": "/api/users/me/password",
   //파일 업로드 추가
   FILE_UPLOAD: "/api/files/upload",
 };
@@ -44,6 +52,11 @@ export interface UserSignUpDto {
 export interface UserLoginDto {
   username: string;
   password: string;
+}
+
+export interface ChangePasswordDto {
+  currentPassword: string;
+  newPassword: string;
 }
 
 export interface JwtAuthenticationResponse {
@@ -185,6 +198,63 @@ export async function updateMyProfile(
 
   return response.text();
 }
+
+/**
+ * 내 비밀번호 변경
+ */
+export async function changeMyPassword(
+  passwordData: ChangePasswordDto
+): Promise<string> {
+  const userStore = useUserStore();
+  const token = userStore.token;
+
+  if (!token) {
+    throw new Error("인증 토큰이 없습니다. 로그인이 필요합니다.");
+  }
+
+  const response = await fetch(API_ENDPOINTS.CHANGE_MY_PASSWORD, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(passwordData),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(errorText || "비밀번호 변경에 실패했습니다.");
+  }
+
+  return response.text();
+}
+
+/**
+ * 회원 탈퇴
+ */
+export async function deleteMyAccount(): Promise<string> {
+  const userStore = useUserStore();
+  const token = userStore.token;
+
+  if (!token) {
+    throw new Error("인증 토큰이 없습니다. 로그인이 필요합니다.");
+  }
+
+  const response = await fetch(API_ENDPOINTS.UPDATE_MY_PROFILE, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(errorText || "회원 탈퇴에 실패했습니다.");
+  }
+
+  return response.text();
+}
+
 /**
  * 파일 업로드
  */
@@ -218,10 +288,10 @@ export async function uploadFile(file: File): Promise<string> {
   return result.url;
 }
 /**
- * 아이디 찾기
+ * 아이디 찾기용 인증 코드 발송
  */
-export async function findId(email: string): Promise<FindIdResponseDto> {
-  const response = await fetch(API_ENDPOINTS.FIND_ID, {
+export async function sendVerificationCodeForFindId(email: string): Promise<string> {
+  const response = await fetch(API_ENDPOINTS.FIND_ID_SEND_CODE, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -230,7 +300,30 @@ export async function findId(email: string): Promise<FindIdResponseDto> {
   });
 
   if (!response.ok) {
-    throw new Error("해당 이메일로 가입된 계정을 찾을 수 없습니다.");
+    const errorText = await response.text();
+    throw new Error(errorText || "인증 코드 발송에 실패했습니다.");
+  }
+
+  return response.text();
+}
+
+/**
+ * 아이디 찾기용 이메일 인증 및 아이디 반환
+ */
+export async function verifyCodeAndFindId(
+  verificationData: EmailVerificationRequestDto
+): Promise<FindIdResponseDto> {
+  const response = await fetch(API_ENDPOINTS.FIND_ID_VERIFY, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(verificationData),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(errorText || "인증에 실패했습니다.");
   }
 
   return response.json();
@@ -297,6 +390,30 @@ export async function verifyEmail(
   }
 
   return response.text();
+}
+
+/**
+ * 아이디(username) 중복 확인
+ */
+export async function checkUsernameAvailability(
+  username: string
+): Promise<Response> {
+  const response = await fetch(
+    `${API_ENDPOINTS.CHECK_USERNAME}?username=${username}`
+  );
+  return response;
+}
+
+/**
+ * 닉네임(nickname) 중복 확인
+ */
+export async function checkNicknameAvailability(
+  nickname: string
+): Promise<Response> {
+  const response = await fetch(
+    `${API_ENDPOINTS.CHECK_NICKNAME}?nickname=${nickname}`
+  );
+  return response;
 }
 
 /**

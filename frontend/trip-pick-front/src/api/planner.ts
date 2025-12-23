@@ -60,6 +60,11 @@ const searchUserByUsername = (username: string) => {
   return local.get(`/users/search?username=${username}`);
 };
 
+// 사용자 검색 (닉네임으로)
+const searchUserByNickname = (nickname: string) => {
+  return local.get(`/users/search?nickname=${nickname}`);
+};
+
 // 멤버 초대
 const inviteMember = (planId: string, userId: string) => {
   return local.post(`/plans/${planId}/invite/${userId}`);
@@ -83,6 +88,16 @@ const getHotPlans = () => {
   return local.get("/plans/hot");
 };
 
+// 계획 멤버 목록 조회
+const getPlanMembers = (planId: string) => {
+  return local.get(`/plans/${planId}/members`);
+};
+
+// 계획 멤버 삭제
+const removeMember = (planId: string, userId: number) => {
+  return local.delete(`/plans/${planId}/members/${userId}`);
+};
+
 export {
   createTravelPlan,
   updateTravelPlan,
@@ -96,7 +111,10 @@ export {
   toggleLike,
   leaveTravelPlan,
   searchUserByUsername,
+  searchUserByNickname,
   inviteMember,
   getMyInvitations,
   respondInvitation,
+  getPlanMembers,
+  removeMember,
 };
