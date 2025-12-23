@@ -15,6 +15,8 @@ export interface Place {
   startTime?: string; // 방문 예정 시간 (HH:MM 포맷)
   duration?: number; // 예상 체류 시간 (분 단위)
   tags: string[]; // 장소별 키워드/태그
+  dayNumber?: number; // DB 연동용: 몇 번째 날인지
+  orderIndex?: number; // DB 연동용: 몇 번째 순서인지
 }
 
 // 하루 일정 정보

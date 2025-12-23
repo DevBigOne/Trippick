@@ -570,6 +570,14 @@ const savePlan = async () => {
   }
 
   try {
+    // 저장 전, 드래그로 변경된 순서와 Day 정보를 명시적으로 재할당
+    plan.value.days.forEach((day, dIdx) => {
+      day.places.forEach((place, pIdx) => {
+        place.dayNumber = day.dayNumber; // 이동된 Day 업데이트
+        place.orderIndex = pIdx; // 순서 업데이트
+      });
+    });
+
     plan.value.totalCost = calculatedTotalCost.value;
     const payload = { ...plan.value };
     if (isNew) {
@@ -1130,7 +1138,13 @@ const handleQuickAdd = (item: any) => {
 }
 .slide-fade-enter-from,
 .slide-fade-leave-to {
-  transform: translateY(-10px);
   opacity: 0;
+}
+
+/* 드래그 앤 드롭 스타일 */
+.ghost {
+  opacity: 0.5;
+  background: #eff6ff;
+  border: 2px dashed #60a5fa;
 }
 </style>
