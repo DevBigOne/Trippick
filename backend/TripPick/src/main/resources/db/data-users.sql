@@ -17,6 +17,7 @@ SELECT n,
        CONCAT('user', n), -- username 추가
        CONCAT('user', n, '@example.com'), 
        '$2a$10$7xJx2fqRrCglzt0zG51vxeUb6mwGXmMyBxryQ4QW8oaOm3mW3rbZ6', 
+       CASE WHEN n = 1 THEN 'ADMIN1' ELSE
        CONCAT(
            CASE (n % 10) 
                WHEN 0 THEN '행복한' WHEN 1 THEN '졸린' WHEN 2 THEN '배고픈' WHEN 3 THEN '신난' WHEN 4 THEN '우울한' 
@@ -26,7 +27,7 @@ SELECT n,
                WHEN 0 THEN '여행자' WHEN 1 THEN '개발자' WHEN 2 THEN '다람쥐' WHEN 3 THEN '호랑이' ELSE '고양이'
            END, 
            n
-       ),
+       ) END,
        CONCAT('https://api.dicebear.com/7.x/avataaars/svg?seed=user', n), 
        CASE WHEN n = 1 THEN 'ROLE_ADMIN' ELSE 'ROLE_USER' END,
        NOW(), 

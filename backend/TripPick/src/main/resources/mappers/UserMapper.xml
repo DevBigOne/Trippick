@@ -124,10 +124,55 @@
 	</select>
 
 	<!-- 사용자 이메일 인증 상태 업데이트 (email_verified를 true로) -->
-	<update id="updateUserEmailVerified" parameterType="string">
-		UPDATE users
-		SET email_verified = true, updated_at = NOW()
-		WHERE email = #{email}
+	<!-- 관리자: 전체 사용자 조회 (필터, 검색, 페이징) -->
+	<select id="findAll" resultType="com.trippick.model.User">
+		SELECT id, username, nickname, email, status, role, created_at, last_login_at
+		FROM users
+		<where>
+			<if test="role != null and role != ''">
+				AND role = #{role}
+			</if>
+			<if test="keyword != null and keyword != ''">
+				AND (username LIKE CONCAT('%', #{keyword}, '%') OR nickname LIKE CONCAT('%', #{keyword}, '%'))
+			</if>
+		</where>
+		ORDER BY id ASC
+		LIMIT #{limit} OFFSET #{offset}
+	</select>
+
+	<!-- 관리자: 전체 사용자 수 카운트 -->
+	<select id="countAll" resultType="int">
+		SELECT COUNT(*)
+		FROM users
+		<where>
+			<if test="role != null and role != ''">
+				AND role = #{role}
+			</if>
+			<if test="keyword != null and keyword != ''">
+				AND (username LIKE CONCAT('%', #{keyword}, '%') OR nickname LIKE CONCAT('%', #{keyword}, '%'))
+			</if>
+		</where>
+	</select>
+
+	<!-- 관리자: 상태별 사용자 수 -->
+	<select id="countByStatus" resultType="int">
+		SELECT COUNT(*) FROM users WHERE status = #{status}
+	</select>
+
+	<!-- 관리자: 휴면 사용자 수 (1년 미접속) -->
+	<select id="countDormant" resultType="int">
+		SELECT COUNT(*) FROM users 
+		WHERE last_login_at &lt; #{dormantDate} OR (last_login_at IS NULL AND created_at &lt; #{dormantDate})
+	</select>
+
+	<!-- 관리자: 상태 변경 -->
+	<update id="updateStatus">
+		UPDATE users SET status = #{status}, updated_at = NOW() WHERE id = #{id}
+	</update>
+
+	<!-- 관리자: 권한 변경 -->
+	<update id="updateRole">
+		UPDATE users SET role = #{role}, updated_at = NOW() WHERE id = #{id}
 	</update>
 
 </mapper>
