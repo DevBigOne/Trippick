@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, watch, onUnmounted } from "vue";
 import { useRouter, useRoute } from "vue-router";
-import { storeToRefs } from "pinia";
 import Navigation from "./components/Navigation.vue";
 import Footer from "./components/Footer.vue";
 import AuthModals from "./components/AuthModals.vue";
@@ -123,13 +122,13 @@ const handleMyPageClick = () => {
 };
 
 const handleLoginSuccess = (username: string) => {
-  notificationStore.show("로그인 성공", `${username}님, 환영합니다!`, "success");
+  // 로그인 성공 알림은 AuthModals.vue에서 처리함
 };
 </script>
 
 <template>
   <div
-    class="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50"
+    class="min-h-screen bg-slate-50 text-slate-900 font-sans"
   >
     <Navigation
       @navigate="handleNavigate"

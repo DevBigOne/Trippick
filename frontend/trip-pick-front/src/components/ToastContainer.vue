@@ -21,12 +21,14 @@ const remove = (id: number) => {
         :class="{
           'border-blue-200 bg-blue-50/80': toast.type === 'info',
           'border-green-200 bg-green-50/80': toast.type === 'success',
-          'border-red-200 bg-red-50/80': toast.type === 'error'
+          'border-orange-200 bg-orange-50/80': toast.type === 'error' || toast.type === 'warning',
+          'border-red-200 bg-red-50/80': toast.type === 'danger'
         }"
       >
         <div class="flex-shrink-0 mt-0.5">
           <CheckCircle v-if="toast.type === 'success'" class="w-5 h-5 text-green-500" />
-          <AlertCircle v-else-if="toast.type === 'error'" class="w-5 h-5 text-red-500" />
+          <AlertCircle v-else-if="toast.type === 'error' || toast.type === 'warning'" class="w-5 h-5 text-orange-500" />
+          <AlertCircle v-else-if="toast.type === 'danger'" class="w-5 h-5 text-red-500" />
           <Info v-else class="w-5 h-5 text-blue-500" />
         </div>
 

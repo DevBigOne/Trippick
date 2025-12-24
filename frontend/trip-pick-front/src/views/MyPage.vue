@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
-// import { useRouter } from "vue-router";
 import { useUserStore } from "../stores/user";
 import ProfileSettingsModal from "../components/ProfileSettingsModal.vue";
 import {
@@ -8,125 +7,116 @@ import {
   Heart,
   GitFork,
   Calendar,
-  // TrendingUp,
-  // Award,
   Settings,
 } from "lucide-vue-next";
 
 onMounted(() => {
-      userStore.fetchUser(); // 페이지 들어올 때 최신 통계 데이터 가져오기
-})
+  userStore.fetchUser();
+});
 
-// const router = useRouter();
 const userStore = useUserStore();
 const isProfileModalOpen = ref(false);
-
-     const stats = computed(() => [
-       {
-         label: "작성한 계획",
-         value: `${currentUser.value?.planCount || 0}개`,
-         icon: MapPin,
-         color: "from-blue-500 to-cyan-500",
-       },
-       {
-         label: "받은 좋아요",
-        value: `${currentUser.value?.totalLikes || 0}개`,
-        icon: Heart,
-        color: "from-red-500 to-pink-500",
-      },
-      {
-        label: "Fork 받은 수",
-        value: `${currentUser.value?.totalForks || 0}회`,
-        icon: GitFork,
-        color: "from-purple-500 to-indigo-500",
-      },
-      {
-        label: "여행 일수",
-        value: `${currentUser.value?.totalTravelDays || 0}일`,
-        icon: Calendar,
-        color: "from-green-500 to-emerald-500",
-      },
-    ]);
-
 const currentUser = computed(() => userStore.currentUser);
+
+const stats = computed(() => [
+  {
+    label: "Total Plans",
+    subLabel: "작성한 계획",
+    value: currentUser.value?.planCount || 0,
+    icon: MapPin,
+  },
+  {
+    label: "Total Likes",
+    subLabel: "받은 좋아요",
+    value: currentUser.value?.totalLikes || 0,
+    icon: Heart,
+  },
+  {
+    label: "Forks",
+    subLabel: "Fork 받은 수",
+    value: currentUser.value?.totalForks || 0,
+    icon: GitFork,
+  },
+  {
+    label: "Travel Days",
+    subLabel: "여행 일수",
+    value: currentUser.value?.totalTravelDays || 0,
+    icon: Calendar,
+  },
+]);
 </script>
 
 <template>
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-    <!-- Profile Header -->
-    <div class="mb-8 overflow-hidden rounded-lg border-0 shadow-xl bg-white">
-      <div
-        class="h-40 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 relative"
-      >
-        <div class="absolute inset-0 bg-black/10"></div>
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+    <!-- Profile Card Container -->
+    <div class="bg-white rounded-[2rem] shadow-sm border border-slate-100 overflow-hidden">
+      
+      <!-- Banner Image -->
+      <div class="h-48 bg-slate-900 relative">
+        <div class="absolute inset-0 bg-gradient-to-r from-slate-900 to-slate-800"></div>
+        <!-- Optional pattern or image here -->
       </div>
-      <div class="relative pt-0 pb-8 px-6">
-        <div
-          class="flex flex-col sm:flex-row items-center sm:items-start gap-6 -mt-20 sm:-mt-16"
-        >
-          <div
-            class="w-32 h-32 rounded-full border-4 border-white shadow-xl ring-4 ring-purple-100 overflow-hidden bg-white flex items-center justify-center"
-          >
-            <!-- 프로필 이미지가 있을 때 -->
-            <img
-              v-if="currentUser?.profileImage"
-              :src="currentUser.profileImage"
-              alt="Profile"
-              class="w-full h-full object-cover"
-            />
-            <div v-else
-              class="w-full h-full bg-gradient-to-br from-blue-500 to-purple-600 text-white flex items-center justify-center text-3xl font-bold"
-            >
-              {{ currentUser?.nickname?.substring(0, 3)}}
-            </div>
-          </div>
 
-          <div class="flex-1 text-center sm:text-left sm:mt-20">
-            <div class="w-full sm:w-auto">
-              <h1 class="text-3xl font-bold mb-2">
-                {{ currentUser?.nickname }}
-                <span class="text-lg font-normal text-gray-500 ml-1">({{ currentUser?.username }})</span>
-              </h1>
-              <!-- 이메일 제거됨 -->
-              <div class="flex flex-wrap gap-2 justify-center sm:justify-start">
-
+      <!-- Content Area -->
+      <div class="px-8 pb-8">
+        <div class="flex flex-col md:flex-row items-start gap-6 relative">
+          
+          <!-- Avatar (Overlapping) -->
+          <div class="-mt-16 md:-mt-20 shrink-0">
+            <div class="w-32 h-32 md:w-40 md:h-40 rounded-full border-[6px] border-white shadow-xl bg-white overflow-hidden flex items-center justify-center">
+              <img
+                v-if="currentUser?.profileImage"
+                :src="currentUser.profileImage"
+                alt="Profile"
+                class="w-full h-full object-cover"
+              />
+              <div v-else class="w-full h-full bg-slate-100 flex items-center justify-center text-4xl font-bold text-slate-400">
+                {{ currentUser?.nickname?.substring(0, 1) }}
               </div>
             </div>
           </div>
 
-          <div class="sm:mt-20">
+          <!-- User Info & Action -->
+          <div class="flex-1 w-full pt-2 md:pt-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+              <h1 class="text-3xl font-black text-slate-900 tracking-tight break-all leading-tight">
+                {{ currentUser?.nickname }}
+              </h1>
+              <p class="text-slate-500 font-medium text-lg">@{{ currentUser?.username }}</p>
+            </div>
+            
             <button
               @click="isProfileModalOpen = true"
-              class="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border border-input bg-white/50 backdrop-blur-sm hover:bg-accent hover:text-accent-foreground h-10 px-4 py-2 gap-2 shadow-sm hover:shadow-md"
+              class="flex items-center gap-2 px-5 py-2.5 rounded-full border border-slate-200 text-slate-700 font-bold text-sm hover:bg-slate-50 hover:text-slate-900 transition-all shadow-sm"
             >
               <Settings class="w-4 h-4" />
-              프로필 설정
+              프로필 편집
             </button>
           </div>
         </div>
-      </div>
-    </div>
 
-    <!-- Stats Grid -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-      <div
-        v-for="(stat, index) in stats"
-        :key="index"
-        class="bg-white rounded-lg border-0 shadow-lg hover:shadow-xl transition-all hover:-translate-y-1 p-6"
-      >
-        <div class="flex flex-col items-center text-center">
-          <div
-            class="w-12 h-12 rounded-xl bg-gradient-to-br flex items-center justify-center mb-3"
-            :class="stat.color"
+        <!-- Stats Grid (Separated for clarity) -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-10 pt-10 border-t border-slate-100">
+          <div 
+            v-for="(stat, index) in stats" 
+            :key="index"
+            class="p-4 rounded-2xl bg-slate-50 hover:bg-white hover:shadow-md transition-all border border-transparent hover:border-slate-100 group"
           >
-            <component :is="stat.icon" class="w-6 h-6 text-white" />
+            <div class="flex items-center gap-2 mb-2 text-slate-400">
+              <component :is="stat.icon" class="w-4 h-4 group-hover:text-blue-600 transition-colors" />
+              <span class="text-[10px] font-bold uppercase tracking-widest">{{ stat.label }}</span>
+            </div>
+            <p class="text-2xl md:text-3xl font-black text-slate-900 tracking-tighter">
+              {{ typeof stat.value === 'number' ? stat.value.toLocaleString() : stat.value }}
+            </p>
+            <p class="text-xs text-slate-500 font-medium mt-1">{{ stat.subLabel }}</p>
           </div>
-          <p class="text-gray-600 mb-1">{{ stat.label }}</p>
-          <p class="text-2xl font-bold">{{ stat.value }}</p>
         </div>
       </div>
     </div>
 
+    <!-- Additional sections like 'My Recent Activities' can be added here -->
+    
     <ProfileSettingsModal
       :isOpen="isProfileModalOpen"
       @close="isProfileModalOpen = false"
