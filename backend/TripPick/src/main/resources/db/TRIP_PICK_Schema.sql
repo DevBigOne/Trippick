@@ -162,7 +162,7 @@ CREATE TABLE IF NOT EXISTS `plan_likes` (
 ) ENGINE = InnoDB;
 
 -- -----------------------------------------------------
--- Table `notifications` (중요: 복구 완료)
+-- Table `notifications` 
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `notifications` (
   `id` BIGINT NOT NULL AUTO_INCREMENT,
