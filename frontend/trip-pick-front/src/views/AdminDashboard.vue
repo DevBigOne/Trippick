@@ -251,6 +251,16 @@
         </form>
       </div>
     </Modal>
+
+    <!-- Confirm Modal -->
+    <ConfirmModal
+      :isOpen="confirmState.isOpen"
+      :title="confirmState.title"
+      :message="confirmState.message"
+      :type="confirmState.type"
+      @close="confirmState.isOpen = false"
+      @confirm="handleConfirmAction"
+    />
   </div>
 </template>
 
@@ -264,6 +274,7 @@ import {
   Bell as BellIcon, Plus as PlusIcon, Pin as PinIcon, Edit as EditIcon, Trash as TrashIcon
 } from 'lucide-vue-next';
 import Modal from '@/components/Modal.vue';
+import ConfirmModal from '@/components/ConfirmModal.vue';
 import { useNotificationStore } from '@/stores/notification';
 import { syncTourApi, fetchAllUsers, fetchUserStats, updateUserStatus, updateUserRole, createNotice, updateNotice, deleteNotice } from '@/api/admin';
 import axios from 'axios';
@@ -273,6 +284,24 @@ const isSyncing = ref(false);
 const isLoading = ref(false);
 const serviceKey = ref('');
 const notificationStore = useNotificationStore();
+
+// Confirm Modal State
+const confirmState = ref({
+  isOpen: false,
+  title: '',
+  message: '',
+  type: 'info' as 'info' | 'warning' | 'danger',
+  onConfirm: () => {},
+});
+
+const openConfirm = (title: string, message: string, type: 'info' | 'warning' | 'danger', callback: () => void) => {
+  confirmState.value = { isOpen: true, title, message, type, onConfirm: callback };
+};
+
+const handleConfirmAction = () => {
+  confirmState.value.onConfirm();
+  confirmState.value.isOpen = false;
+};
 
 const isRoleModalOpen = ref(false);
 const selectedUser = ref<any>(null);
@@ -332,11 +361,18 @@ const handleFilterChange = () => { currentPage.value = 1; loadUsers(); };
 const changePage = (page: number) => { if (page < 1 || page > totalPages.value) return; currentPage.value = page; loadUsers(); };
 const changeNoticePage = (page: number) => { if (page < 1 || page > noticeTotalPages.value) return; noticePage.value = page; loadNotices(); };
 
-const handleStatusChange = async (userId: number, status: string) => {
+const handleStatusChange = (userId: number, status: string) => {
   const action = status === 'ACTIVE' ? '해제' : '정지';
-  if (!confirm(`사용자를 ${action}하시겠습니까?`)) return;
-  try { await updateUserStatus(userId, status); notificationStore.show('성공', `상태 변경 완료`, 'success'); loadAll(); } catch (error) { notificationStore.show('실패', '오류 발생', 'error'); }
+  openConfirm(
+    '사용자 상태 변경', 
+    `정말 해당 사용자를 ${action} 처리하시겠습니까?`, 
+    status === 'ACTIVE' ? 'info' : 'danger',
+    async () => {
+      try { await updateUserStatus(userId, status); notificationStore.show('성공', `상태 변경 완료`, 'success'); loadAll(); } catch (error) { notificationStore.show('실패', '오류 발생', 'error'); }
+    }
+  );
 };
+
 const openRoleModal = (user: any) => { selectedUser.value = user; newRole.value = user.role; isRoleModalOpen.value = true; };
 const closeRoleModal = () => { isRoleModalOpen.value = false; selectedUser.value = null; };
 const confirmRoleChange = async () => {
@@ -366,19 +402,22 @@ const saveNotice = async () => {
     closeNoticeModal(); loadNotices();
   } catch (error) { notificationStore.show('실패', '저장 오류', 'error'); }
 };
-const handleDeleteNotice = async (id: number) => {
-  if (!confirm('정말 삭제하시겠습니까?')) return;
-  try { await deleteNotice(id); notificationStore.show('성공', '삭제 완료', 'success'); loadNotices(); } catch (error) { notificationStore.show('실패', '삭제 오류', 'error'); }
+const handleDeleteNotice = (id: number) => {
+  openConfirm('공지사항 삭제', '정말 이 공지사항을 삭제하시겠습니까?', 'danger', async () => {
+    try { await deleteNotice(id); notificationStore.show('성공', '삭제 완료', 'success'); loadNotices(); } catch (error) { notificationStore.show('실패', '삭제 오류', 'error'); }
+  });
 };
 
-const handleSync = async () => {
-  if (!serviceKey.value || !confirm('동기화를 시작하시겠습니까?')) return;
-  isSyncing.value = true;
-  try {
-    const result = await syncTourApi(serviceKey.value);
-    notificationStore.show('동기화 시작', result.message, 'success');
-    serviceKey.value = '';
-  } catch (error) { notificationStore.show('실패', '오류 발생', 'error'); } finally { isSyncing.value = false; }
+const handleSync = () => {
+  if (!serviceKey.value) return;
+  openConfirm('데이터 동기화', 'TourAPI 동기화를 시작하시겠습니까?\n이 작업은 시간이 소요될 수 있습니다.', 'warning', async () => {
+    isSyncing.value = true;
+    try {
+      const result = await syncTourApi(serviceKey.value);
+      notificationStore.show('동기화 시작', result.message, 'success');
+      serviceKey.value = '';
+    } catch (error) { notificationStore.show('실패', '오류 발생', 'error'); } finally { isSyncing.value = false; }
+  });
 };
 
 onMounted(() => { loadAll(); });

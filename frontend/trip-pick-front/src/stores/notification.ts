@@ -5,7 +5,7 @@ export interface Toast {
   id: number;
   title: string;
   message: string;
-  type: "success" | "error" | "info";
+  type: "success" | "error" | "info" | "danger" | "warning";
 }
 
 export const useNotificationStore = defineStore("notification", () => {
@@ -21,7 +21,7 @@ export const useNotificationStore = defineStore("notification", () => {
   const unreadCount = ref(0);
 
   // 기존 show: 모달 대신 토스트를 띄우도록 변경 (부드러운 마이그레이션)
-  function show(newTitle: string, newMessage: string, type: "success" | "error" | "info" = "info") {
+  function show(newTitle: string, newMessage: string, type: "success" | "error" | "info" | "danger" | "warning" = "info") {
     addToast(newTitle, newMessage, type);
   }
 
@@ -29,7 +29,7 @@ export const useNotificationStore = defineStore("notification", () => {
     isOpen.value = false;
   }
 
-  function addToast(newTitle: string, newMessage: string, type: "success" | "error" | "info" = "info") {
+  function addToast(newTitle: string, newMessage: string, type: "success" | "error" | "info" | "danger" | "warning" = "info") {
     const id = nextId++;
     const toast = { id, title: newTitle, message: newMessage, type };
     toasts.value.push(toast);

@@ -15,8 +15,29 @@ import {
 } from "lucide-vue-next";
 import { getPublicPlans, forkTravelPlan } from "@/api/planner";
 import Pagination from "@/components/common/Pagination.vue";
+import ConfirmModal from "@/components/ConfirmModal.vue";
+import { useNotificationStore } from "@/stores/notification";
 
 const router = useRouter();
+const notificationStore = useNotificationStore();
+
+// Confirm Modal State
+const confirmState = ref({
+  isOpen: false,
+  title: '',
+  message: '',
+  type: 'info' as 'info' | 'warning' | 'danger',
+  onConfirm: () => {},
+});
+
+const openConfirm = (title: string, message: string, type: 'info' | 'warning' | 'danger', callback: () => void) => {
+  confirmState.value = { isOpen: true, title, message, type, onConfirm: callback };
+};
+
+const handleConfirmAction = () => {
+  confirmState.value.onConfirm();
+  confirmState.value.isOpen = false;
+};
 
 interface TravelPlan {
   id: string;
@@ -153,24 +174,31 @@ const handleViewDetail = (planId: string) => {
 const handleForkPlan = async (e: Event, planId: string) => {
   e.stopPropagation();
 
-  if (!confirm("이 여행 계획을 내 보관함으로 복사하시겠습니까?")) {
-    return;
-  }
+  openConfirm(
+    "계획 가져오기",
+    "이 여행 계획을 내 보관함으로 복사하시겠습니까?",
+    "info",
+    async () => {
+      try {
+        const { data } = await forkTravelPlan(planId);
+        notificationStore.show("성공", "여행 계획을 성공적으로 가져왔습니다.", "success");
 
-  try {
-    const { data } = await forkTravelPlan(planId);
-    if (
-      confirm(
-        "여행 계획을 가져왔습니다!\n편집(상세) 페이지로 이동하시겠습니까?"
-      )
-    ) {
-      // 확인 시 새 플랜 ID(newPlanId)로 에디터 페이지 이동
-      router.push(`/planner/${data.newPlanId}`);
+        setTimeout(() => {
+          openConfirm(
+            "페이지 이동",
+            "편집 페이지로 이동하여 상세 일정을 수정하시겠습니까?",
+            "info",
+            () => {
+              router.push(`/planner/${data.newPlanId}`);
+            }
+          );
+        }, 500);
+      } catch (error) {
+        console.error("Fork 실패:", error);
+        notificationStore.show("알림", "로그인이 필요합니다.", "info");
+      }
     }
-  } catch (error) {
-    console.error("Fork 실패:", error);
-    alert("로그인이 필요합니다.");
-  }
+  );
 };
 
 // 필터링 로직
@@ -435,6 +463,16 @@ const filteredPlans = computed(() => {
       :current-page="currentPage"
       :total-pages="totalPages"
       @page-change="handlePageChange"
+    />
+
+    <!-- Confirm Modal -->
+    <ConfirmModal
+      :isOpen="confirmState.isOpen"
+      :title="confirmState.title"
+      :message="confirmState.message"
+      :type="confirmState.type"
+      @close="confirmState.isOpen = false"
+      @confirm="handleConfirmAction"
     />
   </div>
 </template>

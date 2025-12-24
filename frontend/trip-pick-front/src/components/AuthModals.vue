@@ -139,10 +139,13 @@ const handleLogin = async () => {
     userStore.login(response.accessToken);
 
     if (userStore.currentUser) {
+      if (userStore.isAdmin) {
+        notificationStore.show("로그인 성공", "관리자님 로그인하셨습니다.", "success");
+      } else {
+        notificationStore.show("로그인 성공", `${userStore.currentUser.nickname}님 환영합니다!`, "success");
+      }
       emit("loginSuccess", userStore.currentUser.nickname);
       handleClose();
-      // 로그인 후 상태 반영을 위해 새로고침
-      window.location.reload();
     } else {
        throw new Error("로그인 후 사용자 정보를 가져오는데 실패했습니다.");
     }

@@ -65,10 +65,9 @@ const openNotifications = () => {
 
 const handleLogout = () => {
   userStore.logout();
+  notificationStore.show("로그아웃", "성공적으로 로그아웃되었습니다.", "danger");
   isDropdownOpen.value = false;
-  router.push({ name: 'home' }).then(() => {
-    window.location.reload();
-  });
+  router.push({ name: 'home' });
 };
 </script>
 
