@@ -4,7 +4,7 @@ import { useRouter } from "vue-router";
 import { useUserStore } from "@/stores/user";
 import { useNotificationStore } from "@/stores/notification";
 import Modal from "./Modal.vue";
-import { User, Upload } from "lucide-vue-next";
+import { User, Upload, Camera, Lock, ChevronDown, ChevronUp, Trash2 } from "lucide-vue-next";
 import { updateMyProfile, uploadFile, deleteMyAccount, changeMyPassword, checkNicknameAvailability } from "@/utils/api";
 
 const props = defineProps({
@@ -46,7 +46,6 @@ watch(
       profileImage.value = userStore.currentUser?.profileImage || "";
       selectedFile.value = null;
       previewUrl.value = userStore.currentUser?.profileImage || "";
-      // 모달 열릴 때 비밀번호 및 닉네임 확인 필드 초기화
       showPasswordChange.value = false;
       currentPassword.value = "";
       newPassword.value = "";
@@ -60,7 +59,7 @@ watch(
 let nicknameTimeout: number;
 const handleNicknameInput = () => {
     nicknameStatus.value = "checking";
-    nicknameMessage.value = "닉네임 중복 확인 중...";
+    nicknameMessage.value = "아이디 확인 중...";
     clearTimeout(nicknameTimeout);
     nicknameTimeout = setTimeout(async () => {
         if (!nickname.value) {
@@ -89,35 +88,31 @@ const handleNicknameInput = () => {
     }, 500);
 };
 
-// 파일 선택 핸들러 추가
 const handleFileChange = (event: Event) => {
   const target = event.target as HTMLInputElement;
   if (target.files && target.files[0]) {
     const file = target.files[0];
     selectedFile.value = file;
-    // 브라우저 내 미리보기 생성
     previewUrl.value = URL.createObjectURL(file);
   }
 };
+
 const handleSave = async () => {
   try {
     let finalProfileImageUrl = profileImage.value;
 
-    // 1. 선택된 파일이 있으면 먼저 업로드 진행
     if (selectedFile.value) {
-      notificationStore.show("정보", "이미지를 업로드 중입니다...");
+      notificationStore.show("업로드", "이미지를 업로드 중입니다...", "info");
       finalProfileImageUrl = await uploadFile(selectedFile.value);
     }
 
-    // 2. 업로드된 URL(또는 기존 URL)과 함께 프로필 업데이트
     await updateMyProfile({
       nickname: nickname.value,
       profileImage: finalProfileImageUrl,
     });
 
-    notificationStore.show("성공", "프로필이 성공적으로 업데이트되었습니다.");
+    notificationStore.show("성공", "프로필이 성공적으로 업데이트되었습니다.", "success");
 
-    // 유저 정보 갱신 (이미지 포함)
     if (userStore.fetchUser) {
       await userStore.fetchUser();
     }
@@ -126,10 +121,7 @@ const handleSave = async () => {
     emit("close");
   } catch (error: any) {
     console.error("Failed to update profile:", error);
-    notificationStore.show(
-      "오류",
-      error.message || "프로필 업데이트에 실패했습니다."
-    );
+    notificationStore.show("오류", error.message || "프로필 업데이트에 실패했습니다.", "error");
   }
 };
 
@@ -138,40 +130,30 @@ const handleClose = () => {
 };
 
 const handleDelete = async () => {
-  const confirmed = confirm(
-    "정말로 회원 탈퇴를 하시겠습니까? 이 작업은 되돌릴 수 없습니다."
-  );
-  if (confirmed) {
+  // 실제 ConfirmModal을 쓰고 싶지만 여기서는 로직 단순화를 위해 브라우저 confirm 유지 혹은 
+  // 상위에서 처리하도록 유도. 일단 브라우저 confirm 대신 직접 모달 UI를 짤 수도 있음.
+  if (confirm("정말로 회원 탈퇴를 하시겠습니까? 이 작업은 되돌릴 수 없습니다.")) {
     try {
       await deleteMyAccount();
-      notificationStore.show("성공", "회원 탈퇴가 완료되었습니다. 이용해주셔서 감사합니다.");
+      notificationStore.show("성공", "회원 탈퇴가 완료되었습니다.", "success");
       userStore.logout();
       emit("close");
       router.push("/");
     } catch (error: any) {
-      console.error("Failed to delete account:", error);
-      notificationStore.show(
-        "오류",
-        error.message || "회원 탈퇴에 실패했습니다."
-      );
+      notificationStore.show("오류", "회원 탈퇴에 실패했습니다.", "error");
     }
   }
 };
 
 const handleChangePassword = async () => {
   if (newPassword.value !== confirmPassword.value) {
-    notificationStore.show("오류", "새 비밀번호가 일치하지 않습니다.");
-    return;
-  }
-   if (!newPassword.value || !currentPassword.value) {
-    notificationStore.show("오류", "모든 비밀번호 필드를 입력해주세요.");
+    notificationStore.show("오류", "새 비밀번호가 일치하지 않습니다.", "error");
     return;
   }
   
-  const passwordRegex =
-    /^(?=.*[A-Za-z])(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]).{8,}$/;
+  const passwordRegex = /^(?=.*[A-Za-z])(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]).{8,}$/;
   if (!passwordRegex.test(newPassword.value)) {
-    notificationStore.show("오류", "새 비밀번호는 8자 이상이며, 영어와 특수문자를 포함해야 합니다.");
+    notificationStore.show("오류", "비밀번호 규칙을 확인해주세요.", "error");
     return;
   }
 
@@ -180,158 +162,137 @@ const handleChangePassword = async () => {
       currentPassword: currentPassword.value,
       newPassword: newPassword.value,
     });
-    notificationStore.show("성공", "비밀번호가 성공적으로 변경되었습니다.");
-    // 필드 초기화 및 폼 숨기기
+    notificationStore.show("성공", "비밀번호가 변경되었습니다.", "success");
     currentPassword.value = "";
     newPassword.value = "";
     confirmPassword.value = "";
     showPasswordChange.value = false;
   } catch (error: any) {
-    console.error("Failed to change password:", error);
-    notificationStore.show("오류", error.message || "비밀번호 변경에 실패했습니다.");
+    notificationStore.show("오류", error.message || "비밀번호 변경 실패", "error");
   }
 };
 </script>
 
 <template>
   <Modal :isOpen="isOpen" @close="handleClose">
-    <div class="text-center mb-6">
-      <h2
-        class="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent"
-      >
-        프로필 설정
+    <!-- Header -->
+    <div class="text-center mb-10">
+      <h2 class="text-3xl font-black tracking-tighter text-slate-900 mb-2">
+        Settings
       </h2>
-      <p class="text-gray-500 mt-2">
-        닉네임과 프로필 이미지를 변경할 수 있습니다.
-      </p>
+      <p class="text-slate-500 text-sm font-medium">프로필 정보를 관리하세요</p>
     </div>
 
-    <form @submit.prevent="handleSave" class="space-y-4">
+    <!-- Avatar Edit -->
+    <div class="flex flex-col items-center mb-10">
+      <div class="relative group cursor-pointer">
+        <div class="w-32 h-32 rounded-full border-4 border-slate-50 shadow-xl bg-slate-100 overflow-hidden">
+          <img v-if="previewUrl" :src="previewUrl" class="w-full h-full object-cover transition-transform group-hover:scale-110" />
+          <div
+            v-else
+            class="w-full h-full flex items-center justify-center text-slate-300"
+          >
+            <User class="w-16 h-16" />
+          </div>
+        </div>
+        
+        <!-- Overlay -->
+        <label for="fileInput" class="absolute inset-0 flex flex-col items-center justify-center bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity rounded-full cursor-pointer">
+          <Camera class="w-8 h-8 text-white mb-1" />
+          <span class="text-[10px] font-bold text-white uppercase tracking-widest">Change</span>
+        </label>
+        <input id="fileInput" type="file" accept="image/*" class="hidden" @change="handleFileChange" />
+      </div>
+      <p class="mt-4 text-xs font-bold text-slate-400 uppercase tracking-tighter">Profile Picture</p>
+    </div>
+
+    <!-- Profile Form -->
+    <form @submit.prevent="handleSave" class="space-y-6">
       <div class="space-y-2">
-        <label for="nickname" class="text-sm font-medium text-gray-700"
-          >닉네임</label
-        >
+        <label for="nickname" class="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] ml-1">Nickname</label>
         <div class="relative">
-          <User
-            class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400"
-          />
+          <User class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <input
             id="nickname"
             type="text"
-            placeholder="새 닉네임을 입력하세요"
             v-model="nickname"
             @input="handleNicknameInput"
-            class="w-full pl-10 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+            class="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all font-bold text-slate-900"
             required
           />
         </div>
-        <div v-if="nicknameMessage" class="text-xs mt-1" :class="{'text-green-600': nicknameStatus === 'available', 'text-red-600': nicknameStatus === 'taken'}">{{ nicknameMessage }}</div>
+        <div v-if="nicknameMessage" class="text-[11px] font-bold ml-1" :class="{'text-blue-600': nicknameStatus === 'available', 'text-red-500': nicknameStatus === 'taken'}">{{ nicknameMessage }}</div>
       </div>
 
-      <div class="space-y-2">
-        <label class="text-sm font-medium text-gray-700">프로필 이미지</label>
-        <div
-          class="flex flex-col items-center gap-4 p-4 border-2 border-dashed border-gray-200 rounded-lg"
+      <!-- Action Buttons -->
+      <div class="flex gap-3 pt-4">
+        <button
+          type="button"
+          @click="handleClose"
+          class="flex-1 py-4 bg-slate-100 text-slate-600 rounded-2xl hover:bg-slate-200 transition-all font-bold text-sm"
         >
-          <!-- 미리보기 이미지 -->
-          <div
-            class="w-24 h-24 rounded-full overflow-hidden bg-gray-100 border-2 border-purple-100 shadow-sm"
-          >
-            <img
-              v-if="previewUrl"
-              :src="previewUrl"
-              class="w-full h-full object-cover"
-            />
-            <div
-              v-else
-              class="w-full h-full flex items-center justify-center text-gray-400"
-            >
-              <User class="w-12 h-12" />
-            </div>
-          </div>
-
-          <!-- 파일 선택 버튼 -->
-          <label
-            for="fileInput"
-            class="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded-md text-sm font-mediu text-gray-700 hover:bg-gray-50 cursor-pointer shadow-sm transition-all"
-          >
-            <Upload class="w-4 h-4 text-purple-600" />
-            사진 변경하기
-          </label>
-          <input
-            id="fileInput"
-            type="file"
-            accept="image/*"
-            class="hidden"
-            @change="handleFileChange"
-          />
-          <p class="text-xs text-gray-400">JPG, PNG 파일만 가능합니다.</p>
-        </div>
-      </div>
-
-      <div class="pt-6 flex flex-col gap-3">
-        <div class="flex gap-3">
-          <button
-            type="button"
-            @click="handleClose"
-            class="w-full py-2.5 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-all font-semibold"
-          >
-            취소
-          </button>
-          <button
-            type="submit"
-            :disabled="nicknameStatus === 'taken' || nicknameStatus === 'checking'"
-            class="w-full py-2.5 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-lg hover:from-blue-600 hover:to-purple-700 transition-all font-semibold shadow-md hover:shadow-lg disabled:opacity-50"
-          >
-            저장
-          </button>
-        </div>
+          취소
+        </button>
+        <button
+          type="submit"
+          :disabled="nicknameStatus === 'taken' || nicknameStatus === 'checking'"
+          class="flex-1 py-4 bg-slate-900 text-white rounded-2xl hover:bg-slate-800 transition-all font-bold text-sm shadow-xl shadow-slate-200 disabled:opacity-50"
+        >
+          설정 저장
+        </button>
       </div>
     </form>
 
-      <div class="space-y-4 pt-4">
-        <button v-if="!showPasswordChange" @click="showPasswordChange = true" type="button" class="w-full py-2.5 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-all font-semibold">
-          비밀번호 변경하기
-        </button>
-        <div v-else class="space-y-4 p-4 border rounded-lg bg-gray-50">
-           <h3 class="text-lg font-bold text-center text-gray-800 mb-4">비밀번호 변경</h3>
-           <div class="space-y-2">
-              <label for="current-password" class="text-sm font-medium text-gray-700">현재 비밀번호</label>
-              <input id="current-password" type="password" v-model="currentPassword" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500" required />
-           </div>
-           <div class="space-y-2">
-              <label for="new-password" class="text-sm font-medium text-gray-700">새 비밀번호</label>
-              <input id="new-password" type="password" v-model="newPassword" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500" required />
-           </div>
-           <div class="space-y-2">
-              <label for="confirm-password" class="text-sm font-medium text-gray-700">새 비밀번호 확인</label>
-              <input id="confirm-password" type="password" v-model="confirmPassword" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500" required />
-           </div>
-           <div class="flex gap-2 pt-2">
-             <button @click="showPasswordChange = false" type="button" class="w-full py-2.5 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-all font-medium">
-                취소
-             </button>
-             <button @click="handleChangePassword" type="button" class="w-full py-2.5 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-all font-medium">
-                비밀번호 변경
-             </button>
-           </div>
-        </div>
-      </div>
-
-      <div class="relative py-4">
-        <div class="absolute inset-0 flex items-center">
-          <div class="w-full border-t border-gray-200"></div>
-        </div>
-        <div class="relative flex justify-center text-xs">
-          <span class="bg-white px-2 text-gray-400">또는</span>
-        </div>
-      </div>
-      <button
-        type="button"
-        @click="handleDelete"
-        class="w-full py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-all font-semibold"
+    <!-- Password Change Section -->
+    <div class="mt-8 pt-8 border-t border-slate-50">
+      <button 
+        @click="showPasswordChange = !showPasswordChange" 
+        class="flex items-center justify-between w-full px-4 py-3 bg-slate-50 hover:bg-slate-100 rounded-xl transition-all"
       >
-        회원 탈퇴
+        <div class="flex items-center gap-2">
+          <Lock class="w-4 h-4 text-slate-400" />
+          <span class="text-sm font-bold text-slate-700">비밀번호 변경</span>
+        </div>
+        <component :is="showPasswordChange ? ChevronUp : ChevronDown" class="w-4 h-4 text-slate-400" />
       </button>
+
+      <transition
+        enter-active-class="transition duration-300 ease-out"
+        enter-from-class="transform -translate-y-4 opacity-0"
+        enter-to-class="transform translate-y-0 opacity-100"
+        leave-active-class="transition duration-200 ease-in"
+        leave-from-class="transform translate-y-0 opacity-100"
+        leave-to-class="transform -translate-y-4 opacity-0"
+      >
+        <div v-if="showPasswordChange" class="mt-4 p-6 bg-white rounded-2xl border border-slate-100 shadow-sm space-y-4">
+          <div class="space-y-1.5">
+            <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Current Password</label>
+            <input type="password" v-model="currentPassword" class="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:bg-white focus:border-blue-500 transition-all" />
+          </div>
+          <div class="space-y-1.5">
+            <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">New Password</label>
+            <input type="password" v-model="newPassword" class="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:bg-white focus:border-blue-500 transition-all" />
+          </div>
+          <div class="space-y-1.5">
+            <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Confirm New Password</label>
+            <input type="password" v-model="confirmPassword" class="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:bg-white focus:border-blue-500 transition-all" />
+          </div>
+          <button @click="handleChangePassword" class="w-full py-3.5 bg-blue-600 text-white rounded-xl font-bold text-sm hover:bg-blue-700 shadow-lg shadow-blue-100 transition-all mt-2">
+            비밀번호 업데이트
+          </button>
+        </div>
+      </transition>
+    </div>
+
+    <!-- Danger Zone -->
+    <div class="mt-8 flex justify-center">
+      <button
+        @click="handleDelete"
+        class="flex items-center gap-1.5 text-xs font-bold text-slate-300 hover:text-red-500 transition-colors"
+      >
+        <Trash2 class="w-3.5 h-3.5" />
+        계정 삭제하기
+      </button>
+    </div>
   </Modal>
 </template>
