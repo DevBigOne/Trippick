@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Map, Users, Home, User, LogOut, Bell, ShieldCheck, ChevronDown } from "lucide-vue-next";
-import { ref, computed } from "vue";
+import { ref, computed, onMounted, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useUserStore } from "@/stores/user";
 import { storeToRefs } from "pinia";
@@ -17,6 +17,21 @@ const userStore = useUserStore();
 const notificationStore = useNotificationStore();
 const { currentUser, isLoggedIn } = storeToRefs(userStore);
 const { unreadCount } = storeToRefs(notificationStore);
+
+onMounted(() => {
+  if (isLoggedIn.value) {
+    notificationStore.initWebSocket();
+  }
+});
+
+// 로그인 상태 감시하여 연결/해제
+watch(isLoggedIn, (newVal) => {
+  if (newVal) {
+    notificationStore.initWebSocket();
+  } else {
+    notificationStore.disconnectWebSocket();
+  }
+});
 
 const route = useRoute();
 const router = useRouter();
