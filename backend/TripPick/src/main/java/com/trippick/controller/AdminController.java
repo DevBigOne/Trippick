@@ -44,7 +44,7 @@ public class AdminController {
     public ResponseEntity<?> getAdminNotices(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int limit) {
-        return ResponseEntity.ok(noticeService.getNotices(page, limit, null));
+        return ResponseEntity.ok(noticeService.getNotices(null, page, limit));
     }
 
     @Operation(summary = "공지사항 작성", description = "관리자가 새로운 공지사항을 작성합니다.")

@@ -18,4 +18,7 @@ public interface ReportMapper {
     
     // 사용자별 누적 신고 횟수 카운트
     int countTotalReportsByUser(Long reportedUserId);
+
+    // 전체 신고된 사용자 수 카운트 (페이징용)
+    int countAllReportedUsers();
 }

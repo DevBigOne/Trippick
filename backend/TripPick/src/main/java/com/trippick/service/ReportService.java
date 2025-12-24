@@ -63,9 +63,18 @@ public class ReportService {
         }
     }
 
-    public List<Map<String, Object>> getReportsSummary(int page, int limit) {
+    public Map<String, Object> getReportsSummary(int page, int limit) {
         int offset = (page - 1) * limit;
-        return reportMapper.findReportsSummary(limit, offset);
+        List<Map<String, Object>> reports = reportMapper.findReportsSummary(limit, offset);
+        int totalCount = reportMapper.countAllReportedUsers();
+        
+        Map<String, Object> result = new java.util.HashMap<>();
+        result.put("reports", reports);
+        result.put("totalCount", totalCount);
+        result.put("totalPages", (int) Math.ceil((double) totalCount / limit));
+        result.put("currentPage", page);
+        
+        return result;
     }
 
     public List<Report> getReportDetails(Long userId) {

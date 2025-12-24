@@ -36,4 +36,8 @@
         SELECT COUNT(*) FROM reports WHERE reported_user_id = #{reportedUserId}
     </select>
 
+    <select id="countAllReportedUsers" resultType="int">
+        SELECT COUNT(DISTINCT reported_user_id) FROM reports
+    </select>
+
 </mapper>

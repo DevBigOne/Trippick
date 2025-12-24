@@ -62,11 +62,36 @@ const filterRole = ref('');
 const searchKeyword = ref('');
 
 const reportedUsers = ref<any[]>([]);
+const reportPage = ref(1);
+const reportTotalPages = ref(1);
+const reportTotalCount = ref(0);
 
 const visiblePages = computed(() => {
   const range = 5;
   const total = totalPages.value;
   const currentBlock = Math.ceil(currentPage.value / range);
+  const start = (currentBlock - 1) * range + 1;
+  const end = Math.min(start + range - 1, total);
+  const pages = [];
+  for (let i = start; i <= end; i++) { if (i >= 1 && i <= total) pages.push(i); }
+  return pages;
+});
+
+const visibleReportPages = computed(() => {
+  const range = 5;
+  const total = reportTotalPages.value;
+  const currentBlock = Math.ceil(reportPage.value / range);
+  const start = (currentBlock - 1) * range + 1;
+  const end = Math.min(start + range - 1, total);
+  const pages = [];
+  for (let i = start; i <= end; i++) { if (i >= 1 && i <= total) pages.push(i); }
+  return pages;
+});
+
+const visibleNoticePages = computed(() => {
+  const range = 5;
+  const total = noticeTotalPages.value;
+  const currentBlock = Math.ceil(noticePage.value / range);
   const start = (currentBlock - 1) * range + 1;
   const end = Math.min(start + range - 1, total);
   const pages = [];
@@ -80,6 +105,17 @@ const editingNotice = ref<any>(null);
 const noticePage = ref(1);
 const noticeTotalPages = ref(1);
 const noticeForm = ref({ title: '', content: '', category: '안내', isPinned: false });
+
+const isNoticeCategoryOpen = ref(false);
+const noticeCategoryRef = ref<HTMLElement | null>(null);
+useClickOutside(noticeCategoryRef, () => { isNoticeCategoryOpen.value = false; });
+
+const noticeCategories = ["안내", "이벤트", "긴급", "점검", "업데이트"];
+
+const selectNoticeCategory = (cat: string) => {
+  noticeForm.value.category = cat;
+  isNoticeCategoryOpen.value = false;
+};
 
 const formatDate = (dateStr: string) => {
   if (!dateStr) return '-';
@@ -99,29 +135,32 @@ const loadUsers = async () => {
 const loadNotices = async () => {
   isLoading.value = true;
   try {
-    const response = await axios.get(`/api/admin/notices?page=${noticePage.value}&limit=8`);
+    const response = await axios.get(`/api/admin/notices?page=${noticePage.value}&limit=10`);
     notices.value = response.data.notices || [];
-    noticeTotalPages.value = response.data.totalPageCount || 1;
+    noticeTotalPages.value = response.data.totalPages || 1;
   } catch (error) { console.error(error); } finally { isLoading.value = false; }
 };
 const loadReports = async () => {
   isLoading.value = true;
   try {
-    const response = await axios.get('/api/admin/reports/summary');
-    reportedUsers.value = response.data || [];
+    const response = await axios.get(`/api/admin/reports/summary?page=${reportPage.value}&limit=10`);
+    reportedUsers.value = response.data.reports || [];
+    reportTotalPages.value = response.data.totalPages || 1;
+    reportTotalCount.value = response.data.totalCount || 0;
   } catch (error) { console.error(error); } finally { isLoading.value = false; }
 };
 
 const loadAll = () => { 
   if (currentTab.value === 'users') { loadStats(); loadUsers(); }
   else if (currentTab.value === 'notices') loadNotices();
-  else if (currentTab.value === 'reports') loadReports();
+  else if (currentTab.value === 'reports') { loadStats(); loadReports(); }
 };
 
 const handleSearch = () => { currentPage.value = 1; loadUsers(); };
 const handleFilterChange = () => { currentPage.value = 1; loadUsers(); };
 const changePage = (page: number) => { if (page < 1 || page > totalPages.value) return; currentPage.value = page; loadUsers(); };
 const changeNoticePage = (page: number) => { if (page < 1 || page > noticeTotalPages.value) return; noticePage.value = page; loadNotices(); };
+const changeReportPage = (page: number) => { if (page < 1 || page > reportTotalPages.value) return; reportPage.value = page; loadReports(); };
 
 const confirmState = ref({ isOpen: false, title: '', message: '', type: 'info' as any, onConfirm: () => {} });
 const openConfirm = (title: string, message: string, type: any, callback: () => void) => { confirmState.value = { isOpen: true, title, message, type, onConfirm: callback }; };
@@ -160,6 +199,10 @@ const openNoticeModal = (notice: any = null) => {
   isNoticeModalOpen.value = true;
 };
 const saveNotice = async () => {
+  if (!noticeForm.value.title.trim() || !noticeForm.value.content.trim()) {
+    notificationStore.show('경고', '제목과 내용을 모두 입력해주세요.', 'error');
+    return;
+  }
   try {
     if (editingNotice.value) await updateNotice(editingNotice.value.id, noticeForm.value);
     else await createNotice(noticeForm.value);
@@ -192,6 +235,9 @@ watch(currentTab, () => { loadAll(); });
 
       <!-- 1. 사용자 관리 -->
       <div v-if="currentTab === 'users'" class="space-y-10 fade-in">
+        <div class="flex justify-between items-end mb-2 px-2">
+          <h2 class="text-2xl font-black text-slate-900 tracking-tight">사용자 목록</h2>
+        </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           <div v-for="(val, label) in { '전체 사용자': stats.total, '활성 사용자': stats.active, '정지 사용자': stats.suspended, '휴면 사용자': stats.dormant }" :key="label" class="bg-white p-10 rounded-[2.5rem] border border-slate-100 shadow-sm transition-all hover:shadow-2xl">
             <span class="text-[11px] font-black text-slate-400 uppercase tracking-[0.2em] mb-6 block">{{ label }}</span>
@@ -269,8 +315,14 @@ watch(currentTab, () => { loadAll(); });
               </tr>
             </tbody>
           </table></div>
-          <div class="p-10 bg-slate-50/30 border-t border-slate-100 flex justify-center gap-2">
+          <div class="p-10 bg-slate-50/30 border-t border-slate-100 flex justify-center items-center gap-2">
+            <button @click="changePage(1)" :disabled="currentPage === 1" class="w-11 h-11 rounded-xl flex items-center justify-center border bg-white text-slate-400 hover:bg-slate-50 disabled:opacity-30"><ChevronsLeftIcon class="w-5 h-5" /></button>
+            <button @click="changePage(currentPage - 1)" :disabled="currentPage === 1" class="w-11 h-11 rounded-xl flex items-center justify-center border bg-white text-slate-400 hover:bg-slate-50 disabled:opacity-30"><ChevronLeftIcon class="w-5 h-5" /></button>
+            
             <button v-for="p in visiblePages" :key="p" @click="changePage(p)" class="w-11 h-11 rounded-xl text-sm font-black transition-all border" :class="p === currentPage ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-500 hover:bg-slate-50 border-slate-100'">{{ p }}</button>
+            
+            <button @click="changePage(currentPage + 1)" :disabled="currentPage === totalPages" class="w-11 h-11 rounded-xl flex items-center justify-center border bg-white text-slate-400 hover:bg-slate-50 disabled:opacity-30"><ChevronRightIcon class="w-5 h-5" /></button>
+            <button @click="changePage(totalPages)" :disabled="currentPage === totalPages" class="w-11 h-11 rounded-xl flex items-center justify-center border bg-white text-slate-400 hover:bg-slate-50 disabled:opacity-30"><ChevronsRightIcon class="w-5 h-5" /></button>
           </div>
         </div>
       </div>
@@ -298,34 +350,73 @@ watch(currentTab, () => { loadAll(); });
               </tr>
             </tbody>
           </table></div>
-          <div class="p-10 bg-slate-50/30 border-t border-slate-100 flex items-center justify-between">
-            <div class="text-[10px] font-black text-slate-400 tracking-[0.2em] uppercase mx-auto">PAGE {{ noticePage }} / {{ noticeTotalPages }}</div>
+          <div class="p-10 bg-slate-50/30 border-t border-slate-100 flex items-center justify-center gap-2">
+            <button @click="changeNoticePage(1)" :disabled="noticePage === 1" class="w-11 h-11 rounded-xl flex items-center justify-center border bg-white text-slate-400 hover:bg-slate-50 disabled:opacity-30"><ChevronsLeftIcon class="w-5 h-5" /></button>
+            <button @click="changeNoticePage(noticePage - 1)" :disabled="noticePage === 1" class="w-11 h-11 rounded-xl flex items-center justify-center border bg-white text-slate-400 hover:bg-slate-50 disabled:opacity-30"><ChevronLeftIcon class="w-5 h-5" /></button>
+
+            <button v-for="p in visibleNoticePages" :key="p" @click="changeNoticePage(p)" class="w-11 h-11 rounded-xl text-sm font-black transition-all border" :class="p === noticePage ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-500 hover:bg-slate-50 border-slate-100'">{{ p }}</button>
+            
+            <button @click="changeNoticePage(noticePage + 1)" :disabled="noticePage === noticeTotalPages" class="w-11 h-11 rounded-xl flex items-center justify-center border bg-white text-slate-400 hover:bg-slate-50 disabled:opacity-30"><ChevronRightIcon class="w-5 h-5" /></button>
+            <button @click="changeNoticePage(noticeTotalPages)" :disabled="noticePage === noticeTotalPages" class="w-11 h-11 rounded-xl flex items-center justify-center border bg-white text-slate-400 hover:bg-slate-50 disabled:opacity-30"><ChevronsRightIcon class="w-5 h-5" /></button>
           </div>
         </div>
       </div>
 
       <!-- 3. 신고 관리 -->
       <div v-if="currentTab === 'reports'" class="space-y-10 fade-in">
+        <!-- 상단 통계 카드 (사용자 페이지 스타일 적용) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+          <div class="bg-white p-10 rounded-[2.5rem] border border-slate-100 shadow-sm transition-all hover:shadow-2xl">
+            <span class="text-[11px] font-black text-slate-400 uppercase tracking-[0.2em] mb-6 block">경고 사용자 (신고 접수)</span>
+            <div class="text-5xl md:text-6xl font-black text-red-600 tracking-tighter">{{ reportTotalCount.toLocaleString() }}</div>
+          </div>
+          <div class="bg-white p-10 rounded-[2.5rem] border border-slate-100 shadow-sm transition-all hover:shadow-2xl">
+            <span class="text-[11px] font-black text-slate-400 uppercase tracking-[0.2em] mb-6 block">활동 정지 사용자</span>
+            <div class="text-5xl md:text-6xl font-black text-slate-900 tracking-tighter">{{ stats.suspended.toLocaleString() }}</div>
+          </div>
+        </div>
+
         <div class="bg-white p-10 rounded-[2.5rem] shadow-sm border border-slate-100 flex justify-between items-center">
           <div class="flex items-center gap-5">
             <div class="p-4 bg-red-600 rounded-2xl text-white shadow-xl shadow-red-100"><AlertTriangle class="w-8 h-8" /></div>
-            <div><span class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-1 block">Safety Center</span><h2 class="text-3xl font-black text-slate-900 tracking-tight">커뮤니티 신고 관리</h2></div>
+            <div>
+              <span class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-1 block">Safety Center</span>
+              <h2 class="text-3xl font-black text-slate-900 tracking-tight">커뮤니티 신고 관리</h2>
+            </div>
           </div>
           <button @click="loadReports" class="p-4 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-2xl transition-all"><RefreshIcon class="w-6 h-6" :class="{'animate-spin': isLoading}" /></button>
         </div>
-        <div class="bg-white rounded-[2.5rem] shadow-sm border border-slate-100 overflow-hidden min-h-[600px]"><div class="overflow-x-auto"><table class="w-full text-left border-collapse">
+        <div class="bg-white rounded-[2.5rem] shadow-sm border border-slate-100 overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-left border-collapse">
           <thead><tr class="bg-slate-50/50 text-slate-400 text-[10px] uppercase tracking-[0.2em] font-black border-b border-slate-100"><th class="px-8 py-6">Reported User</th><th class="px-8 py-6">누적 신고수</th><th class="px-8 py-6">최근 신고일</th><th class="px-8 py-6">상태</th><th class="px-8 py-6 text-center">Actions</th></tr></thead>
           <tbody class="divide-y divide-slate-50">
-            <tr v-for="report in reportedUsers" :key="report.userId" class="hover:bg-slate-50/50 transition-colors h-[100px]">
-              <td class="px-8 py-4"><div class="flex items-center gap-4"><div class="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center text-slate-400 font-bold">#{{ report.userId }}</div><div class="flex flex-col"><span class="text-lg font-black text-slate-900 leading-tight">{{ report.nickname }}</span><span class="text-sm font-bold text-slate-400">@{{ report.username }}</span></div></div></td>
-              <td class="px-8 py-4"><div class="flex items-center gap-2"><span class="text-2xl font-black text-red-600">{{ report.reportCount }}</span><span class="text-xs font-bold text-slate-400">건</span></div></td>
+            <tr v-for="report in reportedUsers" :key="report.userId" class="hover:bg-slate-50/50 transition-colors h-[90px]">
+              <td class="px-8 py-4">
+                <div class="flex items-center gap-4">
+                  <div class="w-10 h-10 rounded-lg bg-slate-50 flex items-center justify-center text-slate-300 text-xs font-bold border border-slate-100">#{{ report.userId }}</div>
+                  <div class="flex flex-col">
+                    <span class="text-base font-black text-slate-900 leading-none mb-1">{{ report.nickname }}</span>
+                    <span class="text-xs font-bold text-slate-400">@{{ report.username }}</span>
+                  </div>
+                </div>
+              </td>
+              <td class="px-8 py-4"><div class="flex items-center gap-2"><span class="text-xl font-black text-red-600">{{ report.reportCount }}</span><span class="text-[10px] font-bold text-slate-400">건</span></div></td>
               <td class="px-8 py-4 font-bold text-slate-500">{{ formatDate(report.lastReportedAt) }}</td>
               <td class="px-8 py-4"><span class="px-3 py-1 rounded-lg text-[10px] font-black border" :class="report.status === 'ACTIVE' ? 'bg-green-50 text-green-600 border-green-100' : 'bg-red-50 text-red-600 border-red-100'">{{ report.status }}</span></td>
               <td class="px-8 py-4"><div class="flex items-center justify-center gap-3"><button @click="openReportDetails(report)" class="flex items-center gap-2 text-xs font-black px-5 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 transition-all"><MessageSquare class="w-4 h-4" /> 사유</button><button @click="handleForceDelete(report.userId, report.nickname)" class="flex items-center gap-2 text-xs font-black px-5 py-2.5 rounded-xl bg-red-50 text-red-600 border border-red-100 hover:bg-red-600 hover:text-white transition-all"><UserMinus class="w-4 h-4" /> 탈퇴</button></div></td>
             </tr>
             <tr v-if="reportedUsers.length === 0"><td colspan="5" class="py-20 text-center text-slate-400 font-bold">접수된 신고가 없습니다.</td></tr>
           </tbody>
-        </table></div></div>
+        </table></div>
+          <div class="p-10 bg-slate-50/30 border-t border-slate-100 flex justify-center items-center gap-2">
+            <button @click="changeReportPage(1)" :disabled="reportPage === 1" class="w-11 h-11 rounded-xl flex items-center justify-center border bg-white text-slate-400 hover:bg-slate-50 disabled:opacity-30"><ChevronsLeftIcon class="w-5 h-5" /></button>
+            <button @click="changeReportPage(reportPage - 1)" :disabled="reportPage === 1" class="w-11 h-11 rounded-xl flex items-center justify-center border bg-white text-slate-400 hover:bg-slate-50 disabled:opacity-30"><ChevronLeftIcon class="w-5 h-5" /></button>
+
+            <button v-for="p in visibleReportPages" :key="p" @click="changeReportPage(p)" class="w-11 h-11 rounded-xl text-sm font-black transition-all border" :class="p === reportPage ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-500 hover:bg-slate-50 border-slate-100'">{{ p }}</button>
+            
+            <button @click="changeReportPage(reportPage + 1)" :disabled="reportPage === reportTotalPages" class="w-11 h-11 rounded-xl flex items-center justify-center border bg-white text-slate-400 hover:bg-slate-50 disabled:opacity-30"><ChevronRightIcon class="w-5 h-5" /></button>
+            <button @click="changeReportPage(reportTotalPages)" :disabled="reportPage === reportTotalPages" class="w-11 h-11 rounded-xl flex items-center justify-center border bg-white text-slate-400 hover:bg-slate-50 disabled:opacity-30"><ChevronsRightIcon class="w-5 h-5" /></button>
+          </div>
+        </div>
       </div>
 
       <!-- 4. 데이터 관리 -->
@@ -381,6 +472,73 @@ watch(currentTab, () => { loadAll(); });
           </div>
         </div>
         <button @click="isReportDetailsOpen = false" class="w-full mt-10 py-4 bg-slate-900 text-white rounded-2xl font-black shadow-xl">닫기</button>
+      </div>
+    </Modal>
+
+    <Modal :isOpen="isNoticeModalOpen" @close="isNoticeModalOpen = false" maxWidth="max-w-3xl">
+      <div class="p-10">
+        <h3 class="text-3xl font-black text-slate-900 mb-10 tracking-tighter text-center">
+          {{ editingNotice ? '공지사항 수정' : '새 공지사항 작성' }}
+        </h3>
+        <div class="space-y-6">
+          <div class="flex gap-4">
+            <div class="w-1/3 space-y-2">
+              <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Category</label>
+              <div class="relative" ref="noticeCategoryRef">
+                <button 
+                  @click="isNoticeCategoryOpen = !isNoticeCategoryOpen"
+                  class="w-full h-14 px-6 bg-slate-50 border border-transparent rounded-2xl flex items-center justify-between hover:bg-white hover:border-slate-200 transition-all focus:ring-4 focus:ring-blue-500/10 font-bold text-slate-700 shadow-inner"
+                >
+                  <span>{{ noticeForm.category }}</span>
+                  <ChevronDownIcon class="w-5 h-5 text-slate-400 transition-transform duration-300" :class="{'rotate-180': isNoticeCategoryOpen}" />
+                </button>
+
+                <transition
+                  enter-active-class="transition duration-200 ease-out"
+                  enter-from-class="transform scale-95 opacity-0"
+                  enter-to-class="transform scale-100 opacity-100"
+                  leave-active-class="transition duration-150 ease-in"
+                  leave-from-class="transform scale-100 opacity-100"
+                  leave-to-class="transform scale-95 opacity-0"
+                >
+                  <div v-if="isNoticeCategoryOpen" class="absolute left-0 mt-2 w-full bg-white rounded-2xl shadow-xl border border-slate-100 py-2 z-[110]">
+                    <button
+                      v-for="cat in noticeCategories"
+                      :key="cat"
+                      @click="selectNoticeCategory(cat)"
+                      class="w-full px-5 py-3 text-left text-sm font-bold flex items-center justify-between hover:bg-slate-50 transition-colors text-slate-600"
+                      :class="{'text-blue-600 bg-blue-50': noticeForm.category === cat}"
+                    >
+                      {{ cat }}
+                      <CheckIcon v-if="noticeForm.category === cat" class="w-4 h-4" />
+                    </button>
+                  </div>
+                </transition>
+              </div>
+            </div>
+            <div class="flex-1 space-y-2">
+              <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Title</label>
+              <input v-model="noticeForm.title" type="text" placeholder="제목을 입력하세요" class="w-full px-6 py-4 bg-slate-50 border-transparent rounded-2xl focus:ring-4 focus:ring-blue-500/10 focus:bg-white outline-none font-bold shadow-inner" />
+            </div>
+          </div>
+          
+          <div class="space-y-2">
+            <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Content</label>
+            <textarea v-model="noticeForm.content" rows="10" placeholder="내용을 입력하세요" class="w-full px-6 py-6 bg-slate-50 border-transparent rounded-2xl focus:ring-4 focus:ring-blue-500/10 focus:bg-white outline-none font-medium resize-none shadow-inner leading-relaxed"></textarea>
+          </div>
+
+          <div class="flex items-center gap-3 px-2">
+            <input type="checkbox" id="pinned" v-model="noticeForm.isPinned" class="w-5 h-5 rounded border-slate-300 text-slate-900 focus:ring-slate-900" />
+            <label for="pinned" class="text-sm font-bold text-slate-600 select-none cursor-pointer">이 공지사항을 상단에 고정합니다</label>
+          </div>
+
+          <div class="flex gap-4 pt-4">
+            <button @click="isNoticeModalOpen = false" class="flex-1 py-4 text-slate-400 font-black hover:bg-slate-50 rounded-2xl transition-all">취소</button>
+            <button @click="saveNotice" class="flex-1 py-4 bg-slate-900 text-white rounded-2xl font-black shadow-xl hover:bg-slate-800 transition-all">
+              {{ editingNotice ? '수정 완료' : '작성 완료' }}
+            </button>
+          </div>
+        </div>
       </div>
     </Modal>
 

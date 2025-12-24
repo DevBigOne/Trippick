@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { watch, onUnmounted } from "vue";
 import { X } from "lucide-vue-next";
 
-defineProps<{
+const props = defineProps<{
   isOpen: boolean;
   title?: string;
   description?: string;
@@ -12,6 +13,39 @@ defineProps<{
 const emit = defineEmits<{
   (e: "close"): void;
 }>();
+
+// 전역 변수로 열린 모달 개수 관리
+const getOpenModalCount = () => {
+  return document.querySelectorAll('.fixed.inset-0.flex.items-center').length;
+};
+
+// 모달이 열려 있을 때 배경 스크롤 방지
+watch(
+  () => props.isOpen,
+  (isOpen) => {
+    if (isOpen) {
+      document.documentElement.style.overflow = "hidden";
+      document.body.style.overflow = "hidden";
+    } else {
+      // 약간의 지연을 주어 다른 모달이 닫히는 시점과 겹치지 않게 함
+      setTimeout(() => {
+        if (getOpenModalCount() === 0) {
+          document.documentElement.style.overflow = "";
+          document.body.style.overflow = "";
+        }
+      }, 10);
+    }
+  },
+  { immediate: true }
+);
+
+// 컴포넌트가 언마운트될 때 스크롤 복구
+onUnmounted(() => {
+  if (getOpenModalCount() === 0) {
+    document.documentElement.style.overflow = "";
+    document.body.style.overflow = "";
+  }
+});
 </script>
 
 <template>
