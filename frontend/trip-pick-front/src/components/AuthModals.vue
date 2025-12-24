@@ -158,7 +158,7 @@ const handleLogin = async () => {
 
 const handleSignup = async () => {
   if (!isEmailVerified.value) {
-    notificationStore.show("인증 필요", "이메일 인증을 완료해주세요.");
+    notificationStore.show("이메일 인증 필요", "이메일 인증을 완료해주세요.");
     return;
   }
 

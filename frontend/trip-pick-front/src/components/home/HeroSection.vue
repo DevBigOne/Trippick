@@ -1,19 +1,81 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { Search, MapPin, Calendar, ArrowRight } from "lucide-vue-next";
 
 const router = useRouter();
 const keyword = ref("");
+const backgroundImage = ref("");
+
+// 이미지 컬렉션 (Unsplash 고화질 이미지)
+const backgrounds = {
+  spring: {
+    day: [
+      "https://images.unsplash.com/photo-1490750967868-58cb75069ed6?q=80&w=2000&auto=format&fit=crop", // 벚꽃
+      "https://images.unsplash.com/photo-1522748906645-95d8adfd66c7?q=80&w=2000&auto=format&fit=crop", // 꽃밭
+    ],
+    night: [
+      "https://images.unsplash.com/photo-1524230659092-07f99a75c013?q=80&w=2000&auto=format&fit=crop", // 밤 도시
+    ],
+  },
+  summer: {
+    day: [
+      "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?q=80&w=2000&auto=format&fit=crop", // 해변
+      "https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?q=80&w=2000&auto=format&fit=crop", // 스위스 풍경
+    ],
+    night: [
+      "https://images.unsplash.com/photo-1470770841072-f978cf4d019e?q=80&w=2000&auto=format&fit=crop", // 별이 쏟아지는 밤
+    ],
+  },
+  autumn: {
+    day: [
+      "https://images.unsplash.com/photo-1507371341162-fe63240e8a50?q=80&w=2000&auto=format&fit=crop", // 단풍
+    ],
+    night: [
+      "https://images.unsplash.com/photo-1509565840034-3c385bbe6451?q=80&w=2000&auto=format&fit=crop", // 가을 밤
+    ],
+  },
+  winter: {
+    day: [
+      "https://images.unsplash.com/photo-1491002052546-bf38f186af56?q=80&w=2000&auto=format&fit=crop", // 설경
+    ],
+    night: [
+      "https://images.unsplash.com/photo-1483664852095-d6cc6870702d?q=80&w=2000&auto=format&fit=crop", // 겨울 산장 밤
+    ],
+  },
+};
+
+const setSeasonalBackground = () => {
+  const now = new Date();
+  const month = now.getMonth() + 1; // 1-12
+  const hour = now.getHours(); // 0-23
+
+  // 계절 판별
+  let season: "spring" | "summer" | "autumn" | "winter" = "spring";
+  if (month >= 3 && month <= 5) season = "spring";
+  else if (month >= 6 && month <= 8) season = "summer";
+  else if (month >= 9 && month <= 11) season = "autumn";
+  else season = "winter";
+
+  // 시간 판별 (오전 6시 ~ 오후 6시: 낮)
+  const timeOfDay = hour >= 6 && hour < 18 ? "day" : "night";
+
+  // 해당 컬렉션에서 랜덤 선택
+  const collection = backgrounds[season][timeOfDay];
+  const randomIndex = Math.floor(Math.random() * collection.length);
+  backgroundImage.value = collection[randomIndex];
+};
+
+onMounted(() => {
+  setSeasonalBackground();
+});
 
 const handleSearch = () => {
-  if (keyword.value.trim()) {
-    router.push({ name: "search", query: { q: keyword.value } });
-  }
+  router.push("/community");
 };
 
 const goToPlanner = () => {
-  router.push("/plan/write");
+  router.push("/planner/new");
 };
 </script>
 
@@ -21,12 +83,15 @@ const goToPlanner = () => {
   <div class="relative w-full h-[80vh] min-h-[600px] flex items-center justify-center overflow-hidden">
     <!-- 배경 이미지 및 오버레이 -->
     <div class="absolute inset-0 z-0">
-      <!-- Unsplash 이미지: 아름다운 여행 풍경 (제주도 또는 바다 느낌) -->
-      <img
-        src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?q=80&w=2940&auto=format&fit=crop"
-        alt="Travel Background"
-        class="w-full h-full object-cover"
-      />
+      <!-- 동적 배경 이미지 -->
+      <transition name="fade" appear>
+        <img
+          v-if="backgroundImage"
+          :src="backgroundImage"
+          alt="Seasonal Travel Background"
+          class="w-full h-full object-cover transition-opacity duration-1000"
+        />
+      </transition>
       <div class="absolute inset-0 bg-gradient-to-b from-black/30 via-black/20 to-black/60"></div>
     </div>
 
@@ -54,6 +119,7 @@ const goToPlanner = () => {
 
         <!-- 선택 사항: 간단한 검색 버튼 또는 투명한 보조 버튼 -->
         <button
+          @click="handleSearch"
           class="px-8 py-4 bg-white/10 hover:bg-white/20 backdrop-blur-sm border border-white/30 text-white rounded-full text-lg font-medium transition-all duration-300 flex items-center gap-2"
         >
           <Search class="w-5 h-5" />

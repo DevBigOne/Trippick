@@ -82,10 +82,13 @@ const handleImageError = (e: Event) => {
 
       <!-- Footer CTA -->
       <div class="mt-12 text-center">
-        <button class="inline-flex items-center gap-2 px-6 py-3 rounded-full border border-gray-200 text-gray-600 font-medium hover:bg-gray-50 transition-colors">
+        <router-link 
+          to="/community"
+          class="inline-flex items-center gap-2 px-6 py-3 rounded-full border border-gray-200 text-gray-600 font-medium hover:bg-gray-50 transition-colors"
+        >
           모든 여행지 둘러보기
           <ArrowRight class="w-4 h-4" />
-        </button>
+        </router-link>
       </div>
 
     </div>

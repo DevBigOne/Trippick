@@ -172,15 +172,30 @@ const handleMapClick = () => {
     />
 
     <!-- 5. Bottom CTA (Conversion) -->
-    <div class="bg-gray-900 py-20 text-center text-white">
-      <h2 class="text-3xl font-bold mb-4">나만의 여행을 시작할 준비가 되셨나요?</h2>
-      <p class="text-gray-400 mb-8">수천 명의 여행자가 공유한 코스가 기다리고 있습니다.</p>
-      <router-link
-        to="/plan/write"
-        class="inline-block px-8 py-4 bg-white text-gray-900 rounded-full font-bold hover:bg-gray-100 transform hover:-translate-y-1 transition-all"
-      >
-        지금 계획 세우기
-      </router-link>
-    </div>
+    <section class="py-20 bg-gray-50">
+      <div class="container mx-auto px-4">
+        <div class="relative bg-slate-900 rounded-[2rem] p-12 md:p-20 overflow-hidden shadow-2xl">
+          <!-- Background decorative elements -->
+          <div class="absolute top-0 right-0 w-64 h-64 bg-blue-600/20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
+          <div class="absolute bottom-0 left-0 w-64 h-64 bg-purple-600/20 rounded-full blur-3xl translate-y-1/2 -translate-x-1/2"></div>
+
+          <div class="relative z-10 text-center text-white max-w-4xl mx-auto">
+            <h2 class="text-3xl md:text-5xl font-bold mb-6 tracking-tight leading-tight break-keep">
+              나만의 여행을 시작할 준비가 되셨나요?
+            </h2>
+            <p class="text-lg md:text-xl text-gray-400 mb-10 leading-relaxed">
+              수천 명의 여행자가 공유한 실전 코스를 확인하고, <br class="hidden md:block" />
+              당신만의 특별한 일정을 직접 계획해보세요.
+            </p>
+            <router-link
+              to="/planner/new"
+              class="inline-block px-10 py-4 bg-blue-600 text-white rounded-full font-bold text-lg hover:bg-blue-500 transform hover:-translate-y-1 transition-all duration-300 shadow-lg shadow-blue-600/20"
+            >
+              지금 계획 세우기
+            </router-link>
+          </div>
+        </div>
+      </div>
+    </section>
   </div>
 </template>
