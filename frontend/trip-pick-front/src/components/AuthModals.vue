@@ -565,6 +565,11 @@ const handleClose = () => {
               required
             />
           </div>
+          <!-- 실시간 일치 확인 메시지 -->
+          <div v-if="signupPasswordConfirm" class="text-[11px] font-bold ml-1 mt-1">
+            <span v-if="signupPassword === signupPasswordConfirm" class="text-blue-600">비밀번호가 일치합니다.</span>
+            <span v-else class="text-red-500">비밀번호가 일치하지 않습니다.</span>
+          </div>
         </div>
 
         <button

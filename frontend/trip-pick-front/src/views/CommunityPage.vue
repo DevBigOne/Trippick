@@ -268,7 +268,7 @@ const filteredPlans = computed(() => plans.value);
               <ChevronDown class="w-5 h-5 text-slate-400 transition-transform duration-300" :class="{'rotate-180': isSortOpen}" />
             </button>
 
-            <!-- 드롭다운 메뉴 -->
+            <!-- 드롭다운 메뉴 (공간 제거 및 밀착) -->
             <transition
               enter-active-class="transition duration-200 ease-out"
               enter-from-class="transform scale-95 opacity-0"
@@ -277,7 +277,7 @@ const filteredPlans = computed(() => plans.value);
               leave-from-class="transform scale-100 opacity-100"
               leave-to-class="transform scale-95 opacity-0"
             >
-              <div v-if="isSortOpen" class="absolute right-0 mt-2 w-full bg-white rounded-2xl shadow-2xl border border-slate-100 py-2 z-50 ring-1 ring-black/5">
+              <div v-if="isSortOpen" class="absolute right-0 mt-1 w-full bg-white rounded-2xl shadow-2xl border border-slate-100 py-2 z-50 ring-1 ring-black/5">
                 <button
                   v-for="opt in sortOptions"
                   :key="opt.value"
@@ -293,34 +293,34 @@ const filteredPlans = computed(() => plans.value);
           </div>
         </div>
 
-        <!-- 인기 태그 리스트 -->
+        <!-- 인기 태그 리스트 (상시 노출 및 디자인 보강) -->
         <div class="pt-6 border-t border-slate-100">
           <div class="flex items-center gap-2 mb-5">
             <div class="p-2 bg-blue-50 rounded-lg">
               <TrendingUp class="w-4 h-4 text-blue-600" />
             </div>
-            <span class="text-sm font-black text-slate-800 uppercase tracking-widest">인기 태그</span>
+            <span class="text-xs font-black text-slate-800 uppercase tracking-widest">인기 태그</span>
           </div>
           
           <div v-if="isLoadingTags" class="flex flex-wrap gap-3">
-            <div v-for="i in 8" :key="i" class="h-9 w-20 bg-slate-50 rounded-full animate-pulse border border-slate-100"></div>
+            <div v-for="i in 8" :key="i" class="h-10 w-24 bg-slate-50 rounded-full animate-pulse border border-slate-100"></div>
           </div>
           
-          <div v-else class="flex flex-wrap gap-2.5">
+          <div v-else class="flex flex-wrap gap-3">
             <button
               v-for="tag in popularTags"
               :key="tag"
               @click="toggleTag(tag)"
-              class="px-5 py-2 rounded-full text-sm font-bold transition-all duration-200"
+              class="px-6 py-2.5 rounded-full text-sm font-bold transition-all duration-300 shadow-sm"
               :class="
                 searchQuery === tag
-                  ? 'bg-blue-600 text-white shadow-md'
-                  : 'bg-slate-50 text-slate-500 hover:bg-blue-50 hover:text-blue-600 border border-transparent hover:border-blue-100'
+                  ? 'bg-blue-600 text-white shadow-blue-200 transform -translate-y-1'
+                  : 'bg-white text-slate-500 hover:text-blue-600 hover:bg-blue-50 border border-slate-200 hover:border-blue-200'
               "
             >
               #{{ tag }}
             </button>
-            <div v-if="popularTags.length === 0" class="text-sm text-slate-400 font-medium py-2">
+            <div v-if="popularTags.length === 0" class="text-sm text-slate-400 font-medium py-2 px-2">
               등록된 태그가 없습니다.
             </div>
           </div>

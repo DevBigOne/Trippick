@@ -279,6 +279,11 @@ const handleChangePassword = async () => {
           <div class="space-y-1.5">
             <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Confirm New Password</label>
             <input type="password" v-model="confirmPassword" class="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:bg-white focus:border-blue-500 transition-all" />
+            <!-- 실시간 일치 확인 메시지 -->
+            <div v-if="confirmPassword" class="text-[11px] font-bold ml-1 mt-1">
+              <span v-if="newPassword === confirmPassword" class="text-blue-600">새 비밀번호가 일치합니다.</span>
+              <span v-else class="text-red-500">새 비밀번호가 일치하지 않습니다.</span>
+            </div>
           </div>
           <button @click="handleChangePassword" class="w-full py-3.5 bg-blue-600 text-white rounded-xl font-bold text-sm hover:bg-blue-700 shadow-lg shadow-blue-100 transition-all mt-2">
             비밀번호 업데이트

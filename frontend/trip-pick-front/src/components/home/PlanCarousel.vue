@@ -137,11 +137,10 @@ const scroll = (direction: "left" | "right") => {
             v-for="plan in hotPlans"
             :key="plan.id"
             @click.stop="handlePlanClick(plan)"
-            class="snap-start shrink-0 w-full md:w-[calc(50%-0.75rem)] xl:w-[calc(33.333%-1rem)] bg-white rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 cursor-pointer overflow-hidden transform-gpu flex flex-col"
+            class="snap-start shrink-0 w-full md:w-[calc(50%-0.75rem)] xl:w-[calc(33.333%-1rem)] bg-white rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 cursor-pointer overflow-hidden flex flex-col relative z-10 hover:-translate-y-2"
             :class="{
               'ring-2 ring-blue-500 ring-offset-2 shadow-xl -translate-y-2':
                 selectedPlanId === plan.id,
-              'hover:-translate-y-2': selectedPlanId !== plan.id,
             }"
           >
             <!-- 썸네일 이미지 -->

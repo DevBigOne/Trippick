@@ -189,7 +189,7 @@
 		</where>
 		<choose>
 			<when test="sort == 'likes'">
-				ORDER BY tp.like_count DESC, tp.created_at DESC
+				ORDER BY (tp.fork_count * 5 + tp.like_count * 3 + tp.view_count) DESC, tp.created_at DESC
 			</when>
 			<when test="sort == 'alphabetical'">
 				ORDER BY tp.title ASC
