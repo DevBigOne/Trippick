@@ -118,12 +118,18 @@
 		resultType="string">
 		SELECT verification_code
 		FROM email_verifications
-		WHERE email = #{email} AND verified_at IS NULL AND expires_at > NOW()
-		ORDER BY created_at DESC
+		WHERE email = #{email} AND verified_at IS NULL
+		ORDER BY id DESC
 		LIMIT 1
 	</select>
 
 	<!-- 사용자 이메일 인증 상태 업데이트 (email_verified를 true로) -->
+	<update id="updateUserEmailVerified" parameterType="string">
+		UPDATE users 
+		SET email_verified = 1, updated_at = NOW() 
+		WHERE email = #{email}
+	</update>
+
 	<!-- 관리자: 전체 사용자 조회 (필터, 검색, 페이징) -->
 	<select id="findAll" resultType="com.trippick.model.User">
 		SELECT id, username, nickname, email, status, role, created_at, last_login_at

@@ -28,7 +28,7 @@ import com.trippick.service.UserService;
 import lombok.RequiredArgsConstructor;
 
 @RestController
-@RequestMapping("api/auth")
+@RequestMapping("/api/auth")
 @RequiredArgsConstructor
 public class AuthController {
 
@@ -80,21 +80,14 @@ public class AuthController {
 	@PostMapping("/login")
 	public ResponseEntity<?> authenticateUser(@RequestBody UserLoginDto loginRequest) {
 		try {
-			// 1. 사용자 인증
 			Authentication authentication = authenticationManager.authenticate(
 					new UsernamePasswordAuthenticationToken(
 							loginRequest.getUsername(),
 							loginRequest.getPassword()
 					)
 			);
-
-			// 2. 인증 정보 저장
 			SecurityContextHolder.getContext().setAuthentication(authentication);
-
-			// 3. JWT 생성
 			String jwt = tokenProvider.generateToken(authentication);
-
-			// 4. 응답 반환
 			return ResponseEntity.ok(new JwtAuthenticationResponse(jwt));
 		} catch (org.springframework.security.core.AuthenticationException e) {
 			String message = "아이디 또는 비밀번호가 올바르지 않습니다.";
@@ -106,7 +99,7 @@ public class AuthController {
 	}
 
 	/**
-	 * 아이디 찾기
+	 * 아이디 찾기 (이메일로 아이디 조회)
 	 */
 	@PostMapping("/find-id")
 	public ResponseEntity<?> findId(@RequestBody FindIdRequest requestDto) {
@@ -115,12 +108,16 @@ public class AuthController {
 	}
 
 	/**
-	 * 비밀번호 재설정
+	 * 비밀번호 최종 재설정 (임시 비번 발급)
 	 */
 	@PostMapping("/reset-password")
 	public ResponseEntity<?> resetPassword(@RequestBody ResetPasswordRequest requestDto) {
-		userService.resetPassword(requestDto.getUsername(), requestDto.getEmail());
-		return ResponseEntity.ok("success");
+		try {
+			userService.resetPassword(requestDto.getUsername(), requestDto.getEmail());
+			return ResponseEntity.ok("success");
+		} catch (Exception e) {
+			return ResponseEntity.badRequest().body(e.getMessage());
+		}
 	}
 
 	/**
@@ -138,7 +135,22 @@ public class AuthController {
 	}
 
 	/**
-	 * 인증 코드 발송
+	 * 비밀번호 찾기용 인증 코드 발송
+	 */
+	@PostMapping("/verify-email/find-pw")
+	public ResponseEntity<?> sendVerificationCodeForFindPw(@RequestBody Map<String, String> request) {
+		try {
+			String username = request.get("username");
+			String email = request.get("email");
+			userService.sendVerificationCodeForFindPw(username, email);
+			return ResponseEntity.ok("인증 코드가 이메일로 전송되었습니다.");
+		} catch (IllegalArgumentException e) {
+			return ResponseEntity.badRequest().body(e.getMessage());
+		}
+	}
+
+	/**
+	 * 일반 인증 코드 발송 (회원가입 등)
 	 */
 	@PostMapping("/send-verification-code")
 	public ResponseEntity<?> sendVerificationCode(@RequestBody Map<String, String> request) {
@@ -152,7 +164,7 @@ public class AuthController {
 	}
 
 	/**
-	 * 이메일 인증
+	 * 이메일 인증 확인 (공용)
 	 */
 	@PostMapping("/verify-email")
 	public ResponseEntity<?> verifyEmail(@RequestBody EmailVerificationRequest requestDto) {

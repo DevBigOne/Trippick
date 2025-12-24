@@ -40,11 +40,14 @@ public interface UserService {
     // 이메일 인증 코드 전송
     void sendVerificationCode(String email);
 
-    // 아이디 찾기를 위한 이메일 인증 코드 전송
-    void sendVerificationCodeForFindId(String email);
+     // 아이디 찾기 인증 코드 발송
+     void sendVerificationCodeForFindId(String email);
+     
+     // 비밀번호 찾기 인증 코드 발송
+     void sendVerificationCodeForFindPw(String username, String email);
 
-    // 이메일 인증 완료 여부 확인
-    boolean verifyEmail(EmailVerificationRequest requestDto);
+     // 이메일 인증 확인
+     boolean verifyEmail(com.trippick.dto.request.EmailVerificationRequest requestDto);
 
     // 아이디 찾기를 위한 이메일 인증 및 아이디 반환
     String verifyCodeAndFindId(EmailVerificationRequest requestDto);
