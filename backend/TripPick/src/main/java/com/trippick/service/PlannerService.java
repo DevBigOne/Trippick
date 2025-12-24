@@ -29,12 +29,14 @@ public class PlannerService {
 	private final NotificationService notificationService;
 
 	@Transactional
-	public void createTravelPlan(TravelPlanRequest request) {
+	public Long createTravelPlan(TravelPlanRequest request) {
 		// 여행 계획 기본 정보 저장
 		plannerMapper.insertTravelPlan(request);
 		Long planId = request.getId(); // insert 후 keyProperty에 의해 채워진 ID
 
 		insertDaysAndPlaces(planId, request);
+		
+		return planId;
 	}
 
 	@Transactional

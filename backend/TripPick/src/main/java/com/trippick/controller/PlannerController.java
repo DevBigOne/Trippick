@@ -45,9 +45,9 @@ public class PlannerController {
 		request.setUserId(user.getId());
 
 		try {
-			plannerService.createTravelPlan(request);
+			Long planId = plannerService.createTravelPlan(request);
 			return ResponseEntity.ok()
-					.body(Map.of("status", "success", "message", "여행 계획이 저장되었습니다."));
+					.body(Map.of("status", "success", "message", "여행 계획이 저장되었습니다.", "planId", planId));
 		} catch (Exception e) {
 			log.error("여행 계획 저장 실패", e);
 			return ResponseEntity.internalServerError()

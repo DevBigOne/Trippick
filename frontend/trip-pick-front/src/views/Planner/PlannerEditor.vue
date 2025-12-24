@@ -161,7 +161,17 @@ const expandedDayIndex = ref<number | null>(null);
 const drag = ref(false);
 
 // --- Computed Properties -----------------------------
+const isOwner = computed(() => {
+  if (!userStore.currentUser) return false;
+  // 1. 상세 데이터의 userId와 비교
+  if (plan.value.userId === userStore.currentUser.id) return true;
+  // 2. 멤버 리스트의 OWNER 역할 확인
+  const me = members.value.find((m) => m.user_id === userStore.currentUser!.id);
+  return me?.role === 'OWNER';
+});
+
 const myRole = computed(() => {
+  if (isOwner.value) return 'OWNER';
   if (!userStore.currentUser || !members.value) return null;
   const me = members.value.find((m) => m.user_id === userStore.currentUser!.id);
   return me ? me.role : null;
@@ -723,13 +733,30 @@ const savePlan = async () => {
 
     plan.value.totalCost = calculatedTotalCost.value;
     const payload = { ...plan.value };
+    
     if (isNew) {
-      await createTravelPlan(payload);
+      // 새 계획 생성
+      const response = await createTravelPlan(payload);
+      // 백엔드에서 Map.of("planId", planId)로 보내므로 response.data.planId를 사용
+      const newId = response.data.planId;
+      
       notificationStore.show("성공", "여행 계획이 저장되었습니다.", "success");
-      router.replace("/planner");
+      
+      if (newId) {
+        // 목록으로 나가지 않고, 방금 생성된 ID의 편집 페이지로 주소 전환
+        router.replace(`/planner/${newId}`);
+        // 주소만 바뀌면 컴포넌트가 재사용되어 데이터가 안 불러와질 수 있으므로 새로고침
+        setTimeout(() => {
+          window.location.reload();
+        }, 500);
+      } else {
+        router.replace("/planner");
+      }
     } else if (planId) {
+      // 기존 계획 수정
       await updateTravelPlan(planId, payload);
       notificationStore.show("성공", "여행 계획이 수정되었습니다.", "success");
+      // 수정 시엔 목록으로 나가거나 그대로 머물 수 있음 (사용자 선택에 따라)
       router.push("/planner");
     }
   } catch (error) {
@@ -926,19 +953,19 @@ const handleQuickAdd = (item: any) => {
               :disabled="isNew"
               class="flex-shrink-0 p-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
               :title="
-                isNew && myRole === 'OWNER'
+                isNew && isOwner
                   ? '계획을 저장한 후 멤버를 초대/관리할 수 있습니다.'
-                  : myRole === 'OWNER'
+                  : isOwner
                   ? '멤버 관리'
                   : '멤버 목록 보기'
               "
             >
               <component
-                :is="myRole === 'OWNER' ? UserPlus : Users"
+                :is="isOwner ? UserPlus : Users"
                 class="w-5 h-5"
               />
               <span class="text-sm font-semibold hidden sm:inline">{{
-                myRole === "OWNER" ? "관리" : "목록"
+                isOwner ? "관리" : "목록"
               }}</span>
             </button>
           </div>
