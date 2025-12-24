@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from "vue";
+import { ref, onMounted, computed, onUnmounted } from "vue";
 import { useRouter } from "vue-router";
 import {
   Plus,
@@ -9,11 +9,17 @@ import {
   FolderOpen,
   ArrowRight,
   Edit,
+  Search,
+  ChevronDown,
+  Check,
+  ArrowUp,
 } from "lucide-vue-next";
 import { listMyPlans, deleteTravelPlan } from "../../api/planner";
 import ConfirmModal from "@/components/ConfirmModal.vue";
+import Pagination from "@/components/common/Pagination.vue";
 import { useNotificationStore } from "@/stores/notification";
 import { useUserStore } from "@/stores/user";
+import { useClickOutside } from "@/composables/useClickOutside";
 
 const router = useRouter();
 const notificationStore = useNotificationStore();
@@ -21,6 +27,45 @@ const userStore = useUserStore();
 
 const plans = ref<any[]>([]);
 const isLoading = ref(false);
+
+// Search & Pagination State
+const searchQuery = ref("");
+const sortBy = ref("latest"); // 'latest' | 'alphabetical'
+const currentPage = ref(0);
+const pageSize = 16;
+const totalPages = ref(0);
+const totalElements = ref(0);
+
+// Scroll to Top Logic
+const showScrollTop = ref(false);
+const checkScroll = () => {
+  showScrollTop.value = window.scrollY > 500;
+};
+const scrollToTop = () => {
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
+// 정렬 드롭다운 상태
+const isSortOpen = ref(false);
+const sortRef = ref<HTMLElement | null>(null);
+useClickOutside(sortRef, () => {
+  isSortOpen.value = false;
+});
+
+const sortOptions = [
+  { label: "최신순", value: "latest" },
+  { label: "가나다순", value: "alphabetical" },
+];
+
+const currentSortLabel = computed(() => {
+  return sortOptions.find(opt => opt.value === sortBy.value)?.label || "최신순";
+});
+
+const selectSort = (val: string) => {
+  sortBy.value = val;
+  isSortOpen.value = false;
+  handleSearch(); // 정렬 변경 시 1페이지부터 다시 검색
+};
 
 const getPlanType = (plan: any) => {
   if (plan.originalPlanId) return { label: 'Forked', color: 'bg-amber-100 text-amber-700 border-amber-200' };
@@ -76,9 +121,18 @@ const calculateDuration = (startDate: string, endDate: string) => {
 const fetchMyPlans = async () => {
   isLoading.value = true;
   try {
-    const response = await listMyPlans();
+    const response = await listMyPlans({
+      keyword: searchQuery.value,
+      sort: sortBy.value,
+      page: currentPage.value,
+      size: pageSize
+    });
     if (response && response.data) {
-      plans.value = response.data.map((plan: any) => ({
+      const pageData = response.data;
+      totalPages.value = pageData.totalPageCount;
+      totalElements.value = pageData.totalElementCount;
+      
+      plans.value = pageData.content.map((plan: any) => ({
         ...plan,
         duration: calculateDuration(plan.startDate, plan.endDate),
       }));
@@ -88,6 +142,17 @@ const fetchMyPlans = async () => {
   } finally {
     isLoading.value = false;
   }
+};
+
+const handleSearch = () => {
+  currentPage.value = 0;
+  fetchMyPlans();
+};
+
+const handlePageChange = (page: number) => {
+  currentPage.value = page;
+  fetchMyPlans();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 };
 
 const goToDetail = (planId: string | number) => {
@@ -127,6 +192,11 @@ const handleDeletePlan = (planId: string | number, event: Event) => {
 
 onMounted(() => {
   fetchMyPlans();
+  window.addEventListener("scroll", checkScroll);
+});
+
+onUnmounted(() => {
+  window.removeEventListener("scroll", checkScroll);
 });
 </script>
 
@@ -134,30 +204,86 @@ onMounted(() => {
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
     <!-- Header -->
     <div
-      class="flex flex-col md:flex-row justify-between items-end mb-12 gap-6"
+      class="flex flex-col md:flex-row justify-between items-center mb-12 gap-6"
     >
-      <div>
+      <div class="no-select text-center md:text-left">
         <span
           class="inline-block py-1 px-3 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold tracking-[0.2em] uppercase mb-4"
         >
           My Journey
         </span>
         <h1
-          class="text-4xl md:text-5xl font-black text-slate-900 mb-2 tracking-tighter"
+          class="text-4xl md:text-5xl font-black text-slate-900 mb-2 tracking-tighter no-select"
         >
           나의 여행 보관함
         </h1>
-        <p class="text-lg text-slate-600 font-medium">
+        <p class="text-lg text-slate-600 font-medium no-select">
           당신만의 특별한 여행 계획들을 한눈에 확인하고 관리하세요
         </p>
       </div>
       <button
         @click="goToEditor('new')"
-        class="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white px-8 py-4 rounded-2xl font-bold text-lg shadow-xl shadow-slate-200 transition-all duration-300 hover:-translate-y-1"
+        class="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white px-8 py-4 rounded-2xl font-bold text-lg shadow-xl shadow-slate-200 transition-all duration-300 hover:-translate-y-1 shrink-0"
       >
         <Plus class="w-5 h-5" />
         새로운 여행 만들기
       </button>
+    </div>
+
+    <!-- 검색 및 정렬 영역 -->
+    <div class="mb-12">
+      <div class="bg-white rounded-[2rem] shadow-sm border border-slate-100 p-6">
+        <div class="flex flex-col lg:flex-row gap-4">
+          <div class="relative group flex-1">
+            <Search class="absolute left-6 top-1/2 -translate-y-1/2 w-6 h-6 text-slate-400 group-focus-within:text-blue-500 transition-colors" />
+            <input
+              placeholder="내가 만든 여행 계획 제목이나 설명을 검색해보세요"
+              v-model="searchQuery"
+              @keyup.enter="handleSearch"
+              class="w-full pl-16 pr-32 h-16 text-lg bg-slate-50 border-transparent rounded-2xl focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all font-bold text-slate-900 shadow-inner"
+            />
+            <button 
+              @click="handleSearch"
+              class="absolute right-3 top-1/2 -translate-y-1/2 bg-slate-900 text-white px-8 py-3 rounded-xl font-bold text-sm hover:bg-slate-800 transition-all shadow-lg active:scale-95"
+            >
+              검색
+            </button>
+          </div>
+
+          <!-- 커스텀 정렬 드롭다운 -->
+          <div class="relative min-w-[180px]" ref="sortRef">
+            <button 
+              @click="isSortOpen = !isSortOpen"
+              class="w-full h-16 px-6 bg-white border border-slate-200 rounded-2xl flex items-center justify-between hover:border-slate-300 hover:bg-slate-50 transition-all focus:ring-4 focus:ring-blue-500/10 shadow-sm"
+            >
+              <span class="text-base font-bold text-slate-700">{{ currentSortLabel }}</span>
+              <ChevronDown class="w-5 h-5 text-slate-400 transition-transform duration-300" :class="{'rotate-180': isSortOpen}" />
+            </button>
+
+            <transition
+              enter-active-class="transition duration-200 ease-out"
+              enter-from-class="transform scale-95 opacity-0"
+              enter-to-class="transform scale-100 opacity-100"
+              leave-active-class="transition duration-150 ease-in"
+              leave-from-class="transform scale-100 opacity-100"
+              leave-to-class="transform scale-95 opacity-0"
+            >
+              <div v-if="isSortOpen" class="absolute right-0 mt-1 w-full bg-white rounded-2xl shadow-2xl border border-slate-100 py-2 z-50 ring-1 ring-black/5">
+                <button
+                  v-for="opt in sortOptions"
+                  :key="opt.value"
+                  @click="selectSort(opt.value)"
+                  class="w-full px-5 py-3.5 text-left text-sm font-bold flex items-center justify-between transition-colors"
+                  :class="sortBy === opt.value ? 'text-blue-600 bg-blue-50' : 'text-slate-600 hover:bg-slate-50'"
+                >
+                  {{ opt.label }}
+                  <Check v-if="sortBy === opt.value" class="w-4 h-4" />
+                </button>
+              </div>
+            </transition>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- 로딩 상태 -->
@@ -316,6 +442,34 @@ onMounted(() => {
         </div>
       </div>
     </div>
+
+    <!-- 페이지네이션 -->
+    <div class="mt-16">
+      <Pagination
+        :current-page="currentPage"
+        :total-pages="totalPages"
+        @page-change="handlePageChange"
+      />
+    </div>
+
+    <!-- Scroll to Top Button -->
+    <transition
+      enter-active-class="transition duration-300 ease-out"
+      enter-from-class="translate-y-10 opacity-0"
+      enter-to-class="translate-y-0 opacity-100"
+      leave-active-class="transition duration-200 ease-in"
+      leave-from-class="translate-y-0 opacity-100"
+      leave-to-class="translate-y-10 opacity-0"
+    >
+      <button
+        v-if="showScrollTop"
+        @click="scrollToTop"
+        class="fixed bottom-8 right-8 z-50 w-14 h-14 bg-white border border-slate-100 rounded-full shadow-2xl flex items-center justify-center text-slate-900 hover:bg-slate-900 hover:text-white hover:-translate-y-1 transition-all duration-300 group"
+        title="맨 위로"
+      >
+        <ArrowUp class="w-6 h-6 group-hover:animate-bounce" />
+      </button>
+    </transition>
 
     <!-- Confirm Modal -->
     <ConfirmModal

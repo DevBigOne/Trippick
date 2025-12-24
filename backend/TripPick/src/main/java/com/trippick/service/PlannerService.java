@@ -85,8 +85,20 @@ public class PlannerService {
 		}
 	}
 
-	public List<TravelPlanResponse> getMyTravelPlans(Long userId) {
-		return plannerMapper.selectMyTravelPlans(userId);
+	public PageResponse<TravelPlanResponse> getMyTravelPlans(Long userId, String keyword, String sort, int page, int size) {
+		int totalElements = plannerMapper.countMyTravelPlans(userId, keyword);
+		int totalPages = (int) Math.ceil((double) totalElements / size);
+		int offset = page * size;
+
+		List<TravelPlanResponse> content = plannerMapper.selectMyTravelPlans(userId, keyword, sort, size, offset);
+
+		return PageResponse.<TravelPlanResponse>builder()
+				.content(content)
+				.currPageNum(page)
+				.totalPageCount(totalPages)
+				.totalElementCount(totalElements)
+				.pageSize(size)
+				.build();
 	}
 
 	/**
