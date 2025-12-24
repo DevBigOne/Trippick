@@ -61,6 +61,8 @@ const isNew = planId === "new";
 
 // --- User Store ---------------------------------------
 const userStore = useUserStore();
+import { usePlannerStore } from "@/stores/planner";
+const plannerStore = usePlannerStore();
 
 // --- Helper Functions ---------------------------------
 const getToday = () => {
@@ -221,47 +223,44 @@ onMounted(async () => {
     }
   } else {
     // [AI Plan Integration]
-    // 라우터 state로 전달된 AI 생성 데이터가 있는지 확인
-    const aiData = history.state.aiGeneratedPlan;
+    // Pinia Store에서 데이터 확인
+    const aiData = plannerStore.pendingAiPlan;
+    console.log("PlannerEditor mounted. AI Data (from Store):", aiData);
 
     if (aiData) {
-      if (confirm('AI가 생성한 여행 코스를 적용하시겠습니까?')) {
-        // AI 데이터 매핑
-        plan.value.title = aiData.title;
-        plan.value.description = aiData.description;
-        // 박수(N박) 정보가 있다면 endDate 계산 가능하나, 여기선 기본적으로 오늘부터 시작으로 설정됨.
-        // 필요시 aiData.days.length 를 이용해 날짜 범위 자동 조정 로직 추가 가능.
+      // AI 데이터 매핑 (사용자 의사 확인 없이 즉시 적용 - Gateway에서 이미 확인됨)
+      plan.value.title = aiData.title;
+      plan.value.description = aiData.description;
 
-        // Days & Places 매핑
-        plan.value.days = aiData.days.map((day: any) => ({
-          dayNumber: day.dayNumber,
-          date: calculateDate(getToday(), day.dayNumber - 1), // 날짜 자동 계산
-          title: day.title,
-          isCollapsed: false,
-          places: day.places.map((place: any) => ({
-             id: Date.now() + Math.random().toString(), // 임시 ID 발급
-             contentId: place.contentId ? String(place.contentId) : "", // String 변환 및 null 처리
-             name: place.name,
-             contentTypeId: place.contentTypeId || 12, // 기본값 관광지
-             address: place.address,
-             latitude: Number(place.latitude) || 0,
-             longitude: Number(place.longitude) || 0,
-             imageUrl: place.imageUrl || undefined,
-             memo: place.memo,
-             tags: []
-          }))
-        }));
+      // Days & Places 매핑
+      plan.value.days = aiData.days.map((day: any) => ({
+        dayNumber: day.dayNumber,
+        date: calculateDate(getToday(), day.dayNumber - 1),
+        title: day.title,
+        isCollapsed: false,
+        places: day.places.map((place: any) => ({
+          id: Date.now() + Math.random().toString(),
+          contentId: place.contentId ? String(place.contentId) : "",
+          name: place.name,
+          contentTypeId: place.contentTypeId || 12,
+          address: place.address,
+          latitude: Number(place.latitude) || 0,
+          longitude: Number(place.longitude) || 0,
+          imageUrl: place.imageUrl || undefined,
+          memo: place.memo,
+          tags: [],
+        })),
+      }));
 
-        // 날짜 동기화 (기간설정) updateDaysFromDateRange와 충돌 방지를 위해 endDate 명시적 설정
-        if(plan.value.days.length > 0) {
-            plan.value.startDate = plan.value.days[0]?.date || getToday();
-            plan.value.endDate = plan.value.days[plan.value.days.length-1]?.date || getToday();
-        }
-
-      } else {
-          // 거절 시 기본 초기화
-          initDays();
+      // 날짜 동기화
+      if (plan.value.days.length > 0) {
+        plan.value.startDate = plan.value.days[0]?.date || getToday();
+        plan.value.endDate =
+          plan.value.days[plan.value.days.length - 1]?.date || getToday();
       }
+
+      // 사용 후 스토어 초기화
+      plannerStore.clearPendingAiPlan();
     } else {
       initDays(); // 일반 생성
     }

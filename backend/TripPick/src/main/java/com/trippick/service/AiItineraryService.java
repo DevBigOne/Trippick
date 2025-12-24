@@ -92,7 +92,7 @@ public class AiItineraryService {
         sb.append("      \"dayNumber\": 1,\n");
         sb.append("      \"title\": \"1일차 테마\",\n");
         sb.append("      \"places\": [\n");
-        sb.append("        { \"name\": \"장소명(정확하게)\", \"address\": \"xx구 xx동\", \"memo\": \"추천 이유\" }\n");
+        sb.append("        { \"name\": \"장소명(수식어 뺀 핵심 명칭만)\", \"address\": \"시/군/구 포함 주소\", \"memo\": \"추천 이유\" }\n");
         sb.append("      ]\n");
         sb.append("    }\n");
         sb.append("  ]\n");
@@ -115,8 +115,7 @@ public class AiItineraryService {
                 "model", modelName,
                 "messages", List.of(
                         Map.of("role", "system", "content", "You are a helpful travel planner. Output JSON only."),
-                        Map.of("role", "user", "content", prompt)),
-                "temperature", 0.7);
+                        Map.of("role", "user", "content", prompt)));
         String requestBody = objectMapper.writeValueAsString(payload);
 
         try (OutputStream os = conn.getOutputStream()) {

@@ -45,7 +45,7 @@
 			latitude,
 			longitude
 		FROM attractions
-		WHERE title LIKE CONCAT('%', #{keyword}, '%')
+		WHERE REPLACE(title, ' ', '') LIKE CONCAT('%', REPLACE(#{keyword}, ' ', ''), '%')
 		ORDER BY first_image1 DESC, title ASC
 		LIMIT 1
 	</select>
