@@ -132,7 +132,7 @@
 
 	<!-- 관리자: 전체 사용자 조회 (필터, 검색, 페이징) -->
 	<select id="findAll" resultType="com.trippick.model.User">
-		SELECT id, username, nickname, email, status, role, created_at, last_login_at
+		SELECT id, username, nickname, email, status, role, profile_image, created_at, last_login_at
 		FROM users
 		<where>
 			<if test="role != null and role != ''">

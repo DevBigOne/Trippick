@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.trippick.mapper.ReportMapper">
+
+    <insert id="insertReport" parameterType="com.trippick.model.Report">
+        INSERT INTO reports (
+            reporter_id, reported_user_id, target_type, target_id, reason_category, reason_details
+        ) VALUES (
+            #{reporterId}, #{reportedUserId}, #{targetType}, #{targetId}, #{reasonCategory}, #{reasonDetails}
+        )
+    </insert>
+
+    <select id="findReportsSummary" resultType="map">
+        SELECT 
+            u.id as userId, 
+            u.username, 
+            u.nickname, 
+            u.status,
+            COUNT(r.id) as reportCount,
+            MAX(r.created_at) as lastReportedAt
+        FROM users u
+        JOIN reports r ON u.id = r.reported_user_id
+        GROUP BY u.id
+        ORDER BY reportCount DESC, lastReportedAt DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="findDetailsByReportedUser" resultType="com.trippick.model.Report">
+        SELECT * FROM reports
+        WHERE reported_user_id = #{reportedUserId}
+        ORDER BY created_at DESC
+    </select>
+
+    <select id="countTotalReportsByUser" resultType="int">
+        SELECT COUNT(*) FROM reports WHERE reported_user_id = #{reportedUserId}
+    </select>
+
+</mapper>

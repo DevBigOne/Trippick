@@ -42,3 +42,8 @@ export const updateUserRole = async (id: number, role: string) => {
   const response = await axios.patch(`/admin/users/${id}/role`, { role });
   return response.data;
 };
+
+export const updateUserNickname = async (id: number, nickname: string) => {
+  const response = await axios.patch(`/admin/users/${id}/nickname`, { nickname });
+  return response.data;
+};
