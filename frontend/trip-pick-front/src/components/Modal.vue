@@ -63,17 +63,21 @@ onUnmounted(() => {
         <div class="p-6">
           <div class="flex items-center justify-between mb-4">
             <div>
-              <h2 v-if="title" class="text-xl font-semibold">{{ title }}</h2>
+              <h2 v-if="title" class="text-2xl font-black text-slate-900 tracking-tight">{{ title }}</h2>
               <p v-if="description" class="text-sm text-gray-500 mt-1">
                 {{ description }}
               </p>
             </div>
             <button
               @click="emit('close')"
-              class="text-gray-400 hover:text-gray-600 transition-colors"
+              class="text-gray-400 hover:text-gray-600 transition-colors p-1"
             >
-              <X class="w-5 h-5" />
+              <X class="w-6 h-6" />
             </button>
+          </div>
+
+          <div class="absolute right-16 top-6 flex items-center gap-2">
+            <slot name="headerAction"></slot>
           </div>
 
           <slot></slot>

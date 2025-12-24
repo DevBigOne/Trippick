@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, computed, onUnmounted } from "vue";
+import { ref, onMounted, computed, onUnmounted, watch } from "vue";
 import { useRouter } from "vue-router";
 import {
   Plus,
@@ -69,7 +69,17 @@ const selectSort = (val: string) => {
 
 const getPlanType = (plan: any) => {
   if (plan.originalPlanId) return { label: 'Forked', color: 'bg-amber-100 text-amber-700 border-amber-200' };
-  if (plan.userId !== userStore.currentUser?.id) return { label: 'Shared', color: 'bg-indigo-100 text-indigo-700 border-indigo-200' };
+  
+  // 로그인 중인데 아직 내 ID가 확인되지 않았다면, 일단 내 계획으로 간주 (Shared 오표기 방지)
+  if (userStore.isLoggedIn && !userStore.currentUser?.id) {
+    return { label: 'My Plan', color: 'bg-blue-100 text-blue-700 border-blue-200' };
+  }
+  
+  // 내 ID가 명확히 있고, 계획의 소유자 ID와 다르다면 그때 Shared로 표시
+  if (userStore.currentUser?.id && plan.userId !== userStore.currentUser.id) {
+    return { label: 'Shared', color: 'bg-indigo-100 text-indigo-700 border-indigo-200' };
+  }
+  
   return { label: 'My Plan', color: 'bg-blue-100 text-blue-700 border-blue-200' };
 };
 
@@ -193,6 +203,14 @@ const handleDeletePlan = (planId: string | number, event: Event) => {
 onMounted(() => {
   fetchMyPlans();
   window.addEventListener("scroll", checkScroll);
+});
+
+// 내 정보가 뒤늦게 로드될 경우를 대비해 ID를 감시하여 타입 라벨을 최신화
+watch(() => userStore.currentUser?.id, (newId) => {
+  if (newId) {
+    // 이미 불러온 데이터가 있다면, 껍데기만 살짝 건드려 렌더링 유도
+    plans.value = [...plans.value];
+  }
 });
 
 onUnmounted(() => {
