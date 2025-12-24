@@ -24,7 +24,6 @@ const listMyPlans = () => {
 };
 
 // 공개 여행 계획 목록 조회 (커뮤니티)
-// 공개 여행 계획 목록 조회 (커뮤니티)
 const getPublicPlans = (params?: {
   page: number;
   size: number;
@@ -32,6 +31,11 @@ const getPublicPlans = (params?: {
   sort?: string;
 }) => {
   return local.get("/plans/public", { params });
+};
+
+// 인기 태그 목록 조회
+const getPopularTags = () => {
+  return local.get("/plans/tags/popular");
 };
 
 // 여행 계획 Fork (복사)
@@ -123,4 +127,5 @@ export {
   respondInvitation,
   getPlanMembers,
   removeMember,
+  getPopularTags,
 };

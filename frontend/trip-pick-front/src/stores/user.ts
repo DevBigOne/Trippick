@@ -88,6 +88,13 @@ export const useUserStore = defineStore("user", () => {
     }
   };
 
+  const initializeAuth = async () => {
+    checkAuth();
+    if (isLoggedIn.value) {
+      await fetchUser();
+    }
+  };
+
    const fetchUser = async () => {
         if (!token.value) return;
    
@@ -127,10 +134,11 @@ export const useUserStore = defineStore("user", () => {
     currentUser,
     token,
     isLoggedIn,
-    isAdmin, // 추가
+    isAdmin,
     login,
     logout,
     checkAuth,
+    initializeAuth,
     fetchUser,
   };
 });

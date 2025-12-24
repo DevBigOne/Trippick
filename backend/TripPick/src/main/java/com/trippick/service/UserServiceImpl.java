@@ -47,14 +47,11 @@ public class UserServiceImpl implements UserService, UserDetailsService {
 
 			String encodedPassword = passwordEncoder.encode(userSignUpDto.getPassword());
 			User user = new User(null, userSignUpDto.getUsername(), userSignUpDto.getNickname(),
-					userSignUpDto.getEmail(), encodedPassword, false, null, "ACTIVE", "ROLE_USER", LocalDateTime.now(),
+					userSignUpDto.getEmail(), encodedPassword, true, null, "ACTIVE", "ROLE_USER", LocalDateTime.now(),
 					LocalDateTime.now(), null);
 
 			userMapper.insertUser(user);
-
-			String verificationCode = generateVerificationCode();
-			userMapper.saveVerificationCode(user.getEmail(), verificationCode, LocalDateTime.now().plusMinutes(10));
-			emailService.sendVerificationEmail(user.getEmail(), verificationCode, "[TripPick] 인증 코드", "코드: {CODE}");
+			emailService.sendWelcomeEmail(user.getEmail(), user.getNickname());
 
 			return user.getId();
 		} catch (SQLException e) {
@@ -62,7 +59,6 @@ public class UserServiceImpl implements UserService, UserDetailsService {
 		}
 	}
 
-	// [개선] 엔티티 -> DTO 변환 공통 메서드
 	private UserDto convertToDto(User user) {
 		UserDto stats = plannerMapper.selectUserStats(user.getId());
 		return UserDto.builder()
@@ -82,8 +78,6 @@ public class UserServiceImpl implements UserService, UserDetailsService {
 
 	@Override
 	public UserDto authenticateUser(UserLoginDto userLoginDto) {
-		// 실제 로그인은 AuthController에서 AuthenticationManager를 통해 수행되지만,
-		// 서비스 레이어의 호출을 위해 남겨두되 로직은 간소화합니다.
 		try {
 			User user = userMapper.findByUsername(userLoginDto.getUsername())
 					.orElseThrow(() -> new IllegalArgumentException("가입되지 않은 아이디입니다."));
@@ -172,7 +166,7 @@ public class UserServiceImpl implements UserService, UserDetailsService {
 	@Transactional
 	public void resetPassword(String username, String email) {
 		try {
-			User user = userMapper.findByUsernameAndEmail(username, email).orElseThrow(() -> new IllegalArgumentException("사용자 없음"));
+			User user = userMapper.findByUsernameAndEmail(username, email).orElseThrow(() -> new IllegalArgumentException("일치하는 사용자 정보가 없습니다."));
 			String tempPw = generateTemporaryPassword();
 			userMapper.updatePassword(user.getId(), passwordEncoder.encode(tempPw));
 			emailService.sendTemporaryPasswordEmail(user.getEmail(), tempPw);
@@ -184,10 +178,10 @@ public class UserServiceImpl implements UserService, UserDetailsService {
 	@Override
 	public void sendVerificationCode(String email) {
 		try {
-			if (userMapper.findByEmail(email).isPresent()) throw new IllegalArgumentException("이미 사용 중인 이메일");
+			if (userMapper.findByEmail(email).isPresent()) throw new IllegalArgumentException("이미 사용 중인 이메일입니다.");
 			String code = generateVerificationCode();
-			userMapper.saveVerificationCode(email, code, LocalDateTime.now().plusMinutes(10));
-			emailService.sendVerificationEmail(email, code, "[TripPick] 인증", "코드: {CODE}");
+			userMapper.saveVerificationCode(email, code, LocalDateTime.now().plusMinutes(3));
+			emailService.sendVerificationEmail(email, code, "[TripPick] 이메일 주소 확인을 위한 인증번호 안내", "코드: {CODE}");
 		} catch (SQLException e) {
 			throw new RuntimeException("전송 오류", e);
 		}
@@ -196,10 +190,22 @@ public class UserServiceImpl implements UserService, UserDetailsService {
 	@Override
 	public void sendVerificationCodeForFindId(String email) {
 		try {
-			userMapper.findByEmail(email).orElseThrow(() -> new IllegalArgumentException("가입되지 않은 이메일"));
+			userMapper.findByEmail(email).orElseThrow(() -> new IllegalArgumentException("가입되지 않은 이메일입니다."));
 			String code = generateVerificationCode();
-			userMapper.saveVerificationCode(email, code, LocalDateTime.now().plusMinutes(10));
-			emailService.sendVerificationEmail(email, code, "[TripPick] 아이디 찾기", "코드: {CODE}");
+			userMapper.saveVerificationCode(email, code, LocalDateTime.now().plusMinutes(3));
+			emailService.sendVerificationEmail(email, code, "[TripPick] 아이디 찾기를 위한 본인확인 인증번호 안내", "코드: {CODE}");
+		} catch (SQLException e) {
+			throw new RuntimeException("전송 오류", e);
+		}
+	}
+
+	@Override
+	public void sendVerificationCodeForFindPw(String username, String email) {
+		try {
+			userMapper.findByUsernameAndEmail(username, email).orElseThrow(() -> new IllegalArgumentException("일치하는 회원 정보가 없습니다."));
+			String code = generateVerificationCode();
+			userMapper.saveVerificationCode(email, code, LocalDateTime.now().plusMinutes(3));
+			emailService.sendVerificationEmail(email, code, "[TripPick] 비밀번호 찾기를 위한 본인확인 인증번호 안내", "코드: {CODE}");
 		} catch (SQLException e) {
 			throw new RuntimeException("전송 오류", e);
 		}
@@ -225,8 +231,8 @@ public class UserServiceImpl implements UserService, UserDetailsService {
 	public String verifyCodeAndFindId(EmailVerificationRequest requestDto) {
 		try {
 			String storedCode = userMapper.findLatestCodeByEmail(requestDto.getEmail()).orElse(null);
-			if (storedCode == null || !storedCode.equals(requestDto.getCode())) throw new IllegalArgumentException("코드 불일치");
-			return userMapper.findUsernameByEmail(requestDto.getEmail()).orElseThrow(() -> new IllegalArgumentException("아이디 없음"));
+			if (storedCode == null || !storedCode.equals(requestDto.getCode())) throw new IllegalArgumentException("인증번호가 일치하지 않습니다.");
+			return userMapper.findUsernameByEmail(requestDto.getEmail()).orElseThrow(() -> new IllegalArgumentException("아이디를 찾을 수 없습니다."));
 		} catch (SQLException e) {
 			throw new RuntimeException("조회 오류", e);
 		}
@@ -244,9 +250,7 @@ public class UserServiceImpl implements UserService, UserDetailsService {
 
 	private String generateVerificationCode() { return String.valueOf(100000 + new java.util.Random().nextInt(900000)); }
 
-	private String generateTemporaryPassword() {
-		return java.util.UUID.randomUUID().toString().substring(0, 8);
-	}
+	private String generateTemporaryPassword() { return java.util.UUID.randomUUID().toString().substring(0, 8); }
 
 	@Override
 	public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
