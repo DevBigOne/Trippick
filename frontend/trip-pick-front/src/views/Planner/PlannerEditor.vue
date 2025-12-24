@@ -756,8 +756,7 @@ const savePlan = async () => {
       // 기존 계획 수정
       await updateTravelPlan(planId, payload);
       notificationStore.show("성공", "여행 계획이 수정되었습니다.", "success");
-      // 수정 시엔 목록으로 나가거나 그대로 머물 수 있음 (사용자 선택에 따라)
-      router.push("/planner");
+      // 목록으로 나가지 않고 현재 페이지 유지 (연속적인 편집 경험 제공)
     }
   } catch (error) {
     console.error("저장 실패:", error);
@@ -1141,11 +1140,11 @@ const handleQuickAdd = (item: any) => {
 
     <!-- 우측 패널: 검색 및 결과 (반응형 툴팁) -->
     <div
-      class="absolute z-20 flex flex-col gap-2 pointer-events-none transition-all duration-300 ease-in-out w-[90%] left-1/2 -translate-x-1/2 top-4 md:w-auto md:left-auto md:translate-x-0 md:top-4 md:right-4 md:items-end"
+      class="absolute z-30 flex flex-col gap-3 pointer-events-none transition-all duration-300 ease-in-out w-[90%] left-1/2 -translate-x-1/2 top-4 md:w-auto md:left-auto md:translate-x-0 md:top-4 md:right-4 md:items-end overflow-visible"
     >
       <!-- 검색바 (항상 표시, 클릭 가능) -->
       <div
-        class="pointer-events-auto w-full md:w-[360px] lg:w-[440px] 2xl:w-[520px] shadow-xl rounded-xl overflow-hidden transition-all duration-300"
+        class="pointer-events-auto w-full md:w-[360px] lg:w-[440px] 2xl:w-[520px] rounded-xl overflow-visible transition-all duration-300 z-50"
       >
         <AttractionSearchForm
           @search="handleSearch"
@@ -1156,7 +1155,7 @@ const handleQuickAdd = (item: any) => {
       <!-- 접힌 상태: 결과 보기 버튼 -->
       <div
         v-if="searchResults.length > 0 && !isRightPanelOpen"
-        class="pointer-events-auto"
+        class="pointer-events-auto z-40"
       >
         <button
           @click="isRightPanelOpen = true"
@@ -1172,7 +1171,7 @@ const handleQuickAdd = (item: any) => {
       <transition name="slide-fade">
         <div
           v-if="searchResults.length > 0 && isRightPanelOpen"
-          class="pointer-events-auto w-full md:w-[360px] lg:w-[440px] 2xl:w-[520px] bg-white/90 backdrop-blur-md rounded-xl shadow-2xl border border-white/50 flex flex-col max-h-[60vh] md:max-h-[calc(100vh-280px)] transition-all duration-300"
+          class="pointer-events-auto w-full md:w-[360px] lg:w-[440px] 2xl:w-[520px] bg-white/90 backdrop-blur-md rounded-xl shadow-2xl border border-white/50 flex flex-col max-h-[60vh] md:max-h-[calc(100vh-280px)] transition-all duration-300 z-40"
         >
           <!-- 헤더 -->
           <div
