@@ -12,12 +12,20 @@ import {
 import { listMyPlans, deleteTravelPlan } from "../../api/planner";
 import ConfirmModal from "@/components/ConfirmModal.vue";
 import { useNotificationStore } from "@/stores/notification";
+import { useUserStore } from "@/stores/user";
 
 const router = useRouter();
 const notificationStore = useNotificationStore();
+const userStore = useUserStore();
 
 const plans = ref<any[]>([]);
 const isLoading = ref(false);
+
+const getPlanType = (plan: any) => {
+  if (plan.originalPlanId) return { label: 'Forked', color: 'bg-amber-100 text-amber-700 border-amber-200' };
+  if (plan.userId !== userStore.currentUser?.id) return { label: 'Shared', color: 'bg-indigo-100 text-indigo-700 border-indigo-200' };
+  return { label: 'My Plan', color: 'bg-blue-100 text-blue-700 border-blue-200' };
+};
 
 // Confirm Modal State
 const confirmState = ref({
@@ -203,6 +211,16 @@ onMounted(() => {
             class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
             @error="(e) => (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?q=80&w=1000&auto=format&fit=crop'"
           />
+
+          <!-- 성격 구분 배지 -->
+          <div class="absolute top-3 left-3 flex flex-col gap-2">
+            <span 
+              class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border shadow-sm"
+              :class="getPlanType(plan).color"
+            >
+              {{ getPlanType(plan).label }}
+            </span>
+          </div>
 
           <!-- 삭제 버튼 -->
           <button
