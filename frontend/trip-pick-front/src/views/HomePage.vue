@@ -7,8 +7,13 @@ import CommonMap from "../components/map/CommonMap.vue";
 import { useHotPlacesRanking } from "../composables/useHotPlaces";
 import { getTravelPlanDetail } from "../api/planner";
 import { computed, ref, nextTick, onMounted, onUnmounted } from "vue";
+import { useRouter } from "vue-router";
 import { MapPin, ArrowUp } from "lucide-vue-next";
+import { useUserStore } from "@/stores/user";
 
+const userStore = useUserStore();
+const router = useRouter();
+const emit = defineEmits(["navigate"]);
 // 핫플레이스(지도용) 가져오기
 const { ranking: hotPlaces, isLoading } = useHotPlacesRanking(20);
 
@@ -120,6 +125,14 @@ const scrollToTop = () => {
   window.scrollTo({ top: 0, behavior: "smooth" });
 };
 
+const handleStartForFree = () => {
+  if (userStore.isLoggedIn) {
+    router.push("/planner/create");
+  } else {
+    emit("navigate", "login");
+  }
+};
+
 onMounted(() => {
   window.addEventListener("scroll", checkScroll);
 });
@@ -132,7 +145,7 @@ onUnmounted(() => {
 <template>
   <div class="min-h-screen bg-white">
     <!-- Hero Section -->
-    <HeroSection />
+    <HeroSection @navigate="$emit('navigate', $event)" />
 
     <!-- Live Stats -->
     <div @click="handleMapClick">
@@ -216,12 +229,12 @@ onUnmounted(() => {
             <p class="text-lg md:text-xl text-gray-400 mb-10 leading-relaxed no-select">
               수천 명의 여행자가 공유한 실전 코스를 확인하고, 당신만의 특별한 일정을 <span class="text-sky-400 font-black">AI</span>로 계획해보세요.
             </p>
-            <router-link
-              to="/planner/create"
+            <button
+              @click="handleStartForFree"
               class="inline-block px-10 py-4 bg-white/10 backdrop-blur-md border border-white/20 text-white rounded-full font-bold text-lg hover:bg-white hover:text-slate-900 transform hover:-translate-y-1 transition-all duration-300 shadow-2xl"
             >
               지금 무료로 시작하기
-            </router-link>
+            </button>
           </div>
         </div>
       </div>

@@ -2,10 +2,14 @@
 import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { Search, MapPin, Calendar, ArrowRight, ChevronDown } from "lucide-vue-next";
+import { useUserStore } from "@/stores/user";
 
 const router = useRouter();
+const userStore = useUserStore();
 const keyword = ref("");
 const backgroundImage = ref("");
+
+const emit = defineEmits(["navigate"]);
 
 // 이미지 컬렉션 (유명 도시 및 계절 테마)
 const backgrounds = {
@@ -85,7 +89,11 @@ const handleSearch = () => {
 };
 
 const goToPlanner = () => {
-  router.push("/planner/create");
+  if (userStore.isLoggedIn) {
+    router.push("/planner/create");
+  } else {
+    emit("navigate", "login");
+  }
 };
 </script>
 
