@@ -546,6 +546,9 @@ const handleClose = () => {
               <component :is="showPassword ? EyeOff : Eye" class="w-4 h-4" />
             </button>
           </div>
+          <p class="text-[11px] font-medium text-slate-400 ml-1 mt-1">
+            8자 이상, 영어와 특수문자를 포함해야 합니다.
+          </p>
         </div>
 
         <!-- Password Confirm -->
@@ -588,56 +591,45 @@ const handleClose = () => {
     <!-- Find ID Modal -->
     <div v-if="currentModal === 'findId'" class="relative">
        <!-- Loading Overlay -->
-        <div v-if="isLoading" class="absolute inset-0 bg-white bg-opacity-80 flex justify-center items-center z-10 rounded-lg">
+        <div v-if="isLoading" class="absolute inset-0 bg-white/80 backdrop-blur-sm flex justify-center items-center z-10 rounded-2xl">
             <div class="flex flex-col items-center">
-                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
-                <p class="mt-4 text-purple-600 font-medium">처리 중입니다...</p>
+                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-slate-900"></div>
+                <p class="mt-4 text-slate-900 font-bold">처리 중입니다...</p>
             </div>
         </div>
 
-      <div class="text-center mb-6">
-        <h2
-          class="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent"
-        >
+      <div class="text-center mb-8">
+        <h2 class="text-3xl font-black tracking-tighter text-slate-900 mb-2">
           아이디 찾기
         </h2>
-        <p class="text-gray-500 mt-2">가입 시 사용한 이메일을 입력하세요</p>
+        <p class="text-slate-500 text-sm font-medium">가입 시 사용한 이메일을 입력하세요</p>
       </div>
 
-      <div v-if="foundId" class="space-y-4">
-        <div class="bg-purple-50 p-4 rounded-lg text-center">
-          <p class="text-gray-600 mb-2">회원님의 아이디는</p>
-          <p class="text-xl text-purple-600 font-bold">{{ foundId }}</p>
+      <div v-if="foundId" class="space-y-6">
+        <div class="bg-blue-50 border border-blue-100 p-8 rounded-2xl text-center shadow-inner">
+          <p class="text-xs font-bold text-blue-400 uppercase tracking-widest mb-2">Your ID is</p>
+          <p class="text-2xl text-slate-900 font-black tracking-tight">{{ foundId }}</p>
         </div>
         <button
-          @click="
-            () => {
-              currentModal = 'login';
-              resetForms();
-            }
-          "
-          class="w-full py-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-md hover:from-blue-600 hover:to-purple-700 transition-all font-medium"
+          @click="() => { currentModal = 'login'; resetForms(); }"
+          class="w-full py-4 bg-slate-900 text-white rounded-2xl hover:bg-slate-800 transition-all font-bold text-lg shadow-xl shadow-slate-200"
         >
           로그인하기
         </button>
       </div>
 
-      <form v-else @submit.prevent="handleFindId" class="space-y-4">
-        <div class="space-y-2">
-          <label for="find-id-email" class="text-sm font-medium text-gray-700"
-            >이메일</label
-          >
+      <form v-else @submit.prevent="handleFindId" class="space-y-5">
+        <div class="space-y-1.5">
+          <label for="find-id-email" class="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] ml-1">Email</label>
           <div class="flex gap-2">
             <div class="relative flex-1">
-              <Mail
-                class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400"
-              />
+              <Mail class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <input
                 id="find-id-email"
                 type="email"
                 placeholder="이메일을 입력하세요"
                 v-model="findIdEmail"
-                class="w-full pl-10 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                class="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:bg-white focus:border-blue-500 transition-all font-medium"
                 required
                 :disabled="findIdEmailSent"
               />
@@ -646,29 +638,24 @@ const handleClose = () => {
               type="button"
               @click="handleFindIdSendCode"
               :disabled="isLoading"
-              class="px-3 py-2 border border-gray-300 rounded-md text-sm font-medium hover:bg-gray-50 disabled:opacity-50"
+              class="px-5 py-3 bg-slate-100 text-slate-700 rounded-2xl text-xs font-bold hover:bg-slate-200 transition-all whitespace-nowrap"
             >
               {{ findIdEmailSent ? "재전송" : "인증번호 받기" }}
             </button>
           </div>
         </div>
         
-        <div v-if="findIdEmailSent" class="space-y-2">
-          <label
-            for="find-id-verification-code" class="text-sm font-medium text-gray-700"
-            >인증 코드</label
-          >
+        <div v-if="findIdEmailSent" class="space-y-1.5">
+          <label for="find-id-verification-code" class="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] ml-1">Verification Code</label>
           <div class="relative">
-             <Lock
-              class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400"
-            />
+             <Lock class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
               id="find-id-verification-code"
               type="text"
               placeholder="6자리 인증 코드"
               v-model="findIdVerificationCode"
               maxlength="6"
-              class="w-full pl-10 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+              class="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:bg-white focus:border-blue-500 transition-all font-bold tracking-[0.5em] text-center"
             />
           </div>
         </div>
@@ -676,17 +663,17 @@ const handleClose = () => {
         <button
           v-if="findIdEmailSent"
           type="submit"
-          class="w-full py-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-md hover:from-blue-600 hover:to-purple-700 transition-all font-medium"
+          class="w-full py-4 bg-slate-900 text-white rounded-2xl hover:bg-slate-800 transition-all font-bold text-lg shadow-xl shadow-slate-200 mt-2"
           :disabled="!findIdEmailSent || isLoading"
         >
           아이디 찾기
         </button>
 
-        <div class="text-center pt-4 border-t border-gray-100">
+        <div class="text-center pt-6 border-t border-slate-50 mt-4">
           <button
             type="button"
             @click="currentModal = 'login'"
-            class="text-purple-600 hover:underline text-sm font-medium"
+            class="text-blue-600 hover:text-blue-700 text-sm font-bold transition-colors"
           >
             로그인으로 돌아가기
           </button>
@@ -696,49 +683,39 @@ const handleClose = () => {
 
     <!-- Find Password Modal -->
     <div v-if="currentModal === 'findPassword'">
-      <div class="text-center mb-6">
-        <h2
-          class="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent"
-        >
+      <div class="text-center mb-10">
+        <h2 class="text-3xl font-black tracking-tighter text-slate-900 mb-2">
           비밀번호 찾기
         </h2>
-        <p class="text-gray-500 mt-2">아이디와 이메일을 입력하세요</p>
+        <p class="text-slate-500 text-sm font-medium">아이디와 이메일을 입력하세요</p>
       </div>
 
-      <form @submit.prevent="handleFindPassword" class="space-y-4">
-        <div class="space-y-2">
-          <label for="find-pw-id" class="text-sm font-medium text-gray-700"
-            >아이디</label
-          >
+      <form @submit.prevent="handleFindPassword" class="space-y-5">
+        <div class="space-y-1.5">
+          <label for="find-pw-id" class="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] ml-1">ID</label>
           <div class="relative">
-            <Mail
-              class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400"
-            />
+            <User class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
               id="find-pw-id"
               type="text"
               placeholder="가입하신 아이디를 입력하세요"
               v-model="findPwId"
-              class="w-full pl-10 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+              class="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:bg-white focus:border-blue-500 transition-all font-medium"
               required
             />
           </div>
         </div>
 
-        <div class="space-y-2">
-          <label for="find-pw-email" class="text-sm font-medium text-gray-700"
-            >가입 이메일</label
-          >
+        <div class="space-y-1.5">
+          <label for="find-pw-email" class="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] ml-1">Email</label>
           <div class="relative">
-            <Mail
-              class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400"
-            />
+            <Mail class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
               id="find-pw-email"
               type="email"
               placeholder="가입 시 사용한 이메일"
               v-model="findPwEmail"
-              class="w-full pl-10 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+              class="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:bg-white focus:border-blue-500 transition-all font-medium"
               required
             />
           </div>
@@ -746,16 +723,16 @@ const handleClose = () => {
 
         <button
           type="submit"
-          class="w-full py-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-md hover:from-blue-600 hover:to-purple-700 transition-all font-medium"
+          class="w-full py-4 bg-slate-900 text-white rounded-2xl hover:bg-slate-800 transition-all font-bold text-lg shadow-xl shadow-slate-200 mt-4"
         >
           임시 비밀번호 발급
         </button>
 
-        <div class="text-center pt-4 border-t border-gray-100">
+        <div class="text-center pt-8 border-t border-slate-50 mt-6">
           <button
             type="button"
             @click="currentModal = 'login'"
-            class="text-purple-600 hover:underline text-sm font-medium"
+            class="text-blue-600 hover:text-blue-700 text-sm font-bold transition-colors"
           >
             로그인으로 돌아가기
           </button>

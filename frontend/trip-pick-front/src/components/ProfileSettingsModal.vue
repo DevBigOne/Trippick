@@ -178,7 +178,7 @@ const handleChangePassword = async () => {
     <!-- Header -->
     <div class="text-center mb-10">
       <h2 class="text-3xl font-black tracking-tighter text-slate-900 mb-2">
-        Settings
+        프로필 설정
       </h2>
       <p class="text-slate-500 text-sm font-medium">프로필 정보를 관리하세요</p>
     </div>
@@ -272,6 +272,9 @@ const handleChangePassword = async () => {
           <div class="space-y-1.5">
             <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">New Password</label>
             <input type="password" v-model="newPassword" class="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:bg-white focus:border-blue-500 transition-all" />
+            <p class="text-[11px] font-medium text-slate-400 ml-1 mt-1">
+              8자 이상, 영어와 특수문자를 포함해야 합니다.
+            </p>
           </div>
           <div class="space-y-1.5">
             <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Confirm New Password</label>
