@@ -28,9 +28,16 @@ const handleImageError = (e: Event) => {
   <div class="py-16 bg-white">
     <div class="container mx-auto px-4">
       <!-- 섹션 헤더 -->
-      <div class="text-center mb-12">
-        <h2 class="text-3xl font-bold text-gray-900 mb-3">인기 급상승 핫플레이스</h2>
-        <p class="text-gray-500">지금 가장 많은 여행자들이 선택한 장소들입니다</p>
+      <div class="text-center mb-16">
+        <span class="inline-block py-1 px-3 rounded-full bg-orange-50 text-orange-600 text-[10px] font-bold tracking-[0.2em] uppercase mb-4">
+          Hot Spots
+        </span>
+        <h2 class="text-4xl md:text-5xl font-black text-slate-900 mb-4 tracking-tighter">
+          인기 급상승 핫플레이스
+        </h2>
+        <p class="text-lg text-slate-500 font-medium break-keep">
+          지금 가장 많은 여행자들이 선택한 장소들입니다
+        </p>
       </div>
 
       <!-- 로딩 상태 -->

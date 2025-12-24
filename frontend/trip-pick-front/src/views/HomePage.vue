@@ -139,14 +139,20 @@ const handleMapClick = () => {
     />
 
     <!-- Map Section -->
-    <section ref="mapSectionRef" class="py-16 bg-gray-50" @click.stop>
+    <section ref="mapSectionRef" class="py-24 bg-white" @click.stop>
       <div class="container mx-auto px-4">
-        <div class="text-center mb-10">
-          <h2 class="text-3xl font-bold text-gray-900 mb-3 flex items-center justify-center gap-2">
-            <MapPin class="w-8 h-8 text-blue-500" />
+        <div class="text-center mb-16 fade-in-up">
+          <span class="inline-block py-1 px-3 rounded-full bg-blue-50 text-blue-600 text-[10px] font-bold tracking-[0.2em] uppercase mb-4">
+            Discovery
+          </span>
+          <h2 class="text-4xl md:text-5xl font-black text-slate-900 mb-4 tracking-tighter flex items-center justify-center gap-3">
+            <MapPin class="w-10 h-10 text-blue-600" />
             지도에서 핫플 찾기
           </h2>
-          <p class="text-gray-500">지도로 보면 더 설레는 인기 여행지들을 확인해보세요.</p>
+          <p class="text-lg text-slate-500 font-medium max-w-2xl mx-auto break-keep leading-relaxed">
+            지도로 보면 더 설레는 인기 여행지들, <br class="hidden md:block" /> 
+            전 세계 여행자들이 주목하는 지금 가장 핫한 장소들을 확인해보세요.
+          </p>
         </div>
 
         <div class="w-full h-[600px] rounded-2xl overflow-hidden shadow-lg border border-gray-200 relative">
@@ -189,9 +195,9 @@ const handleMapClick = () => {
             </p>
             <router-link
               to="/planner/new"
-              class="inline-block px-10 py-4 bg-blue-600 text-white rounded-full font-bold text-lg hover:bg-blue-500 transform hover:-translate-y-1 transition-all duration-300 shadow-lg shadow-blue-600/20"
+              class="inline-block px-10 py-4 bg-white/10 backdrop-blur-md border border-white/20 text-white rounded-full font-bold text-lg hover:bg-white hover:text-slate-900 transform hover:-translate-y-1 transition-all duration-300 shadow-2xl"
             >
-              지금 계획 세우기
+              지금 무료로 시작하기
             </router-link>
           </div>
         </div>
