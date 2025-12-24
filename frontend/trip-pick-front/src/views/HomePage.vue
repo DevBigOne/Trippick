@@ -13,7 +13,7 @@ import { MapPin } from "lucide-vue-next";
 const { ranking: hotPlaces, isLoading } = useHotPlacesRanking(20); // 지도 밀집도를 위해 상위 20개 조회
 
 const mapAttractions = computed(() => {
-  return hotPlaces.value.map((place) => ({
+  return hotPlaces.value.map((place, index) => ({
     ...place,
     id: place.attractionId, // CommonMap은 'id'를 기대함
     contentId: place.attractionId,
@@ -23,6 +23,7 @@ const mapAttractions = computed(() => {
     contentTypeId: place.contentTypeId,
     firstImage: place.firstImage,
     addr1: place.addr1,
+    rank: index + 1, // 순위 정보 추가 (1부터 시작)
   }));
 });
 
@@ -125,18 +126,22 @@ const handleMapClick = () => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-white" @click="handleMapClick">
+  <div class="min-h-screen bg-white">
     <!-- Hero Section -->
     <HeroSection />
 
     <!-- Live Stats -->
-    <StatsBanner />
+    <div @click="handleMapClick">
+      <StatsBanner />
+    </div>
 
     <!-- Hot Plans -->
-    <PlanCarousel
-      @plan-click="handlePlanFocus"
-      :selected-plan-id="focusedType === 'plan' ? (focusedId as number) : null"
-    />
+    <div @click.stop>
+      <PlanCarousel
+        @plan-click="handlePlanFocus"
+        :selected-plan-id="focusedType === 'plan' ? (focusedId as number) : null"
+      />
+    </div>
 
     <!-- Map Section -->
     <section ref="mapSectionRef" class="py-24 bg-white" @click.stop>
