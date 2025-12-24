@@ -31,16 +31,11 @@ const showCookieModal = ref(false);
         <!-- About Section -->
         <div>
           <div
-            class="flex items-center gap-2 mb-4 cursor-pointer"
+            class="flex items-center gap-2 mb-4 cursor-pointer group"
             @click="$emit('navigate', 'home')"
           >
-            <div
-              class="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center shadow-md"
-            >
-              <Map class="w-6 h-6 text-white" />
-            </div>
             <h3
-              class="text-xl bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent font-bold"
+              class="text-2xl font-black tracking-tighter bg-gradient-to-r from-blue-400 to-indigo-400 bg-clip-text text-transparent transition-all group-hover:from-blue-300 group-hover:to-indigo-300"
             >
               TripPick
             </h3>
