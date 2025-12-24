@@ -12,36 +12,36 @@ const remove = (id: number) => {
 </script>
 
 <template>
-  <div class="fixed top-20 right-4 z-[9999] flex flex-col gap-3 pointer-events-none w-full max-w-sm">
+  <div class="fixed top-24 right-6 z-[9999] flex flex-col gap-4 pointer-events-none w-full max-w-md">
     <TransitionGroup name="toast">
       <div
         v-for="toast in toasts"
         :key="toast.id"
-        class="pointer-events-auto bg-white/90 backdrop-blur-md border rounded-xl shadow-lg p-4 flex items-start gap-3 transition-all duration-300 hover:scale-[1.02]"
+        class="pointer-events-auto bg-white/95 backdrop-blur-xl border rounded-2xl shadow-2xl p-5 flex items-start gap-4 transition-all duration-300 hover:scale-[1.02] ring-1 ring-black/5"
         :class="{
-          'border-blue-200 bg-blue-50/80': toast.type === 'info',
-          'border-green-200 bg-green-50/80': toast.type === 'success',
-          'border-orange-200 bg-orange-50/80': toast.type === 'error' || toast.type === 'warning',
-          'border-red-200 bg-red-50/80': toast.type === 'danger'
+          'border-blue-100 bg-white': toast.type === 'info',
+          'border-green-100 bg-white': toast.type === 'success',
+          'border-orange-100 bg-white': toast.type === 'error' || toast.type === 'warning',
+          'border-red-100 bg-white': toast.type === 'danger'
         }"
       >
-        <div class="flex-shrink-0 mt-0.5">
-          <CheckCircle v-if="toast.type === 'success'" class="w-5 h-5 text-green-500" />
-          <AlertCircle v-else-if="toast.type === 'error' || toast.type === 'warning'" class="w-5 h-5 text-orange-500" />
-          <AlertCircle v-else-if="toast.type === 'danger'" class="w-5 h-5 text-red-500" />
-          <Info v-else class="w-5 h-5 text-blue-500" />
+        <div class="flex-shrink-0 mt-1">
+          <CheckCircle v-if="toast.type === 'success'" class="w-6 h-6 text-green-500" />
+          <AlertCircle v-else-if="toast.type === 'error' || toast.type === 'warning'" class="w-6 h-6 text-orange-500" />
+          <AlertCircle v-else-if="toast.type === 'danger'" class="w-6 h-6 text-red-500" />
+          <Info v-else class="w-6 h-6 text-blue-500" />
         </div>
 
         <div class="flex-1 min-w-0">
-          <h4 class="text-sm font-bold text-gray-900 leading-none mb-1">{{ toast.title }}</h4>
-          <p class="text-sm text-gray-600 leading-snug break-words">{{ toast.message }}</p>
+          <h4 class="text-base font-black text-slate-900 leading-tight mb-1.5">{{ toast.title }}</h4>
+          <p class="text-sm text-slate-600 leading-relaxed font-medium break-words">{{ toast.message }}</p>
         </div>
 
         <button 
           @click="remove(toast.id)"
-          class="flex-shrink-0 text-gray-400 hover:text-gray-600 transition-colors"
+          class="flex-shrink-0 text-slate-300 hover:text-slate-900 transition-colors p-1"
         >
-          <X class="w-4 h-4" />
+          <X class="w-5 h-5" />
         </button>
       </div>
     </TransitionGroup>

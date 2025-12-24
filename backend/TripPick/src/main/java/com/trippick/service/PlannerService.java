@@ -102,12 +102,12 @@ public class PlannerService {
 
 
 	@Transactional(readOnly = true)
-	public PageResponse<TravelPlanResponse> getPublicTravelPlans(int page, int size) {
-		long totalElements = plannerMapper.countPublicTravelPlans();
+	public PageResponse<TravelPlanResponse> getPublicTravelPlans(int page, int size, String keyword, String sort) {
+		long totalElements = plannerMapper.countPublicTravelPlans(keyword);
 		int totalPages = (int) Math.ceil((double) totalElements / size);
 		int offset = page * size;
 		
-		List<TravelPlanResponse> content = plannerMapper.selectPublicTravelPlans(size, offset);
+		List<TravelPlanResponse> content = plannerMapper.selectPublicTravelPlans(size, offset, keyword, sort);
 		
 		return PageResponse.<TravelPlanResponse>builder()
 				.content(content)
@@ -116,6 +116,11 @@ public class PlannerService {
 				.totalElementCount(totalElements)
 				.pageSize(size)
 				.build();
+	}
+
+	@Transactional(readOnly = true)
+	public List<String> getPopularTags() {
+		return plannerMapper.selectPopularTags();
 	}
 
 	@Transactional(readOnly = true)
