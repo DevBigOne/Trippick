@@ -263,13 +263,21 @@ const handleFindPwVerifyCode = async () => {
 };
 
 const handleResetPassword = async () => {
-  if (!isFindPwVerified.value) return;
+  if (!isFindPwVerified.value || isLoading.value) return;
   isLoading.value = true;
   try {
     await resetPassword({ username: findPwId.value, email: findPwEmail.value });
     notificationStore.show("성공", "임시 비밀번호가 발송되었습니다. 로그인 후 변경해주세요!", "success");
-    setTimeout(() => { currentModal.value = "login"; resetForms(); }, 1500);
-  } catch { notificationStore.show("실패", "오류 발생", "error"); } finally { isLoading.value = false; }
+    // 화면 전환 전까지 로딩 상태를 유지하여 추가 입력을 막고, 시간을 1초로 단축
+    setTimeout(() => { 
+      currentModal.value = "login"; 
+      resetForms(); 
+      isLoading.value = false;
+    }, 1000);
+  } catch { 
+    notificationStore.show("실패", "오류 발생", "error"); 
+    isLoading.value = false; 
+  }
 };
 
 const resetForms = () => {
@@ -502,7 +510,7 @@ watch(() => props.isOpen, (newVal) => {
               <p :class="timerSeconds < 60 ? 'text-red-500' : 'text-slate-400'">유효 시간: {{ formatTime }}</p>
             </div>
           </div>
-          <button v-if="isFindPwVerified" type="submit" class="w-full py-4 bg-slate-900 text-white rounded-2xl font-bold text-lg shadow-xl active:scale-[0.98]">임시 비밀번호 발급</button>
+          <button v-if="isFindPwVerified" type="submit" :disabled="isLoading" class="w-full py-4 bg-slate-900 text-white rounded-2xl font-bold text-lg shadow-xl active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed transition-all">임시 비밀번호 발급</button>
           <div class="text-center pt-8 border-t border-slate-50 mt-6"><button type="button" @click="currentModal = 'login'" class="text-blue-600 text-sm font-bold hover:underline transition-colors">로그인으로 돌아가기</button></div>
         </form>
       </div>
