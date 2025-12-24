@@ -8,6 +8,7 @@ import {
   Calendar,
   FolderOpen,
   ArrowRight,
+  Edit,
 } from "lucide-vue-next";
 import { listMyPlans, deleteTravelPlan } from "../../api/planner";
 import ConfirmModal from "@/components/ConfirmModal.vue";
@@ -89,7 +90,12 @@ const fetchMyPlans = async () => {
   }
 };
 
-const goToEditor = (planId: string | number) => {
+const goToDetail = (planId: string | number) => {
+  router.push(`/plans/${planId}`);
+};
+
+const goToEditor = (planId: string | number, event?: Event) => {
+  if (event) event.stopPropagation();
   if (planId === "new") {
     router.push("/planner/create");
   } else {
@@ -199,7 +205,7 @@ onMounted(() => {
         v-for="plan in plans"
         :key="plan.id"
         class="group bg-white rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden border border-slate-200 hover:border-blue-200 flex flex-col cursor-pointer transform-gpu hover:-translate-y-1"
-        @click="goToEditor(plan.id)"
+        @click="goToDetail(plan.id)"
       >
         <!-- 썸네일 -->
         <div
@@ -222,14 +228,26 @@ onMounted(() => {
             </span>
           </div>
 
-          <!-- 삭제 버튼 -->
-          <button
-            @click="handleDeletePlan(plan.id, $event)"
-            class="absolute top-3 right-3 p-2 bg-white/90 backdrop-blur-md hover:bg-red-500 hover:text-white text-slate-400 rounded-full transition-all shadow-sm opacity-0 group-hover:opacity-100"
-            title="삭제"
-          >
-            <Trash2 class="w-4 h-4" />
-          </button>
+          <!-- 액션 버튼 -->
+          <div class="absolute top-3 right-3 flex gap-2 opacity-0 group-hover:opacity-100 transition-all duration-300">
+            <!-- 편집 버튼 -->
+            <button
+              @click="goToEditor(plan.id, $event)"
+              class="p-2 bg-white/90 backdrop-blur-md hover:bg-slate-900 hover:text-white text-slate-400 rounded-full transition-all shadow-sm"
+              title="편집"
+            >
+              <Edit class="w-4 h-4" />
+            </button>
+            
+            <!-- 삭제 버튼 -->
+            <button
+              @click="handleDeletePlan(plan.id, $event)"
+              class="p-2 bg-white/90 backdrop-blur-md hover:bg-red-500 hover:text-white text-slate-400 rounded-full transition-all shadow-sm"
+              title="삭제"
+            >
+              <Trash2 class="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         <!-- 컨텐츠 -->
