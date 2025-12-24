@@ -120,6 +120,24 @@ const isRightPanelOpen = ref(true);
 const isMobile = ref(false);
 const isInitializing = ref(false);
 const members = ref<any[]>([]);
+const activeUsers = ref<any[]>([]);
+const remoteActivities = ref<Record<string, any>>({});
+
+// 나를 제외한 다른 접속자 목록
+const otherActiveUsers = computed(() => {
+  if (!userStore.currentUser) return [];
+  return activeUsers.value.filter(u => u.userId !== userStore.currentUser!.id);
+});
+
+// 접속자 명단이 바뀌면, 나간 사람의 활동 기록은 즉시 삭제
+watch(activeUsers, (newUsers) => {
+  const activeSessionIds = new Set(newUsers.map(u => u.sessionId));
+  Object.keys(remoteActivities.value).forEach(sessionId => {
+    if (!activeSessionIds.has(sessionId)) {
+      delete remoteActivities.value[sessionId];
+    }
+  });
+}, { deep: true });
 
 const plan = ref<TravelPlan>({
   title: "",
@@ -312,7 +330,7 @@ watch(isMobile, (newVal) => {
 watch(
   () => [plan.value.startDate, plan.value.endDate],
   () => {
-    if (isInitializing.value) return;
+    if (isInitializing.value || isSyncing.value) return;
     updateDaysFromDateRange();
   }
 );
@@ -327,6 +345,20 @@ watch(
   },
   { deep: true }
 );
+
+watch(() => plan.value.title, () => {
+  if (!isSyncing.value && !isInitializing.value) {
+    sendActivity("TYPING", "title");
+    setTimeout(() => sendActivity("CLEAR"), 3000);
+  }
+});
+
+watch(() => plan.value.description, () => {
+  if (!isSyncing.value && !isInitializing.value) {
+    sendActivity("TYPING", "description");
+    setTimeout(() => sendActivity("CLEAR"), 3000);
+  }
+});
 
 // --- WebSocket Logic ---
 const connectSocket = () => {
@@ -344,18 +376,36 @@ const connectSocket = () => {
     stompClient.subscribe(`/sub/plan/${planId}`, (message: any) => {
       const receivedData = JSON.parse(message.body);
       if (receivedData.sender !== mySessionId) {
-        isSyncing.value = true;
-        if (receivedData.plan) {
+        // 데이터가 실제로 변경되었는지 간단히 확인 (깊은 비교는 성능 이슈 가능성 있으나 현재 규모에선 OK)
+        if (receivedData.plan && JSON.stringify(receivedData.plan) !== JSON.stringify(plan.value)) {
+          isSyncing.value = true;
           plan.value = JSON.parse(JSON.stringify(receivedData.plan));
           if (receivedData.plan.thumbnailUrl) {
             thumbnailUrl.value = receivedData.plan.thumbnailUrl;
           }
+          setTimeout(() => { isSyncing.value = false; }, 300);
         }
-        setTimeout(() => { isSyncing.value = false; }, 300);
       }
     });
 
-    // 2. 멤버 알림 구독
+    // 2. 접속자 목록 구독
+    stompClient.subscribe(`/sub/plan/${planId}/users`, (message: any) => {
+      activeUsers.value = JSON.parse(message.body);
+    });
+
+    // 3. 활동 상태 구독
+    stompClient.subscribe(`/sub/plan/${planId}/activity`, (message: any) => {
+      const activity = JSON.parse(message.body);
+      if (activity.sender !== mySessionId) {
+        if (activity.type === "CLEAR") {
+          delete remoteActivities.value[activity.sender];
+        } else {
+          remoteActivities.value[activity.sender] = activity;
+        }
+      }
+    });
+
+    // 4. 멤버 알림 구독
     if (userStore.currentUser) {
       stompClient.subscribe(
         `/sub/user/${userStore.currentUser.id}/notifications`,
@@ -366,6 +416,14 @@ const connectSocket = () => {
           }
         }
       );
+
+      // 입장 알림 발송
+      stompClient.send(`/pub/plan/${planId}/join`, {}, JSON.stringify({
+        sessionId: mySessionId,
+        userId: userStore.currentUser.id,
+        nickname: userStore.currentUser.nickname,
+        profileImage: userStore.currentUser.profileImage
+      }));
     }
   }, (error: any) => {
     console.error("[Collaboration] WebSocket error:", error);
@@ -374,8 +432,9 @@ const connectSocket = () => {
 };
 
 const disconnectSocket = () => {
-  if (stompClient) {
+  if (stompClient && stompClient.connected) {
     console.log("[Collaboration] Disconnecting WebSocket...");
+    stompClient.send(`/pub/plan/${planId}/leave`, {}, {});
     stompClient.disconnect();
   }
 };
@@ -399,6 +458,25 @@ const sendSocketMessage = () => {
       console.error("[Collaboration] Send failed:", err);
     }
   }, 200);
+};
+
+const sendActivity = (type: string, targetId?: string) => {
+  if (isNew || !stompClient?.connected || isSyncing.value || isInitializing.value) return;
+  
+  stompClient.send(
+    `/pub/plan/${planId}/activity`,
+    {},
+    JSON.stringify({
+      sender: mySessionId,
+      nickname: userStore.currentUser?.nickname,
+      type,
+      targetId,
+    })
+  );
+};
+
+const getRemoteEditors = (targetId: string) => {
+  return Object.values(remoteActivities.value).filter(a => a.targetId === targetId);
 };
 
 // --- Scroll Helpers ---
@@ -450,6 +528,7 @@ const addDay = () => {
       places: [],
       isCollapsed: false,
     });
+    plan.value.endDate = getToday();
     return;
   }
   const lastDay = plan.value.days[plan.value.days.length - 1];
@@ -464,6 +543,9 @@ const addDay = () => {
     places: [],
     isCollapsed: false,
   });
+  
+  // 종료일 업데이트
+  plan.value.endDate = nextDate;
 };
 
 const deleteDay = (index: number) => {
@@ -476,6 +558,12 @@ const deleteDay = (index: number) => {
       () => {
         plan.value.days.splice(index, 1);
         recalculateDates();
+        
+        // 종료일 재계산
+        if (plan.value.days.length > 0) {
+          plan.value.endDate = plan.value.days[plan.value.days.length - 1].date;
+        }
+        
         notificationStore.show("성공", "일정이 삭제되었습니다.", "success");
       }
     );
@@ -582,6 +670,7 @@ const handleDayReorder = () => {
     }
   }
   capturedFocusedDay = null;
+  sendActivity("CLEAR");
 };
 
 let capturedFocusedDay: any = null;
@@ -589,8 +678,10 @@ const handleDragStart = () => {
   drag.value = true;
   if (currentFocusIndex.value !== null) {
     capturedFocusedDay = plan.value.days[currentFocusIndex.value];
+    sendActivity("DRAG", `day-${currentFocusIndex.value}`);
   } else {
     capturedFocusedDay = null;
+    sendActivity("DRAG", "days");
   }
 };
 
@@ -598,9 +689,11 @@ const toggleFocus = (dayIndex: number) => {
   if (expandedDayIndex.value === dayIndex) {
     currentFocusIndex.value = null;
     expandedDayIndex.value = null;
+    sendActivity("CLEAR");
   } else {
     currentFocusIndex.value = dayIndex;
     expandedDayIndex.value = dayIndex;
+    sendActivity("EDIT", `day-${dayIndex}`);
   }
 };
 
@@ -625,6 +718,7 @@ const openEditModal = (place: Place, dayIdx: number, placeIdx: number) => {
   editingPlaceIndex.value = placeIdx;
   targetPlaceForModal.value = { ...place };
   isDetailModalOpen.value = true;
+  sendActivity("EDIT", `place-${place.id}`);
 };
 
 const handleModalSave = (enrichedPlace: any) => {
@@ -668,6 +762,7 @@ const handleModalSave = (enrichedPlace: any) => {
   isEditingMode.value = false;
   editingDayIndex.value = -1;
   editingPlaceIndex.value = -1;
+  sendActivity("CLEAR");
 };
 
 const deletePlace = (dayIndex: number, placeId: string) => {
@@ -832,6 +927,22 @@ const handleQuickAdd = (item: any) => {
               placeholder="여행의 제목을 지어주세요"
               class="flex-1 text-2xl md:text-3xl font-black bg-transparent border-none p-0 focus:ring-0 placeholder:font-medium placeholder-slate-300 text-slate-900 min-w-0"
             />
+            
+            <!-- 접속 중인 사용자 (나를 제외한 다른 사람만 표시) -->
+            <div v-if="otherActiveUsers.length > 0" class="flex -space-x-2 mr-2">
+              <template v-for="u in otherActiveUsers" :key="u.sessionId">
+                <div 
+                  class="w-8 h-8 rounded-full border-2 border-white overflow-hidden bg-slate-200 group relative"
+                  :title="u.nickname"
+                >
+                  <img :src="u.profileImage || '/images/no-image-placeholder.png'" class="w-full h-full object-cover" />
+                  <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                    <span class="text-[8px] text-white font-bold">{{ u.nickname }}</span>
+                  </div>
+                </div>
+              </template>
+            </div>
+
             <button
               @click="handleManageButtonClick"
               :disabled="isNew"
@@ -874,10 +985,26 @@ const handleQuickAdd = (item: any) => {
         >
           <template #item="{ element: dayPlan, index: dayIndex }">
             <div
-              class="bg-white rounded-xl border border-gray-100 shadow-sm p-4 cursor-pointer hover:shadow-md transition-all"
-              :class="{ 'ring-2 ring-blue-500 border-transparent': expandedDayIndex === dayIndex }"
+              class="bg-white rounded-xl border border-gray-100 shadow-sm p-4 cursor-pointer hover:shadow-md transition-all relative"
+              :class="{ 
+                'ring-2 ring-blue-500 border-transparent': expandedDayIndex === dayIndex,
+                'border-orange-300 shadow-orange-50': getRemoteEditors(`day-${dayIndex}`).length > 0 
+              }"
               @click="toggleFocus(dayIndex)"
             >
+              <!-- Remote Editors for Day -->
+              <div v-if="getRemoteEditors(`day-${dayIndex}`).length > 0" class="absolute -top-2 -right-2 flex -space-x-1 z-10">
+                <div 
+                  v-for="e in getRemoteEditors(`day-${dayIndex}`)" 
+                  :key="e.sender"
+                  class="w-6 h-6 rounded-full border-2 border-white overflow-hidden bg-orange-500 shadow-md"
+                  :title="`${e.nickname}님이 보고 있음`"
+                >
+                  <img v-if="e.profileImage" :src="e.profileImage" class="w-full h-full object-cover" />
+                  <div v-else class="w-full h-full flex items-center justify-center text-[10px] text-white font-bold">{{ e.nickname?.charAt(0) }}</div>
+                </div>
+              </div>
+
               <div class="flex items-center justify-between mb-4 pb-2 border-b border-gray-50 day-handle cursor-grab active:cursor-grabbing">
                 <div class="flex items-center gap-3">
                   <span
@@ -895,7 +1022,15 @@ const handleQuickAdd = (item: any) => {
               <div v-show="expandedDayIndex === null || expandedDayIndex === dayIndex">
                 <VueDraggable v-model="dayPlan.places" group="places" item-key="id" class="space-y-3" ghost-class="ghost" drag-class="drag-item">
                   <template #item="{ element: place, index: placeIdx }">
-                    <PlaceBlock :place="place" :index="placeIdx" @delete="() => deletePlace(dayIndex, place.id)" @edit="openEditModal(place, dayIndex, placeIdx)" class="mb-3 cursor-pointer" @click.stop="openEditModal(place, dayIndex, placeIdx)" />
+                    <PlaceBlock 
+                      :place="place" 
+                      :index="placeIdx" 
+                      :editors="getRemoteEditors(`place-${place.id}`)"
+                      @delete="() => deletePlace(dayIndex, place.id)" 
+                      @edit="openEditModal(place, dayIndex, placeIdx)" 
+                      class="mb-3 cursor-pointer" 
+                      @click.stop="openEditModal(place, dayIndex, placeIdx)" 
+                    />
                   </template>
                 </VueDraggable>
                 <div v-if="dayPlan.places.length === 0" class="text-center py-4 text-gray-400 text-xs border border-dashed border-gray-200 rounded-lg">장소를 추가해보세요</div>
