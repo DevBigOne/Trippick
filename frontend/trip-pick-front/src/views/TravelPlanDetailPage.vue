@@ -180,6 +180,13 @@ const handleFork = async () => {
 
 const handleBack = () => { router.push("/community"); };
 
+const goToCommunityWithTag = (tag: string) => {
+  router.push({
+    path: "/community",
+    query: { tag: tag }
+  });
+};
+
 const getPlaceType = (id: number) => {
   const types: Record<number, string> = { 12: "attraction", 14: "culture", 15: "festival", 25: "course", 28: "sports", 32: "accommodation", 38: "shopping", 39: "restaurant" };
   return types[id] || "other";
@@ -240,9 +247,6 @@ const categoryBudgets = computed(() => {
             <div class="flex-1">
               <h3 class="text-2xl font-black text-slate-900 mb-6">여행 소개</h3>
               <p class="text-lg text-slate-600 font-medium leading-relaxed break-keep whitespace-pre-wrap">{{ plan.description || '이 여행에 대한 설명이 없습니다.' }}</p>
-              <div class="flex flex-wrap gap-2 mt-8">
-                <span v-for="tag in plan.tags" :key="tag" class="bg-slate-50 text-slate-500 text-xs font-black px-4 py-2 rounded-xl border border-slate-100 shadow-sm">#{{ tag }}</span>
-              </div>
             </div>
 
             <!-- Right: Travel Summary Card -->
@@ -279,14 +283,25 @@ const categoryBudgets = computed(() => {
             </div>
           </div>
           
-          <div class="flex flex-wrap items-center justify-between gap-6 pt-10 border-t border-slate-50">
+          <div v-if="plan.tags && plan.tags.length > 0" class="flex flex-wrap gap-2 mt-10">
+            <button 
+              v-for="tag in plan.tags" 
+              :key="tag" 
+              @click="goToCommunityWithTag(tag)"
+              class="bg-slate-50 text-slate-500 text-xs font-black px-4 py-2 rounded-xl border border-slate-100 shadow-sm hover:bg-blue-50 hover:text-blue-600 hover:border-blue-100 transition-all active:scale-95"
+            >
+              #{{ tag }}
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-6 pt-6 border-t border-slate-50">
             <div class="flex items-center gap-8 text-sm font-black text-slate-400 uppercase tracking-widest">
               <div class="flex items-center gap-2"><Eye class="w-5 h-5" /> {{ plan.stats.views.toLocaleString() }}</div>
               <div class="flex items-center gap-2"><GitFork class="w-5 h-5" /> {{ plan.stats.forks }}</div>
               <div class="flex items-center gap-2" :class="{'text-red-500': isLiked}"><Heart class="w-5 h-5" :class="{'fill-current': isLiked}" /> {{ likeCount }}</div>
             </div>
             <div class="flex gap-3">
-              <button @click="handleFork" class="px-8 py-4 bg-slate-900 text-white rounded-2xl font-black text-sm shadow-xl hover:bg-slate-800 transition-all gap-2 flex items-center uppercase tracking-widest"><GitFork class="w-5 h-5" /> Fork This Plan</button>
+              <button @click="scrollToComments" class="p-4 rounded-2xl bg-white border border-slate-100 text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-all shadow-sm" title="댓글 보기"><MessageCircle class="w-6 h-6" /></button>
               <button @click="handleLike" class="p-4 rounded-2xl border transition-all" :class="isLiked ? 'bg-red-50 border-red-100 text-red-500' : 'bg-white border-slate-100 text-slate-400 hover:bg-slate-50'"><Heart class="w-6 h-6" :class="{'fill-current': isLiked}" /></button>
               <button @click="isReportModalOpen = true" class="p-4 rounded-2xl bg-white border border-slate-100 text-slate-300 hover:text-red-500 hover:bg-red-50 transition-all shadow-sm" title="부적절한 게시글 신고"><Siren class="w-6 h-6" /></button>
             </div>
@@ -297,7 +312,7 @@ const categoryBudgets = computed(() => {
       <!-- 본문 컨텐츠 (탭) -->
       <div class="space-y-10">
         <div class="flex bg-white p-1.5 rounded-2xl shadow-sm border border-slate-100 ring-1 ring-black/5">
-          <button v-for="tab in [{id:'places', label:'일정 목록'}, {id:'map', label:'전체 지도'}, {id:'budget', label:'예산 분석'}]" :key="tab.id" @click="activeTab = tab.id" :class="['flex-1 py-3 rounded-xl text-sm font-black transition-all', activeTab === tab.id ? 'bg-slate-900 text-white shadow-lg' : 'text-slate-500 hover:bg-slate-50']">{{ tab.label }}</button>
+          <button v-for="tab in [{id:'places', label:'일정 목록'}, {id:'map', label:'전체 지도'}, {id:'budget', label:'예산'}]" :key="tab.id" @click="activeTab = tab.id" :class="['flex-1 py-3 rounded-xl text-sm font-black transition-all', activeTab === tab.id ? 'bg-slate-900 text-white shadow-lg' : 'text-slate-500 hover:bg-slate-50']">{{ tab.label }}</button>
         </div>
 
         <!-- 일정 목록 -->
@@ -327,8 +342,8 @@ const categoryBudgets = computed(() => {
 
         <!-- 예산 탭 -->
         <div v-if="activeTab === 'budget'" class="bg-white rounded-[2.5rem] shadow-sm border border-slate-100 p-10 animate-in fade-in duration-500">
-          <h2 class="text-3xl font-black text-slate-900 mb-2 tracking-tighter">여행 예산 분석</h2>
-          <p class="text-slate-400 font-bold mb-8 uppercase tracking-[0.2em] text-[10px]">Estimated Budget Analysis</p>
+          <h2 class="text-3xl font-black text-slate-900 mb-2 tracking-tighter">예산</h2>
+          <p class="text-slate-400 font-bold mb-8 uppercase tracking-[0.2em] text-[10px]">예상 경비</p>
           <div class="text-6xl font-black text-blue-600 mb-12 tracking-tighter">₩{{ totalBudget.toLocaleString() }}</div>
           <div class="space-y-8">
             <div v-for="cat in categoryBudgets" :key="cat.type" class="space-y-3">
@@ -348,6 +363,19 @@ const categoryBudgets = computed(() => {
     <!-- 공용 컴포넌트들 -->
     <ReportModal :isOpen="isReportModalOpen" targetType="PLAN" :targetId="planId" @close="isReportModalOpen = false" />
     <ConfirmModal :isOpen="confirmState.isOpen" :title="confirmState.title" :message="confirmState.message" :type="confirmState.type" @close="confirmState.isOpen = false" @confirm="handleConfirmAction" />
+
+    <!-- 플로팅 Fork 버튼 -->
+    <div class="fixed bottom-10 right-10 z-[60] animate-in fade-in slide-in-from-bottom-10 duration-500">
+      <button 
+        @click="handleFork" 
+        class="flex items-center gap-3 px-8 py-5 bg-slate-900 text-white rounded-[2rem] font-black text-lg shadow-[0_20px_50px_rgba(0,0,0,0.3)] hover:bg-slate-800 hover:-translate-y-1 active:scale-95 transition-all duration-300 group"
+      >
+        <div class="bg-white/20 p-2 rounded-xl group-hover:rotate-12 transition-transform">
+          <GitFork class="w-6 h-6" />
+        </div>
+        <span class="tracking-tighter">계획 가져오기</span>
+      </button>
+    </div>
   </div>
 </template>
 
