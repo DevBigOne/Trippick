@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { useHotPlacesRanking } from "../../composables/useHotPlaces";
-import { MapPin, ArrowRight } from "lucide-vue-next";
+import { MapPin, ArrowRight, Star } from "lucide-vue-next";
 
-// 상위 8개 장소 조회
-const { ranking, isLoading } = useHotPlacesRanking(8);
+// 상위 10개 장소 조회 (리스트용으로 넉넉히)
+const { ranking, isLoading } = useHotPlacesRanking(10);
 
-// 이벤트 정의
+// 이벤트 및 프롭스 정의
 const emit = defineEmits<{
   (e: 'place-click', place: any): void;
 }>();
 
 const props = defineProps<{
   selectedPlaceId?: number | null;
+  layout?: 'grid' | 'list'; // 추가: 그리드형 또는 리스트형 선택
 }>();
 
 const handlePlaceClick = (place: any) => {
@@ -25,7 +26,62 @@ const handleImageError = (e: Event) => {
 </script>
 
 <template>
-  <div class="py-16 bg-white">
+  <!-- 1. 리스트 레이아웃 (지도 사이드바용) -->
+  <div v-if="layout === 'list'" class="w-full">
+    <div v-if="isLoading" class="space-y-4">
+      <div v-for="i in 5" :key="i" class="h-24 bg-white rounded-2xl animate-pulse border border-slate-100"></div>
+    </div>
+    <div v-else class="space-y-3">
+      <div
+        v-for="(place, index) in ranking"
+        :key="place.attractionId"
+        @click="handlePlaceClick(place)"
+        class="group flex items-center gap-4 p-3 bg-white rounded-2xl border border-slate-100 cursor-pointer transition-all duration-300 hover:shadow-lg hover:border-blue-200 relative overflow-hidden"
+        :class="{ 'ring-2 ring-blue-500 border-transparent shadow-xl bg-blue-50/30': selectedPlaceId === place.attractionId }"
+      >
+        <!-- 순위 번호 (지도 마커와 색상 일치: 금, 은, 동) -->
+        <div 
+          class="w-10 h-10 shrink-0 flex items-center justify-center rounded-xl font-black text-base shadow-sm border-2 border-white"
+          :class="{
+            'bg-amber-400 text-amber-950 shadow-amber-100': index === 0,
+            'bg-slate-300 text-slate-900 shadow-slate-100': index === 1,
+            'bg-orange-500 text-white shadow-orange-100': index === 2,
+            'bg-slate-100 text-slate-400': index > 2
+          }"
+        >
+          {{ index + 1 }}
+        </div>
+
+        <!-- 이미지 -->
+        <div class="w-16 h-16 rounded-xl overflow-hidden shrink-0 bg-slate-100 border border-slate-50">
+          <img
+            :src="place.firstImage || 'https://images.unsplash.com/photo-1549141044-8da78d067b45?q=80&w=1000&auto=format&fit=crop'"
+            class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+            @error="handleImageError"
+          />
+        </div>
+
+        <!-- 정보 -->
+        <div class="flex-1 min-w-0">
+          <h4 class="text-sm font-bold text-slate-900 truncate mb-1 group-hover:text-blue-600 transition-colors">
+            {{ place.title }}
+          </h4>
+          <div class="flex items-center gap-1 text-[11px] text-slate-400 font-medium">
+            <MapPin class="w-3 h-3" />
+            <span class="truncate">{{ place.addr1 }}</span>
+          </div>
+        </div>
+
+        <!-- 상세 아이콘 (옵션) -->
+        <div class="mr-2 opacity-0 group-hover:opacity-100 transition-opacity">
+          <ArrowRight class="w-4 h-4 text-blue-500" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. 기본 그리드 레이아웃 (기존 스타일 유지) -->
+  <div v-else class="py-16 bg-white">
     <div class="container mx-auto px-4">
       <!-- 섹션 헤더 -->
       <div class="text-center mb-16">
@@ -98,6 +154,6 @@ const handleImageError = (e: Event) => {
         </router-link>
       </div>
 
-    </div>
-  </div>
-</template>
+        </div>
+      </div>
+    </template>

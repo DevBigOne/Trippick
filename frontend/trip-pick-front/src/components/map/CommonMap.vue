@@ -276,10 +276,10 @@ const createSearchMarkerContent = (place: any, position: any) => {
     const pin = document.createElement("div");
     pin.className = "relative w-8 h-8 rounded-full flex items-center justify-center font-black text-white text-xs z-20 border-2 border-white shadow-lg transition-transform group-hover:scale-110";
     
-    // 순위별 밝은 색상
-    if (rank === 1) pin.className += " bg-yellow-400 text-yellow-900";
-    else if (rank === 2) pin.className += " bg-sky-400";
-    else if (rank === 3) pin.className += " bg-rose-400";
+    // 순위별 금, 은, 동 색상
+    if (rank === 1) pin.className += " bg-amber-400 text-amber-950";
+    else if (rank === 2) pin.className += " bg-slate-300 text-slate-900";
+    else if (rank === 3) pin.className += " bg-orange-500 text-white";
     
     pin.innerText = String(rank);
     container.appendChild(pin);
@@ -287,9 +287,9 @@ const createSearchMarkerContent = (place: any, position: any) => {
     // 뾰족한 꼬리
     const tail = document.createElement("div");
     tail.className = "absolute -bottom-1 w-2.5 h-2.5 rotate-45 z-10 shadow-sm border-r border-b border-white/30";
-    if (rank === 1) tail.className += " bg-yellow-400";
-    else if (rank === 2) tail.className += " bg-sky-400";
-    else tail.className += " bg-rose-400";
+    if (rank === 1) tail.className += " bg-amber-400";
+    else if (rank === 2) tail.className += " bg-slate-300";
+    else tail.className += " bg-orange-500";
     container.appendChild(tail);
   } else {
     // 나머지: 선명하고 세련된 인디고 핀 (지도와 확실히 대비됨)

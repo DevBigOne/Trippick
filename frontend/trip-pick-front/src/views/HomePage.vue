@@ -3,19 +3,19 @@ import HeroSection from "../components/home/HeroSection.vue";
 import StatsBanner from "../components/home/StatsBanner.vue";
 import PlanCarousel from "../components/home/PlanCarousel.vue";
 import PlaceGrid from "../components/home/PlaceGrid.vue";
-import CommonMap from "../components/map/CommonMap.vue"; // Map Re-integration
+import CommonMap from "../components/map/CommonMap.vue";
 import { useHotPlacesRanking } from "../composables/useHotPlaces";
-import { getTravelPlanDetail } from "../api/planner"; // Import for fetching plan details
-import { computed, ref, nextTick } from "vue";
-import { MapPin } from "lucide-vue-next";
+import { getTravelPlanDetail } from "../api/planner";
+import { computed, ref, nextTick, onMounted, onUnmounted } from "vue";
+import { MapPin, ArrowUp } from "lucide-vue-next";
 
 // 핫플레이스(지도용) 가져오기
-const { ranking: hotPlaces, isLoading } = useHotPlacesRanking(20); // 지도 밀집도를 위해 상위 20개 조회
+const { ranking: hotPlaces, isLoading } = useHotPlacesRanking(20);
 
 const mapAttractions = computed(() => {
   return hotPlaces.value.map((place, index) => ({
     ...place,
-    id: place.attractionId, // CommonMap은 'id'를 기대함
+    id: place.attractionId,
     contentId: place.attractionId,
     latitude: place.latitude,
     longitude: place.longitude,
@@ -23,14 +23,14 @@ const mapAttractions = computed(() => {
     contentTypeId: place.contentTypeId,
     firstImage: place.firstImage,
     addr1: place.addr1,
-    rank: index + 1, // 순위 정보 추가 (1부터 시작)
+    rank: index + 1,
   }));
 });
 
 // 지도 포커싱 로직
-const mapRef = ref<any>(null); // CommonMap 자식 컴포넌트 Ref
-const mapSectionRef = ref<HTMLElement | null>(null); // 지도 섹션 DOM Ref
-const selectedPlanPlaces = ref<any[]>([]); // 선택된 계획의 경로(Place) 목록
+const mapRef = ref<any>(null);
+const mapSectionRef = ref<HTMLElement | null>(null);
+const selectedPlanPlaces = ref<any[]>([]);
 
 // 포커스 상태 관리
 const focusedId = ref<number | string | null>(null);
@@ -42,9 +42,8 @@ const scrollToMap = () => {
   }
 };
 
-// "핫플레이스" 클릭 핸들러 (Toggle Logic)
+// "핫플레이스" 클릭 핸들러
 const handleFocusPlace = async (place: any) => {
-  // 이미 선택된 장소를 다시 클릭하면 선택 해제
   if (focusedType.value === 'place' && focusedId.value === place.attractionId) {
     handleMapClick();
     return;
@@ -54,19 +53,16 @@ const handleFocusPlace = async (place: any) => {
   focusedId.value = place.attractionId;
 
   scrollToMap();
-  // 이전 계획 경로가 있다면 제거하여 혼란 방지
   selectedPlanPlaces.value = [];
 
-  // 지도 위 마커 선택
   await nextTick();
   if (mapRef.value) {
     mapRef.value.selectMarker(place.attractionId);
   }
 };
 
-// "지금 뜨는 여행 계획" 클릭 핸들러 (Toggle Logic)
+// "지금 뜨는 여행 계획" 클릭 핸들러
 const handlePlanFocus = async (plan: any) => {
-  // 이미 선택된 계획을 다시 클릭하면 선택 해제
   if (focusedType.value === 'plan' && focusedId.value === plan.id) {
     handleMapClick();
     return;
@@ -75,26 +71,21 @@ const handlePlanFocus = async (plan: any) => {
   focusedType.value = 'plan';
   focusedId.value = plan.id;
 
-  // 지도로 스크롤
   scrollToMap();
 
   try {
-    // 전체 계획 상세 정보(좌표/장소 포함) 조회
-    // plan.id를 사용한다고 가정
     const response = await getTravelPlanDetail(String(plan.id));
-    const fullPlan = response.data; // Axios 응답 래퍼
+    const fullPlan = response.data;
 
     if (fullPlan && fullPlan.days) {
-      // CommonMap을 위해 days에서 장소들을 평탄화(Flatten)
       const placesList: any[] = [];
       fullPlan.days.forEach((day: any) => {
         if (day.places) {
           day.places.forEach((p: any, idx: number) => {
             placesList.push({
               ...p,
-              dayIndex: day.dayNumber - 1, // CommonMap은 0-based index 색상 사용
+              dayIndex: day.dayNumber - 1,
               orderIndex: idx,
-              // 좌표가 숫자인지 확인
               latitude: Number(p.latitude),
               longitude: Number(p.longitude),
             });
@@ -102,27 +93,40 @@ const handlePlanFocus = async (plan: any) => {
         }
       });
       selectedPlanPlaces.value = placesList;
-
-      // 계획 선택 시, 지도 줌 레벨 조정은 CommonMap이 places prop 변경을 감지하여
-      // 자동으로 bounds를 맞추도록 되어 있으면 좋지만, 현재 로직을 확인해야 함.
-      // CommonMap.vue의 updatePlanMarkers에서 bounds를 맞추는 로직이 있음 (line 207).
-      // 따라서 별도의 줌 컨트롤 호출은 필요 없음.
     }
   } catch (err) {
     console.error("Failed to load plan details for map", err);
   }
 };
 
-// 지도 클릭(배경) 핸들러 -> 줌 초기화 및 선택 해제
+// 지도 클릭(배경) 핸들러
 const handleMapClick = () => {
   focusedId.value = null;
   focusedType.value = null;
-  selectedPlanPlaces.value = []; // 계획 경로 제거
+  selectedPlanPlaces.value = [];
 
   if (mapRef.value) {
     mapRef.value.resetView();
   }
 };
+
+// Scroll to Top Logic
+const showScrollTop = ref(false);
+const checkScroll = () => {
+  showScrollTop.value = window.scrollY > 500;
+};
+
+const scrollToTop = () => {
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
+onMounted(() => {
+  window.addEventListener("scroll", checkScroll);
+});
+
+onUnmounted(() => {
+  window.removeEventListener("scroll", checkScroll);
+});
 </script>
 
 <template>
@@ -143,50 +147,61 @@ const handleMapClick = () => {
       />
     </div>
 
-    <!-- Map Section -->
-    <section ref="mapSectionRef" class="py-24 bg-white" @click.stop>
-      <div class="container mx-auto px-4">
-        <div class="text-center mb-16 fade-in-up">
+    <!-- Hot Places Split View (Map + List) -->
+    <section class="py-24 bg-white overflow-hidden">
+      <div class="max-w-[1600px] mx-auto px-4">
+        <div class="mb-16 text-center lg:text-left px-4">
           <span class="inline-block py-1 px-3 rounded-full bg-blue-50 text-blue-600 text-[10px] font-bold tracking-[0.2em] uppercase mb-4">
-            Discovery
+            Hot Spots
           </span>
-          <h2 class="text-4xl md:text-5xl font-black text-slate-900 mb-4 tracking-tighter flex items-center justify-center gap-3">
-            <MapPin class="w-10 h-10 text-blue-600" />
-            지도에서 핫플 찾기
+          <h2 class="text-4xl md:text-5xl font-black text-slate-900 mb-4 tracking-tighter">
+            인기 급상승 핫플레이스
           </h2>
-          <p class="text-lg text-slate-500 font-medium max-w-2xl mx-auto break-keep leading-relaxed">
-            지도로 보면 더 설레는 인기 여행지들, <br class="hidden md:block" /> 
-            전 세계 여행자들이 주목하는 지금 가장 핫한 장소들을 확인해보세요.
+          <p class="text-lg text-slate-500 font-medium max-w-2xl break-keep leading-relaxed">
+            지금 가장 핫한 장소들을 지도에서 한눈에 확인하고, <br class="hidden md:block" /> 
+            실시간 랭킹을 탐색해보세요.
           </p>
         </div>
 
-        <div class="w-full h-[600px] rounded-2xl overflow-hidden shadow-lg border border-gray-200 relative">
-          <!-- Loading State for Map -->
-          <div v-if="isLoading && mapAttractions.length === 0" class="absolute inset-0 bg-gray-100 animate-pulse flex items-center justify-center text-gray-400">
-            지도를 불러오는 중입니다...
+        <div class="flex flex-col lg:flex-row bg-white rounded-[2.5rem] shadow-2xl border border-slate-100 overflow-hidden h-[850px]">
+          <!-- Left: Ranking List (Scrollable) -->
+          <div class="w-full lg:w-[400px] xl:w-[450px] flex flex-col border-r border-slate-100 bg-slate-50/30">
+            <div class="p-8 border-b border-slate-100 bg-white">
+              <h3 class="text-2xl font-black text-slate-900 tracking-tighter">실시간 랭킹</h3>
+            </div>
+            <div class="flex-1 overflow-y-auto scrollbar-hide p-4 space-y-3">
+              <PlaceGrid 
+                layout="list"
+                @place-click="handleFocusPlace"
+                :selected-place-id="focusedType === 'place' ? (focusedId as number) : null"
+              />
+            </div>
           </div>
 
-          <CommonMap
-            v-else
-            ref="mapRef"
-            :attractions="focusedType === 'plan' ? [] : mapAttractions"
-            :places="selectedPlanPlaces"
-          />
+          <!-- Right: Map -->
+          <div ref="mapSectionRef" class="flex-1 relative bg-slate-100" @click.stop>
+            <div v-if="isLoading && mapAttractions.length === 0" class="absolute inset-0 bg-slate-50/50 backdrop-blur-sm z-10 flex items-center justify-center">
+              <div class="flex flex-col items-center">
+                <div class="w-12 h-12 border-4 border-blue-100 border-t-blue-600 rounded-full animate-spin"></div>
+                <p class="mt-4 text-slate-400 font-bold text-sm uppercase tracking-widest">Loading Map...</p>
+              </div>
+            </div>
+
+            <CommonMap
+              ref="mapRef"
+              :attractions="focusedType === 'plan' ? [] : mapAttractions"
+              :places="selectedPlanPlaces"
+              class="w-full h-full"
+            />
+          </div>
         </div>
       </div>
     </section>
-
-    <!-- 4. Hot Places (Discovery) -->
-    <PlaceGrid
-      @place-click="handleFocusPlace"
-      :selected-place-id="focusedType === 'place' ? (focusedId as number) : null"
-    />
 
     <!-- 5. Bottom CTA (Conversion) -->
     <section class="py-20 bg-gray-50">
       <div class="container mx-auto px-4">
         <div class="relative bg-slate-900 rounded-[2rem] p-12 md:p-20 overflow-hidden shadow-2xl">
-          <!-- Background decorative elements -->
           <div class="absolute top-0 right-0 w-64 h-64 bg-blue-600/20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
           <div class="absolute bottom-0 left-0 w-64 h-64 bg-purple-600/20 rounded-full blur-3xl translate-y-1/2 -translate-x-1/2"></div>
 
@@ -208,5 +223,24 @@ const handleMapClick = () => {
         </div>
       </div>
     </section>
+
+    <!-- Scroll to Top Button -->
+    <transition
+      enter-active-class="transition duration-300 ease-out"
+      enter-from-class="translate-y-10 opacity-0"
+      enter-to-class="translate-y-0 opacity-100"
+      leave-active-class="transition duration-200 ease-in"
+      leave-from-class="translate-y-0 opacity-100"
+      leave-to-class="translate-y-10 opacity-0"
+    >
+      <button
+        v-if="showScrollTop"
+        @click="scrollToTop"
+        class="fixed bottom-8 right-8 z-50 w-14 h-14 bg-white border border-slate-100 rounded-full shadow-2xl flex items-center justify-center text-slate-900 hover:bg-slate-900 hover:text-white hover:-translate-y-1 transition-all duration-300 group"
+        title="맨 위로"
+      >
+        <ArrowUp class="w-6 h-6 group-hover:animate-bounce" />
+      </button>
+    </transition>
   </div>
 </template>

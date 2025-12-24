@@ -120,7 +120,7 @@ const goToPlanner = () => {
     <div class="relative z-10 container mx-auto px-4 text-center text-white">
       <div class="mb-8 fade-in-up">
         <span class="inline-block py-1 px-3 rounded-full bg-white/10 backdrop-blur-sm border border-white/20 text-xs md:text-sm font-bold tracking-widest uppercase mb-6 text-blue-200">
-          Premium Travel Planner
+          Smart Travel Planner
         </span>
         <h1 class="text-5xl md:text-8xl font-black tracking-tighter mb-6 leading-tight drop-shadow-2xl">
           당신의 여행을 <br class="md:hidden" />
