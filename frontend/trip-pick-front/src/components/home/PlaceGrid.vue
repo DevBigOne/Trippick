@@ -23,6 +23,20 @@ const handleImageError = (e: Event) => {
   const target = e.target as HTMLImageElement;
   target.src = 'https://images.unsplash.com/photo-1549141044-8da78d067b45?q=80&w=1000&auto=format&fit=crop';
 };
+
+const getEmoji = (contentTypeId: number) => {
+  const emojis: Record<number, string> = {
+    12: '🏰', // 관광지
+    14: '🎨', // 문화시설
+    15: '🎉', // 축제
+    25: '🗺️', // 여행코스
+    28: '🛹', // 레포츠
+    32: '🏨', // 숙박
+    38: '🛍️', // 쇼핑
+    39: '🍽️', // 음식점
+  };
+  return emojis[contentTypeId] || '📍';
+};
 </script>
 
 <template>
@@ -63,18 +77,24 @@ const handleImageError = (e: Event) => {
 
         <!-- 정보 -->
         <div class="flex-1 min-w-0">
-          <h4 class="text-sm font-bold text-slate-900 truncate mb-1 group-hover:text-blue-600 transition-colors">
-            {{ place.title }}
-          </h4>
-          <div class="flex items-center gap-1 text-[11px] text-slate-400 font-medium">
-            <MapPin class="w-3 h-3" />
+          <div class="flex items-center gap-2 mb-1">
+            <h4 class="text-lg font-black text-slate-900 truncate group-hover:text-blue-600 transition-colors tracking-tight">
+              {{ place.title }}
+            </h4>
+          </div>
+          <div class="flex items-center gap-1.5 text-sm text-slate-400 font-bold">
+            <div class="flex items-center justify-center w-5 h-5 bg-slate-100 rounded-md">
+              <MapPin class="w-3 h-3 text-slate-500" />
+            </div>
             <span class="truncate">{{ place.addr1 }}</span>
           </div>
         </div>
 
         <!-- 상세 아이콘 (옵션) -->
-        <div class="mr-2 opacity-0 group-hover:opacity-100 transition-opacity">
-          <ArrowRight class="w-4 h-4 text-blue-500" />
+        <div class="mr-2 transform translate-x-2 opacity-0 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300">
+          <div class="w-10 h-10 bg-blue-50 rounded-full flex items-center justify-center">
+            <ArrowRight class="w-5 h-5 text-blue-600" />
+          </div>
         </div>
       </div>
     </div>

@@ -150,24 +150,23 @@ onUnmounted(() => {
     <!-- Hot Places Split View (Map + List) -->
     <section class="py-24 bg-white overflow-hidden">
       <div class="max-w-[1600px] mx-auto px-4">
-        <div class="mb-16 text-center lg:text-left px-4">
-          <span class="inline-block py-1 px-3 rounded-full bg-blue-50 text-blue-600 text-[10px] font-bold tracking-[0.2em] uppercase mb-4">
+        <div class="mb-16 text-center lg:text-left px-4 no-select">
+          <span class="inline-block py-1 px-3 rounded-full bg-rose-50 text-rose-600 text-[10px] font-bold tracking-[0.2em] uppercase mb-4">
             Hot Spots
           </span>
           <h2 class="text-4xl md:text-5xl font-black text-slate-900 mb-4 tracking-tighter">
             인기 급상승 핫플레이스
           </h2>
           <p class="text-lg text-slate-500 font-medium max-w-2xl break-keep leading-relaxed">
-            지금 가장 핫한 장소들을 지도에서 한눈에 확인하고, <br class="hidden md:block" /> 
-            실시간 랭킹을 탐색해보세요.
+            지금 가장 핫한 장소들을 지도에서 한눈에 확인하고, 실시간 랭킹을 탐색해보세요.
           </p>
         </div>
 
         <div class="flex flex-col lg:flex-row bg-white rounded-[2.5rem] shadow-2xl border border-slate-100 overflow-hidden h-[850px]">
           <!-- Left: Ranking List (Scrollable) -->
           <div class="w-full lg:w-[400px] xl:w-[450px] flex flex-col border-r border-slate-100 bg-slate-50/30">
-            <div class="p-8 border-b border-slate-100 bg-white">
-              <h3 class="text-2xl font-black text-slate-900 tracking-tighter">실시간 랭킹</h3>
+            <div class="p-8 border-b border-slate-100 bg-white text-center">
+              <h3 class="text-3xl font-black text-slate-900 tracking-tighter">실시간 랭킹</h3>
             </div>
             <div class="flex-1 overflow-y-auto scrollbar-hide p-4 space-y-3">
               <PlaceGrid 
@@ -205,16 +204,20 @@ onUnmounted(() => {
           <div class="absolute top-0 right-0 w-64 h-64 bg-blue-600/20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
           <div class="absolute bottom-0 left-0 w-64 h-64 bg-purple-600/20 rounded-full blur-3xl translate-y-1/2 -translate-x-1/2"></div>
 
-          <div class="relative z-10 text-center text-white max-w-4xl mx-auto">
-            <h2 class="text-3xl md:text-5xl font-bold mb-6 tracking-tight leading-tight break-keep">
-              나만의 여행을 시작할 준비가 되셨나요?
+          <div class="relative z-10 text-center text-white max-w-5xl mx-auto no-select">
+            <h2 class="text-3xl md:text-5xl font-black mb-10 tracking-tight leading-tight break-keep no-select">
+              나만의 여행을 <span class="text-sky-400 relative inline-block mx-1">
+                Pick
+                <svg class="absolute w-full h-3 -bottom-2 left-0 text-sky-400/50" viewBox="0 0 100 10" preserveAspectRatio="none">
+                  <path d="M0 5 Q 50 10 100 5" stroke="currentColor" stroke-width="8" fill="none" />
+                </svg>
+              </span>하실 준비가 되셨나요?
             </h2>
-            <p class="text-lg md:text-xl text-gray-400 mb-10 leading-relaxed">
-              수천 명의 여행자가 공유한 실전 코스를 확인하고, <br class="hidden md:block" />
-              당신만의 특별한 일정을 직접 계획해보세요.
+            <p class="text-lg md:text-xl text-gray-400 mb-10 leading-relaxed no-select">
+              수천 명의 여행자가 공유한 실전 코스를 확인하고, 당신만의 특별한 일정을 <span class="text-sky-400 font-black">AI</span>로 계획해보세요.
             </p>
             <router-link
-              to="/planner/new"
+              to="/planner/create"
               class="inline-block px-10 py-4 bg-white/10 backdrop-blur-md border border-white/20 text-white rounded-full font-bold text-lg hover:bg-white hover:text-slate-900 transform hover:-translate-y-1 transition-all duration-300 shadow-2xl"
             >
               지금 무료로 시작하기
