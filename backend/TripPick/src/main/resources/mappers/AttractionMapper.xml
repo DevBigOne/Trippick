@@ -75,6 +75,22 @@
 			addr2 = #{addr2}
 	</insert>
 
+	<!-- AI 장소 추가 등록 (AI 추천 장소가 DB에 없을 경우) -->
+	<insert id="insertAiAttraction" parameterType="map" useGeneratedKeys="true" keyProperty="params.no" keyColumn="no">
+		INSERT INTO attractions (
+			title, content_type_id, addr1, latitude, longitude, overview, first_image1, content_id
+		) VALUES (
+			#{params.title},
+			#{params.contentTypeId},
+			#{params.addr1},
+			#{params.latitude},
+			#{params.longitude},
+			#{params.overview},
+			#{params.firstImage},
+			#{params.contentId}
+		)
+	</insert>
+
 	<!-- 시도 정보 Upsert -->
 	<insert id="upsertSido" parameterType="com.trippick.dto.response.TourApiResponse$Item">
 		INSERT INTO sidos (sido_code, sido_name)

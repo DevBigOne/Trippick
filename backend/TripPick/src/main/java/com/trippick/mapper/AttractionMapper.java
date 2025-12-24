@@ -27,6 +27,9 @@ public interface AttractionMapper {
 	// 공공데이터 Upsert
 	void upsertAttraction(TourApiResponse.Item item);
 
+	// AI 생성 장소 추가 등록 (Auto Increment ID 반환)
+	void insertAiAttraction(@Param("params") java.util.Map<String, Object> params);
+
 	// 통계 관련
 	long selectTotalPlansCount();
 

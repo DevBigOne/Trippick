@@ -724,10 +724,9 @@ const savePlan = async () => {
     plan.value.totalCost = calculatedTotalCost.value;
     const payload = { ...plan.value };
     if (isNew) {
-      const response = await createTravelPlan(payload);
-      const newPlanId = response.data.id;
+      await createTravelPlan(payload);
       notificationStore.show("성공", "여행 계획이 저장되었습니다.", "success");
-      router.replace(`/planner/${newPlanId}`);
+      router.replace("/planner");
     } else if (planId) {
       await updateTravelPlan(planId, payload);
       notificationStore.show("성공", "여행 계획이 수정되었습니다.", "success");

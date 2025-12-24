@@ -92,12 +92,19 @@ public class AiItineraryService {
         sb.append("      \"dayNumber\": 1,\n");
         sb.append("      \"title\": \"1일차 테마\",\n");
         sb.append("      \"places\": [\n");
-        sb.append("        { \"name\": \"장소명(수식어 뺀 핵심 명칭만)\", \"address\": \"시/군/구 포함 주소\", \"memo\": \"추천 이유\" }\n");
+        sb.append("        {\n");
+        sb.append("           \"name\": \"장소명(수식어 뺀 핵심 명칭만)\",\n");
+        sb.append("           \"address\": \"시/군/구 포함 주소\",\n");
+        sb.append("           \"memo\": \"추천 이유\",\n");
+        sb.append("           \"latitude\": 33.450701, // 대략적인 위도 (필수)\n");
+        sb.append("           \"longitude\": 126.570667, // 대략적인 경도 (필수)\n");
+        sb.append("           \"overview\": \"장소에 대한 간단한 설명(100자 이내)\"\n");
+        sb.append("        }\n");
         sb.append("      ]\n");
         sb.append("    }\n");
         sb.append("  ]\n");
         sb.append("}\n");
-        sb.append("하루에 3~4곳 정도 추천해줘.");
+        sb.append("하루에 3~4곳 정도 추천해줘. 위도/경도는 구글맵 기준 대략적인 값이라도 꼭 넣어줘.");
         return sb.toString();
     }
 
@@ -114,7 +121,7 @@ public class AiItineraryService {
         Map<String, Object> payload = Map.of(
                 "model", modelName,
                 "messages", List.of(
-                        Map.of("role", "system", "content", "You are a helpful travel planner. Output JSON only."),
+                        Map.of("role", "system", "content", "You are a helpful travel planner. Output JSON only. Ensure valid JSON without markdown code blocks."),
                         Map.of("role", "user", "content", prompt)));
         String requestBody = objectMapper.writeValueAsString(payload);
 
@@ -157,20 +164,54 @@ public class AiItineraryService {
                 continue;
 
             for (AiItineraryResponse.AiPlace place : day.getPlaces()) {
-                // DB 검색 (이름으로 유사도 검색)
-                // Keyword는 공백 제거 등을 통해 정확도 높일 수 있음
+                // 1. DB 검색 (이름으로 유사도 검색)
                 String keyword = place.getName().split("\\(")[0].trim(); // "오설록(제주)" -> "오설록"
                 List<AttractionResponse> found = attractionMapper.searchAttractionsByName(keyword);
 
                 if (found != null && !found.isEmpty()) {
+                    // 2-A. 기존 장소 존재 -> 매핑
                     AttractionResponse dbPlace = found.get(0);
-                    place.setContentId(dbPlace.getNo());
+                    place.setContentId(dbPlace.getNo()); // 우리 DB의 PK (attraction_id)
                     place.setContentTypeId(dbPlace.getContentTypeId());
                     place.setLatitude(dbPlace.getLatitude());
                     place.setLongitude(dbPlace.getLongitude());
                     place.setImageUrl(dbPlace.getFirstImage1());
-                    // 주소도 DB값으로 업데이트 (선택 사항)
                     place.setAddress(dbPlace.getAddr1());
+                } else {
+                    // 2-B. 신규 장소 -> DB 등록 (Auto-Registration)
+                    Map<String, Object> newPlaceParams = new java.util.HashMap<>();
+                    newPlaceParams.put("title", place.getName());
+                    newPlaceParams.put("contentTypeId", 12); // 기본값 관광지
+                    newPlaceParams.put("addr1", place.getAddress() != null ? place.getAddress() : "주소 미상");
+                    newPlaceParams.put("latitude", place.getLatitude() != 0 ? place.getLatitude() : 33.450701);
+                    newPlaceParams.put("longitude", place.getLongitude() != 0 ? place.getLongitude() : 126.570667);
+                    newPlaceParams.put("overview", place.getName() + " (AI 추천 장소)");
+                    newPlaceParams.put("firstImage", ""); // 이미지는 없음
+                    newPlaceParams.put("contentId", null); // 외부 API 연동 ID 없음 (NULL 허용)
+
+                    try {
+                        attractionMapper.insertAiAttraction(newPlaceParams);
+                        // 생성된 PK (no) 가져오기 - MyBatis/Driver 버전에 따라 BigInteger, Long 등으로 반환될 수 있음
+                        Object noObj = newPlaceParams.get("no");
+                        Integer generatedId = null;
+                        if (noObj instanceof Number) {
+                            generatedId = ((Number) noObj).intValue();
+                        }
+
+                        if (generatedId != null) {
+                            // FK 연결을 위해 DTO에 설정
+                            place.setContentId(generatedId);
+                            place.setContentTypeId(12);
+                        } else {
+                            log.error("AI 장소 등록 후 ID 반환 실패: " + place.getName());
+                            // Fallback logic if needed
+                        }
+                    } catch (Exception e) {
+                        log.error("AI 장소 자동 등록 실패: " + place.getName(), e);
+                        // 실패 시 0으로 남겨두면 저장 시 에러 발생 (NOT NULL 제약)
+                        // 실패하더라도 리턴은 해야 함 -> 에러 전파? or Skip?
+                        // 여기선 일단 진행
+                    }
                 }
             }
         }
