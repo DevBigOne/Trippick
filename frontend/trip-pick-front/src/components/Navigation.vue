@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Map, Users, Home, User, LogOut, Bell, ShieldCheck } from "lucide-vue-next";
+import { Map, Users, Home, User, LogOut, Bell, ShieldCheck, ChevronDown } from "lucide-vue-next";
 import { ref, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useUserStore } from "@/stores/user";
@@ -73,107 +73,121 @@ const handleLogout = () => {
 
 <template>
   <nav
-    class="sticky top-0 z-50 bg-white/80 backdrop-blur-md border-b border-gray-200 shadow-sm relative"
+    class="sticky top-0 z-50 bg-white/90 backdrop-blur-xl border-b border-slate-100 transition-all duration-300"
   >
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="flex justify-between items-center h-16">
+      <div class="flex justify-between items-center h-20">
+        <!-- Logo -->
         <div
           class="flex items-center gap-2 cursor-pointer group"
           @click="$emit('navigate', 'home')"
         >
           <span
-            class="text-2xl font-black tracking-tighter bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent transition-all group-hover:from-blue-500 group-hover:to-indigo-500"
+            class="text-3xl font-black tracking-tighter bg-gradient-to-r from-slate-900 via-blue-800 to-slate-900 bg-clip-text text-transparent transition-all group-hover:scale-[1.02]"
           >
             TripPick
           </span>
         </div>
 
-        <div class="flex gap-1 items-center">
+        <!-- Main Menu -->
+        <div class="hidden md:flex gap-2 items-center">
           <button
             v-for="item in navItems"
             :key="item.id"
             @click="$emit('navigate', item.id)"
-            class="flex items-center gap-2 px-4 py-2 rounded-lg transition-all"
+            class="flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-bold transition-all duration-200"
             :class="
               currentPage === item.id
-                ? 'bg-gradient-to-r from-blue-500 to-purple-600 text-white shadow-md'
-                : 'text-gray-600 hover:bg-gray-100'
+                ? 'bg-slate-900 text-white shadow-lg shadow-slate-200'
+                : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
             "
           >
             <component :is="item.icon" class="w-4 h-4" />
-            <span class="hidden sm:inline">{{ item.label }}</span>
+            <span>{{ item.label }}</span>
+          </button>
+        </div>
+
+        <!-- Right Side (User/Auth) -->
+        <div class="flex gap-3 items-center">
+          <!-- Notification -->
+          <button
+            v-if="isLoggedIn"
+            @click="openNotifications"
+            class="p-2.5 rounded-full transition-all relative group"
+            :class="unreadCount > 0 ? 'bg-red-50 text-red-500' : 'hover:bg-slate-100 text-slate-400 hover:text-slate-600'"
+            title="알림"
+          >
+            <Bell 
+              class="w-5 h-5 transition-transform group-hover:rotate-12" 
+              :class="{ 'animate-bounce': unreadCount > 0 }"
+            />
+            <span 
+              v-if="unreadCount > 0" 
+              class="absolute top-2 right-2 flex h-2.5 w-2.5"
+            >
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500"></span>
+            </span>
           </button>
 
+          <!-- Profile / Login -->
           <div v-if="isLoggedIn && currentUser" class="relative inline-block">
             <button
               @click="toggleDropdown"
-              class="flex items-center gap-2 px-4 py-2 rounded-lg transition-all border"
-              :class="
-                currentPage === 'mypage'
-                  ? 'bg-gradient-to-r from-blue-500 to-purple-600 text-white shadow-md border-transparent'
-                  : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
-              "
+              class="flex items-center gap-2 pl-2 pr-4 py-1.5 rounded-full border border-slate-200 hover:border-slate-300 hover:shadow-sm transition-all bg-white"
             >
-              <User class="w-4 h-4" />
-              <span class="hidden sm:inline">{{ currentUser.nickname }}</span>
+              <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-500 to-purple-600 p-[2px]">
+                <div class="w-full h-full rounded-full bg-white flex items-center justify-center overflow-hidden">
+                   <img 
+                    v-if="currentUser.profileImage" 
+                    :src="currentUser.profileImage" 
+                    class="w-full h-full object-cover"
+                   />
+                   <User v-else class="w-4 h-4 text-slate-400" />
+                </div>
+              </div>
+              <span class="text-sm font-bold text-slate-700 hidden sm:inline">{{ currentUser.nickname }}</span>
+              <ChevronDown class="w-3 h-3 text-slate-400" />
             </button>
 
             <div
               v-if="isDropdownOpen"
               ref="dropdownRef"
-              class="absolute w-full bg-white rounded-md shadow-lg py-1 z-[100] border border-gray-200"
+              class="absolute right-0 w-48 bg-white rounded-2xl shadow-xl py-2 z-[100] border border-slate-100 overflow-hidden ring-1 ring-black/5"
             >
+              <div class="px-4 py-3 border-b border-slate-50 mb-1">
+                <p class="text-xs text-slate-400 font-medium">Signed in as</p>
+                <p class="text-sm font-bold text-slate-900 truncate">{{ currentUser.email }}</p>
+              </div>
               <a
                 href="#"
                 @click.prevent="
                   $emit('myPageClick');
                   isDropdownOpen = false;
                 "
-                class="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
+                class="flex items-center px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-blue-600 transition-colors"
               >
-                <User class="w-4 h-4 mr-2" />
-                My Page
+                <User class="w-4 h-4 mr-3" />
+                마이페이지
               </a>
               <a
                 href="#"
                 @click.prevent="handleLogout"
-                class="flex items-center px-4 py-2 text-sm text-red-600 hover:bg-gray-100"
+                class="flex items-center px-4 py-2.5 text-sm font-medium text-red-500 hover:bg-red-50 transition-colors"
               >
-                <LogOut class="w-4 h-4 mr-2" />
+                <LogOut class="w-4 h-4 mr-3" />
                 로그아웃
               </a>
             </div>
           </div>
 
-          <!-- 알림 버튼 -->
-          <button
-            v-if="isLoggedIn"
-            @click="openNotifications"
-            class="p-2 rounded-lg transition-all relative group"
-            :class="unreadCount > 0 ? 'text-purple-600 bg-purple-50' : 'text-gray-600 hover:bg-gray-100'"
-            title="알림"
-          >
-            <Bell 
-              class="w-5 h-5 transition-transform" 
-              :class="{ 'animate-bounce': unreadCount > 0 }"
-            />
-            
-            <span 
-              v-if="unreadCount > 0" 
-              class="absolute top-1 right-1 flex h-3 w-3"
-            >
-              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-              <span class="relative inline-flex rounded-full h-3 w-3 bg-red-500 border-2 border-white"></span>
-            </span>
-          </button>
-
           <button
             v-else
             @click="$emit('myPageClick')"
-            class="flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-all"
+            class="flex items-center gap-2 px-6 py-2.5 rounded-full bg-slate-900 text-white hover:bg-slate-800 transition-all font-bold text-sm shadow-lg shadow-slate-200"
           >
             <User class="w-4 h-4" />
-            <span class="hidden sm:inline">로그인</span>
+            <span>로그인</span>
           </button>
         </div>
       </div>

@@ -331,55 +331,55 @@ const handleClose = () => {
   <Modal :isOpen="isOpen" @close="handleClose">
     <!-- Login Modal -->
     <div v-if="currentModal === 'login'">
-      <div class="text-center mb-6">
+      <div class="text-center mb-10">
         <h2
-          class="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent"
+          class="text-3xl font-black tracking-tighter text-slate-900"
         >
-          TripPick 로그인
+          TripPick
         </h2>
-        <p class="text-gray-500 mt-2">여행 계획을 시작하려면 로그인하세요</p>
+        <p class="text-slate-500 mt-2 font-medium">프리미엄 여행의 시작, 로그인</p>
       </div>
 
-      <form @submit.prevent="handleLogin" class="space-y-4">
+      <form @submit.prevent="handleLogin" class="space-y-5">
         <div class="space-y-2">
-          <label for="login-username" class="text-sm font-medium text-gray-700"
-            >아이디</label
+          <label for="login-username" class="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1"
+            >ID</label
           >
           <div class="relative">
             <User
-              class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400"
+              class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"
             />
             <input
               id="login-username"
               type="text"
               placeholder="아이디를 입력하세요"
               v-model="loginUsername"
-              class="w-full pl-10 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+              class="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:bg-white focus:border-blue-500 transition-all font-medium text-slate-900"
               required
             />
           </div>
         </div>
 
         <div class="space-y-2">
-          <label for="password" class="text-sm font-medium text-gray-700"
-            >비밀번호</label
+          <label for="password" class="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1"
+            >Password</label
           >
           <div class="relative">
             <Lock
-              class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400"
+              class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"
             />
             <input
               id="password"
               :type="showPassword ? 'text' : 'password'"
               placeholder="비밀번호를 입력하세요"
               v-model="loginPassword"
-              class="w-full pl-10 pr-10 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+              class="w-full pl-12 pr-12 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:bg-white focus:border-blue-500 transition-all font-medium text-slate-900"
               required
             />
             <button
               type="button"
               @click="showPassword = !showPassword"
-              class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+              class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
             >
               <component :is="showPassword ? EyeOff : Eye" class="w-4 h-4" />
             </button>
@@ -388,34 +388,34 @@ const handleClose = () => {
 
         <button
           type="submit"
-          class="w-full py-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-md hover:from-blue-600 hover:to-purple-700 transition-all font-medium"
+          class="w-full py-4 bg-slate-900 text-white rounded-2xl hover:bg-slate-800 transition-all font-bold text-lg shadow-xl shadow-slate-200 mt-4"
         >
           로그인
         </button>
 
-        <div class="flex justify-between text-sm">
+        <div class="flex justify-between px-1">
           <button
             type="button"
             @click="currentModal = 'findId'"
-            class="text-gray-600 hover:text-purple-600"
+            class="text-xs font-bold text-slate-400 hover:text-slate-900 transition-colors uppercase tracking-tighter"
           >
             아이디 찾기
           </button>
           <button
             type="button"
             @click="currentModal = 'findPassword'"
-            class="text-gray-600 hover:text-purple-600"
+            class="text-xs font-bold text-slate-400 hover:text-slate-900 transition-colors uppercase tracking-tighter"
           >
             비밀번호 찾기
           </button>
         </div>
 
-        <div class="text-center pt-4 border-t border-gray-100">
-          <span class="text-gray-600 text-sm">계정이 없으신가요? </span>
+        <div class="text-center pt-8 border-t border-slate-50 mt-6">
+          <span class="text-slate-400 text-sm font-medium">아직 회원이 아니신가요? </span>
           <button
             type="button"
             @click="currentModal = 'signup'"
-            class="text-purple-600 hover:underline text-sm font-medium"
+            class="text-blue-600 hover:text-blue-700 text-sm font-bold ml-1 transition-colors"
           >
             회원가입
           </button>
@@ -426,85 +426,71 @@ const handleClose = () => {
     <!-- Signup Modal -->
     <div v-if="currentModal === 'signup'" class="relative">
        <!-- Loading Overlay -->
-        <div v-if="isLoading" class="absolute inset-0 bg-white bg-opacity-80 flex justify-center items-center z-10 rounded-lg">
+        <div v-if="isLoading" class="absolute inset-0 bg-white/80 backdrop-blur-sm flex justify-center items-center z-10 rounded-2xl">
             <div class="flex flex-col items-center">
-                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
-                <p class="mt-4 text-purple-600 font-medium">처리 중입니다...</p>
+                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-slate-900"></div>
+                <p class="mt-4 text-slate-900 font-bold">처리 중입니다...</p>
             </div>
         </div>
-      <div class="text-center mb-6">
+      <div class="text-center mb-8">
         <h2
-          class="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent"
+          class="text-3xl font-black tracking-tighter text-slate-900"
         >
-          TripPick 회원가입
+          TripPick
         </h2>
-        <p class="text-gray-500 mt-2">새로운 여행의 시작</p>
+        <p class="text-slate-500 mt-2 font-medium">새로운 프리미엄 여행의 시작</p>
       </div>
 
       <form @submit.prevent="handleSignup" class="space-y-4">
-        <div class="space-y-2">
-          <label for="signup-id" class="text-sm font-medium text-gray-700"
-            >아이디</label
-          >
+        <!-- ID -->
+        <div class="space-y-1.5">
+          <label for="signup-id" class="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">ID</label>
           <div class="relative">
-            <User
-              class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400"
-            />
+            <User class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
               id="signup-id"
               type="text"
               placeholder="아이디를 입력하세요"
               v-model="signupId"
               @input="handleUsernameInput"
-              class="w-full pl-10 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+              class="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:bg-white transition-all font-medium"
               required
             />
           </div>
-          <div v-if="usernameMessage" class="text-xs mt-1" :class="{'text-green-600': usernameStatus === 'available', 'text-red-600': usernameStatus === 'taken'}">{{ usernameMessage }}</div>
+          <div v-if="usernameMessage" class="text-[11px] font-bold ml-1" :class="{'text-blue-600': usernameStatus === 'available', 'text-red-500': usernameStatus === 'taken'}">{{ usernameMessage }}</div>
         </div>
 
-        <div class="space-y-2">
-          <label for="signup-username" class="text-sm font-medium text-gray-700"
-            >닉네임</label
-          >
+        <!-- Nickname -->
+        <div class="space-y-1.5">
+          <label for="signup-username" class="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Nickname</label>
           <div class="relative">
-            <User
-              class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400"
-            />
+            <User class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
               id="signup-username"
               type="text"
               placeholder="닉네임을 입력하세요"
               v-model="signupUsername"
               @input="handleNicknameInput"
-              class="w-full pl-10 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+              class="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:bg-white transition-all font-medium"
               required
             />
           </div>
-           <div v-if="nicknameMessage" class="text-xs mt-1" :class="{'text-green-600': nicknameStatus === 'available', 'text-red-600': nicknameStatus === 'taken'}">{{ nicknameMessage }}</div>
+           <div v-if="nicknameMessage" class="text-[11px] font-bold ml-1" :class="{'text-blue-600': nicknameStatus === 'available', 'text-red-500': nicknameStatus === 'taken'}">{{ nicknameMessage }}</div>
         </div>
 
-        <div class="space-y-2">
-          <label for="signup-email" class="text-sm font-medium text-gray-700"
-            >이메일</label
-          >
+        <!-- Email -->
+        <div class="space-y-1.5">
+          <label for="signup-email" class="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Email</label>
           <div class="flex gap-2">
             <div class="relative flex-1">
-              <Mail
-                class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400"
-              />
+              <Mail class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <input
                 id="signup-email"
                 type="email"
                 placeholder="이메일을 입력하세요"
                 v-model="signupEmail"
-                @input="
-                  () => {
-                    isEmailVerified = false;
-                    emailSent = false;
-                  }
-                "
-                class="w-full pl-10 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                @input="() => { isEmailVerified = false; emailSent = false; }"
+                class="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:bg-white transition-all font-medium"
                 required
                 :disabled="isEmailVerified"
               />
@@ -513,19 +499,16 @@ const handleClose = () => {
               type="button"
               @click="handleSendVerificationCode"
               :disabled="isEmailVerified || isLoading"
-              class="px-3 py-2 border border-gray-300 rounded-md text-sm font-medium hover:bg-gray-50 disabled:opacity-50"
-              :class="{ 'bg-gray-100': isEmailVerified }"
+              class="px-5 py-3 bg-slate-100 text-slate-700 rounded-2xl text-xs font-bold hover:bg-slate-200 transition-all disabled:opacity-50 whitespace-nowrap"
             >
-              {{ isEmailVerified ? "인증완료" : emailSent ? "재전송" : "인증" }}
+              {{ isEmailVerified ? "완료" : emailSent ? "재전송" : "인증" }}
             </button>
           </div>
         </div>
 
-        <div v-if="emailSent && !isEmailVerified" class="space-y-2">
-          <label
-            for="verification-code" class="text-sm font-medium text-gray-700"
-            >인증 코드</label
-          >
+        <!-- Verification Code -->
+        <div v-if="emailSent && !isEmailVerified" class="space-y-1.5">
+          <label for="verification-code" class="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Verification Code</label>
           <div class="flex gap-2">
             <input
               id="verification-code"
@@ -533,63 +516,49 @@ const handleClose = () => {
               placeholder="6자리 인증 코드"
               v-model="verificationCode"
               maxlength="6"
-              class="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+              class="flex-1 px-4 py-3 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:bg-white transition-all font-medium text-center tracking-[0.5em]"
             />
             <button
               type="button"
               @click="handleVerifyCode"
               :disabled="isLoading"
-              class="px-3 py-2 bg-gray-900 text-white rounded-md text-sm font-medium hover:bg-gray-800 disabled:opacity-50"
+              class="px-6 py-3 bg-slate-900 text-white rounded-2xl text-xs font-bold hover:bg-slate-800 transition-all shadow-lg"
             >
               확인
             </button>
           </div>
         </div>
 
-        <div class="space-y-2">
-          <label for="signup-password" class="text-sm font-medium text-gray-700"
-            >비밀번호</label
-          >
+        <!-- Password -->
+        <div class="space-y-1.5">
+          <label for="signup-password" class="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Password</label>
           <div class="relative">
-            <Lock
-              class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400"
-            />
+            <Lock class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
               id="signup-password"
               :type="showPassword ? 'text' : 'password'"
               placeholder="8자 이상, 영어+특수문자 포함"
               v-model="signupPassword"
-              class="w-full pl-10 pr-10 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+              class="w-full pl-12 pr-12 py-3 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:bg-white transition-all font-medium"
               required
             />
-            <button
-              type="button"
-              @click="showPassword = !showPassword"
-              class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-            >
+            <button type="button" @click="showPassword = !showPassword" class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors">
               <component :is="showPassword ? EyeOff : Eye" class="w-4 h-4" />
             </button>
           </div>
-          <p class="text-xs text-gray-500">
-            8자 이상, 영어와 특수문자를 포함해야 합니다.
-          </p>
         </div>
 
-        <div class="space-y-2">
-          <label
-            for="signup-password-confirm" class="text-sm font-medium text-gray-700"
-            >비밀번호 확인</label
-          >
+        <!-- Password Confirm -->
+        <div class="space-y-1.5 pb-2">
+          <label for="signup-password-confirm" class="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Confirm Password</label>
           <div class="relative">
-            <Lock
-              class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400"
-            />
+            <Lock class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
               id="signup-password-confirm"
               :type="showPassword ? 'text' : 'password'"
               placeholder="비밀번호를 다시 입력하세요"
               v-model="signupPasswordConfirm"
-              class="w-full pl-10 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+              class="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:bg-white transition-all font-medium"
               required
             />
           </div>
@@ -598,17 +567,17 @@ const handleClose = () => {
         <button
           type="submit"
           :disabled="isLoading || usernameStatus !== 'available' || nicknameStatus !== 'available' || !isEmailVerified"
-          class="w-full py-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-md hover:from-blue-600 hover:to-purple-700 transition-all font-medium disabled:opacity-50"
+          class="w-full py-4 bg-slate-900 text-white rounded-2xl hover:bg-slate-800 transition-all font-bold text-lg shadow-xl shadow-slate-200 disabled:opacity-50 mt-2"
         >
-          회원가입
+          회원가입 완료
         </button>
 
-        <div class="text-center pt-4 border-t border-gray-100">
-          <span class="text-gray-600 text-sm">이미 계정이 있으신가요? </span>
+        <div class="text-center pt-6 border-t border-slate-50 mt-4">
+          <span class="text-slate-400 text-sm font-medium">이미 계정이 있으신가요? </span>
           <button
             type="button"
             @click="currentModal = 'login'"
-            class="text-purple-600 hover:underline text-sm font-medium"
+            class="text-blue-600 hover:text-blue-700 text-sm font-bold ml-1 transition-colors"
           >
             로그인
           </button>
