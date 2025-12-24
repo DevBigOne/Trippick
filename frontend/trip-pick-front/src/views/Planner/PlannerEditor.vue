@@ -62,20 +62,34 @@ const planId = route.params.id as string;
 const isNew = planId === "new";
 
 // --- User Store ---------------------------------------
+// --- User Store ---------------------------------------
 const userStore = useUserStore();
+import { usePlannerStore } from "@/stores/planner";
+const plannerStore = usePlannerStore();
 const notificationStore = useNotificationStore();
 
 // Confirm Modal State
 const confirmState = ref({
   isOpen: false,
-  title: '',
-  message: '',
-  type: 'info' as 'info' | 'warning' | 'danger',
+  title: "",
+  message: "",
+  type: "info" as "info" | "warning" | "danger",
   onConfirm: () => {},
 });
 
-const openConfirm = (title: string, message: string, type: 'info' | 'warning' | 'danger', callback: () => void) => {
-  confirmState.value = { isOpen: true, title, message, type, onConfirm: callback };
+const openConfirm = (
+  title: string,
+  message: string,
+  type: "info" | "warning" | "danger",
+  callback: () => void
+) => {
+  confirmState.value = {
+    isOpen: true,
+    title,
+    message,
+    type,
+    onConfirm: callback,
+  };
 };
 
 const handleConfirmAction = () => {
@@ -241,7 +255,48 @@ onMounted(async () => {
       }, 500);
     }
   } else {
-    initDays();
+    // [AI Plan Integration]
+    // Pinia Store에서 데이터 확인
+    const aiData = plannerStore.pendingAiPlan;
+    console.log("PlannerEditor mounted. AI Data (from Store):", aiData);
+
+    if (aiData) {
+      // AI 데이터 매핑 (사용자 의사 확인 없이 즉시 적용 - Gateway에서 이미 확인됨)
+      plan.value.title = aiData.title;
+      plan.value.description = aiData.description;
+
+      // Days & Places 매핑
+      plan.value.days = aiData.days.map((day: any) => ({
+        dayNumber: day.dayNumber,
+        date: calculateDate(getToday(), day.dayNumber - 1),
+        title: day.title,
+        isCollapsed: false,
+        places: day.places.map((place: any) => ({
+          id: Date.now() + Math.random().toString(),
+          contentId: place.contentId ? String(place.contentId) : "",
+          name: place.name,
+          contentTypeId: place.contentTypeId || 12,
+          address: place.address,
+          latitude: Number(place.latitude) || 0,
+          longitude: Number(place.longitude) || 0,
+          imageUrl: place.imageUrl || undefined,
+          memo: place.memo,
+          tags: [],
+        })),
+      }));
+
+      // 날짜 동기화
+      if (plan.value.days.length > 0) {
+        plan.value.startDate = plan.value.days[0]?.date || getToday();
+        plan.value.endDate =
+          plan.value.days[plan.value.days.length - 1]?.date || getToday();
+      }
+
+      // 사용 후 스토어 초기화
+      plannerStore.clearPendingAiPlan();
+    } else {
+      initDays(); // 일반 생성
+    }
   }
 });
 
@@ -659,7 +714,7 @@ const savePlan = async () => {
 
   try {
     // 저장 전, 드래그로 변경된 순서와 Day 정보를 명시적으로 재할당
-    plan.value.days.forEach((day, dIdx) => {
+    plan.value.days.forEach((day) => {
       day.places.forEach((place, pIdx) => {
         place.dayNumber = day.dayNumber; // 이동된 Day 업데이트
         place.orderIndex = pIdx; // 순서 업데이트
@@ -669,10 +724,9 @@ const savePlan = async () => {
     plan.value.totalCost = calculatedTotalCost.value;
     const payload = { ...plan.value };
     if (isNew) {
-      const response = await createTravelPlan(payload);
-      const newPlanId = response.data.id;
+      await createTravelPlan(payload);
       notificationStore.show("성공", "여행 계획이 저장되었습니다.", "success");
-      router.replace(`/planner/${newPlanId}`);
+      router.replace("/planner");
     } else if (planId) {
       await updateTravelPlan(planId, payload);
       notificationStore.show("성공", "여행 계획이 수정되었습니다.", "success");
@@ -680,7 +734,11 @@ const savePlan = async () => {
     }
   } catch (error) {
     console.error("저장 실패:", error);
-    notificationStore.show("실패", "저장에 실패했습니다. 잠시 후 다시 시도해주세요.", "error");
+    notificationStore.show(
+      "실패",
+      "저장에 실패했습니다. 잠시 후 다시 시도해주세요.",
+      "error"
+    );
   }
 };
 
@@ -688,7 +746,11 @@ const handleImageUpload = async (e: Event) => {
   const file = (e.target as HTMLInputElement).files?.[0];
   if (file) {
     if (file.size > 10 * 1024 * 1024) {
-      notificationStore.show("알림", "파일 크기는 10MB 이하만 가능합니다.", "warning");
+      notificationStore.show(
+        "알림",
+        "파일 크기는 10MB 이하만 가능합니다.",
+        "warning"
+      );
       return;
     }
 

@@ -55,6 +55,12 @@ const router = createRouter({
       beforeEnter: requireAuth,
     },
     {
+      path: "/planner/create",
+      name: "planner-gateway",
+      component: () => import("../views/Planner/PlannerGateway.vue"),
+      beforeEnter: requireAuth,
+    },
+    {
       path: "/planner/:id",
       name: "planner-editor",
       component: PlannerEditor,

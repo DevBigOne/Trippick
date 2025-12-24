@@ -1,14 +1,19 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from "vue";
 import { useRouter } from "vue-router";
-import { Plus, Trash2, MapPin, Calendar, FolderOpen, ArrowRight, Loader2 } from "lucide-vue-next";
+import {
+  Plus,
+  Trash2,
+  MapPin,
+  Calendar,
+  FolderOpen,
+  ArrowRight,
+} from "lucide-vue-next";
 import { listMyPlans, deleteTravelPlan } from "../../api/planner";
-import { useUserStore } from "@/stores/user";
 import ConfirmModal from "@/components/ConfirmModal.vue";
 import { useNotificationStore } from "@/stores/notification";
 
 const router = useRouter();
-const userStore = useUserStore();
 const notificationStore = useNotificationStore();
 
 const plans = ref<any[]>([]);
@@ -17,14 +22,25 @@ const isLoading = ref(false);
 // Confirm Modal State
 const confirmState = ref({
   isOpen: false,
-  title: '',
-  message: '',
-  type: 'info' as 'info' | 'warning' | 'danger',
+  title: "",
+  message: "",
+  type: "info" as "info" | "warning" | "danger",
   onConfirm: () => {},
 });
 
-const openConfirm = (title: string, message: string, type: 'info' | 'warning' | 'danger', callback: () => void) => {
-  confirmState.value = { isOpen: true, title, message, type, onConfirm: callback };
+const openConfirm = (
+  title: string,
+  message: string,
+  type: "info" | "warning" | "danger",
+  callback: () => void
+) => {
+  confirmState.value = {
+    isOpen: true,
+    title,
+    message,
+    type,
+    onConfirm: callback,
+  };
 };
 
 const handleConfirmAction = () => {
@@ -38,7 +54,7 @@ const calculateDuration = (startDate: string, endDate: string) => {
     const start = new Date(startDate);
     const end = new Date(endDate);
     if (isNaN(start.getTime()) || isNaN(end.getTime())) return "미정";
-    
+
     const diffTime = Math.abs(end.getTime() - start.getTime());
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
     if (diffDays === 0) return "당일치기";
@@ -65,15 +81,15 @@ const fetchMyPlans = async () => {
   }
 };
 
-const goToEditor = (planId: string) => {
+const goToEditor = (planId: string | number) => {
   if (planId === "new") {
-    router.push("/planner/new");
+    router.push("/planner/create");
   } else {
     router.push(`/planner/${planId}`);
   }
 };
 
-const handleDeletePlan = (planId: number, event: Event) => {
+const handleDeletePlan = (planId: string | number, event: Event) => {
   event.stopPropagation();
   openConfirm(
     "계획 삭제",
@@ -81,8 +97,12 @@ const handleDeletePlan = (planId: number, event: Event) => {
     "danger",
     async () => {
       try {
-        await deleteTravelPlan(planId);
-        notificationStore.show("삭제 완료", "여행 계획이 삭제되었습니다.", "success");
+        await deleteTravelPlan(String(planId));
+        notificationStore.show(
+          "삭제 완료",
+          "여행 계획이 삭제되었습니다.",
+          "success"
+        );
         fetchMyPlans();
       } catch (error) {
         notificationStore.show("오류", "삭제 중 문제가 발생했습니다.", "error");
@@ -99,12 +119,18 @@ onMounted(() => {
 <template>
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
     <!-- Header -->
-    <div class="flex flex-col md:flex-row justify-between items-end mb-12 gap-6">
+    <div
+      class="flex flex-col md:flex-row justify-between items-end mb-12 gap-6"
+    >
       <div>
-        <span class="inline-block py-1 px-3 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold tracking-[0.2em] uppercase mb-4">
+        <span
+          class="inline-block py-1 px-3 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold tracking-[0.2em] uppercase mb-4"
+        >
           My Journey
         </span>
-        <h1 class="text-4xl md:text-5xl font-black text-slate-900 mb-2 tracking-tighter">
+        <h1
+          class="text-4xl md:text-5xl font-black text-slate-900 mb-2 tracking-tighter"
+        >
           나의 여행 보관함
         </h1>
         <p class="text-lg text-slate-600 font-medium">
@@ -121,17 +147,33 @@ onMounted(() => {
     </div>
 
     <!-- 로딩 상태 -->
-    <div v-if="isLoading" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
-      <div v-for="i in 4" :key="i" class="bg-white h-[450px] rounded-2xl shadow-sm border border-slate-100 animate-pulse"></div>
+    <div
+      v-if="isLoading"
+      class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8"
+    >
+      <div
+        v-for="i in 4"
+        :key="i"
+        class="bg-white h-[450px] rounded-2xl shadow-sm border border-slate-100 animate-pulse"
+      ></div>
     </div>
 
     <!-- 계획 없음 -->
-    <div v-else-if="plans.length === 0" class="text-center py-32 bg-white rounded-3xl border-2 border-dashed border-slate-200">
-      <div class="bg-slate-50 w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-6">
+    <div
+      v-else-if="plans.length === 0"
+      class="text-center py-32 bg-white rounded-3xl border-2 border-dashed border-slate-200"
+    >
+      <div
+        class="bg-slate-50 w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-6"
+      >
         <FolderOpen class="w-10 h-10 text-slate-300" />
       </div>
-      <h3 class="text-2xl font-black text-slate-900 mb-3 tracking-tight">아직 여행 계획이 없습니다</h3>
-      <p class="text-slate-500 font-medium mb-8">첫 번째 여행을 계획해보세요!</p>
+      <h3 class="text-2xl font-black text-slate-900 mb-3 tracking-tight">
+        아직 여행 계획이 없습니다
+      </h3>
+      <p class="text-slate-500 font-medium mb-8">
+        첫 번째 여행을 계획해보세요!
+      </p>
       <button
         @click="goToEditor('new')"
         class="text-blue-600 font-bold hover:text-blue-700 flex items-center gap-2 mx-auto transition-colors"
@@ -141,7 +183,10 @@ onMounted(() => {
     </div>
 
     <!-- 계획 리스트 -->
-    <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+    <div
+      v-else
+      class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8"
+    >
       <div
         v-for="plan in plans"
         :key="plan.id"
@@ -149,16 +194,18 @@ onMounted(() => {
         @click="goToEditor(plan.id)"
       >
         <!-- 썸네일 -->
-        <div class="relative h-56 overflow-hidden bg-slate-100 border-b border-slate-50">
+        <div
+          class="relative h-56 overflow-hidden bg-slate-100 border-b border-slate-50"
+        >
           <img
             :src="plan.thumbnailUrl || '/images/default-thumbnail.jpg'"
             :alt="plan.title"
             class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
             @error="(e) => (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?q=80&w=1000&auto=format&fit=crop'"
           />
-          
+
           <!-- 삭제 버튼 -->
-          <button 
+          <button
             @click="handleDeletePlan(plan.id, $event)"
             class="absolute top-3 right-3 p-2 bg-white/90 backdrop-blur-md hover:bg-red-500 hover:text-white text-slate-400 rounded-full transition-all shadow-sm opacity-0 group-hover:opacity-100"
             title="삭제"
@@ -169,34 +216,65 @@ onMounted(() => {
 
         <!-- 컨텐츠 -->
         <div class="p-6 flex flex-col flex-1">
-          <h3 class="text-xl font-black text-slate-900 mb-3 line-clamp-1 group-hover:text-blue-600 transition-colors tracking-tight">
+          <h3
+            class="text-xl font-black text-slate-900 mb-3 line-clamp-1 group-hover:text-blue-600 transition-colors tracking-tight"
+          >
             {{ plan.title }}
           </h3>
 
-          <p class="text-base text-slate-600 line-clamp-2 mb-6 leading-relaxed font-medium">
-            {{ plan.description || '여행 설명이 없습니다.' }}
+          <p
+            class="text-base text-slate-600 line-clamp-2 mb-6 leading-relaxed font-medium"
+          >
+            {{ plan.description || "여행 설명이 없습니다." }}
           </p>
 
           <!-- 상세 정보 (하단 고정) -->
           <div class="mt-auto">
-            <div class="grid grid-cols-3 gap-2 py-4 border-t border-slate-100 mb-2">
-              <div class="flex flex-col items-center justify-center text-center gap-1">
+            <div
+              class="grid grid-cols-3 gap-2 py-4 border-t border-slate-100 mb-2"
+            >
+              <div
+                class="flex flex-col items-center justify-center text-center gap-1"
+              >
                 <MapPin class="w-4 h-4 text-slate-400" />
-                <span class="text-xs font-black text-slate-700">{{ plan.placeCount || 0 }}곳</span>
+                <span class="text-xs font-black text-slate-700"
+                  >{{ plan.placeCount || 0 }}곳</span
+                >
               </div>
-              <div class="flex flex-col items-center justify-center text-center gap-1 border-l border-r border-slate-100">
+              <div
+                class="flex flex-col items-center justify-center text-center gap-1 border-l border-r border-slate-100"
+              >
                 <Calendar class="w-4 h-4 text-slate-400" />
-                <span class="text-xs font-black text-slate-700">{{ plan.duration }}</span>
+                <span class="text-xs font-black text-slate-700">{{
+                  plan.duration
+                }}</span>
               </div>
-              <div class="flex flex-col items-center justify-center text-center gap-1">
+              <div
+                class="flex flex-col items-center justify-center text-center gap-1"
+              >
                 <span class="text-sm font-black text-slate-400">₩</span>
-                <span class="text-xs font-black text-slate-700">{{ (plan.totalCost ? (plan.totalCost / 10000).toLocaleString() : 0) }}만</span>
+                <span class="text-xs font-black text-slate-700"
+                  >{{
+                    plan.totalCost
+                      ? (plan.totalCost / 10000).toLocaleString()
+                      : 0
+                  }}만</span
+                >
               </div>
             </div>
-            
-            <div class="pt-3 border-t border-slate-50 flex items-center justify-between text-[10px] font-bold text-slate-400">
-               <span>{{ plan.startDate ? new Date(plan.startDate).toLocaleDateString() : '날짜 미정' }} 출발</span>
-               <span class="text-slate-300">#{{ plan.id }}</span>
+
+            <div
+              class="pt-3 border-t border-slate-50 flex items-center justify-between text-[10px] font-bold text-slate-400"
+            >
+              <span
+                >{{
+                  plan.startDate
+                    ? new Date(plan.startDate).toLocaleDateString()
+                    : "날짜 미정"
+                }}
+                출발</span
+              >
+              <span class="text-slate-300">#{{ plan.id }}</span>
             </div>
           </div>
         </div>
