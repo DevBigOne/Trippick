@@ -19,13 +19,34 @@ import {
 } from "lucide-vue-next";
 import CommonMap from "../components/map/CommonMap.vue";
 import CommentSection from "../components/planner/CommentSection.vue";
+import ConfirmModal from "@/components/ConfirmModal.vue";
+import { useNotificationStore } from "@/stores/notification";
 import type { Place } from "../types/planner";
 
 const route = useRoute();
 const router = useRouter();
 const planId = route.params.id as string;
+const notificationStore = useNotificationStore();
 
 const commentSectionRef = ref<HTMLElement | null>(null);
+
+// Confirm Modal State
+const confirmState = ref({
+  isOpen: false,
+  title: '',
+  message: '',
+  type: 'info' as 'info' | 'warning' | 'danger',
+  onConfirm: () => {},
+});
+
+const openConfirm = (title: string, message: string, type: 'info' | 'warning' | 'danger', callback: () => void) => {
+  confirmState.value = { isOpen: true, title, message, type, onConfirm: callback };
+};
+
+const handleConfirmAction = () => {
+  confirmState.value.onConfirm();
+  confirmState.value.isOpen = false;
+};
 
 const scrollToComments = () => {
   commentSectionRef.value?.scrollIntoView({ behavior: "smooth" });
@@ -106,7 +127,7 @@ const fetchDetail = async () => {
     }
   } catch (error) {
     console.error("상세 조회 실패:", error);
-    alert("존재하지 않거나 삭제된 여행 계획입니다.");
+    notificationStore.show("오류", "존재하지 않거나 삭제된 여행 계획입니다.", "error");
     router.push("/planner");
   }
 };
@@ -152,7 +173,7 @@ const handleLike = async () => {
     likeCount.value = previousIsLiked
       ? likeCount.value + 1
       : likeCount.value - 1;
-    alert("로그인이 필요합니다.");
+    notificationStore.show("알림", "로그인이 필요합니다.", "info");
   }
 };
 
@@ -179,24 +200,35 @@ const handleFork = async () => {
     return;
   }
 
-  if (!confirm("이 여행 계획을 내 보관함으로 복사하시겠습니까?")) {
-    return;
-  }
+  openConfirm(
+    "계획 가져오기",
+    "이 여행 계획을 내 보관함으로 복사하시겠습니까?",
+    "info",
+    async () => {
+      try {
+        const { data } = await forkTravelPlan(plan.value?.id || "");
+        
+        // 가져오기 성공 알림
+        notificationStore.show("성공", "여행 계획을 성공적으로 가져왔습니다.", "success");
 
-  try {
-    const { data } = await forkTravelPlan(plan.value.id);
-    if (
-      confirm(
-        "여행 계획을 가져왔습니다!\n편집(상세) 페이지로 이동하시겠습니까?"
-      )
-    ) {
-      //  확인 시 새 플랜 ID(newPlanId)로 에디터 페이지 이동
-      router.push(`/planner/${data.newPlanId}`);
+        // 페이지 이동 여부 확인
+        setTimeout(() => {
+          openConfirm(
+            "페이지 이동",
+            "편집 페이지로 이동하여 상세 일정을 수정하시겠습니까?",
+            "info",
+            () => {
+              router.push(`/planner/${data.newPlanId}`);
+            }
+          );
+        }, 500); // 토스트를 보여줄 약간의 지연 시간
+
+      } catch (error) {
+        console.error("Fork 실패:", error);
+        notificationStore.show("알림", "로그인이 필요합니다.", "info");
+      }
     }
-  } catch (error) {
-    console.error("Fork 실패:", error);
-    alert("로그인이 필요합니다.");
-  }
+  );
 };
 
 const handleBack = () => {
@@ -714,5 +746,19 @@ const categoryBudgets = computed(() => {
         </button>
       </div>
     </div>
+    <!-- Footer Section -->
+    <footer class="h-20 flex items-center justify-center text-gray-400 text-sm">
+      &copy; 2024 TripPick. All rights reserved.
+    </footer>
+
+    <!-- Confirm Modal -->
+    <ConfirmModal
+      :isOpen="confirmState.isOpen"
+      :title="confirmState.title"
+      :message="confirmState.message"
+      :type="confirmState.type"
+      @close="confirmState.isOpen = false"
+      @confirm="handleConfirmAction"
+    />
   </div>
 </template>

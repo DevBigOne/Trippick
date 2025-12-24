@@ -52,9 +52,22 @@ const scrollContainer = ref<HTMLElement | null>(null);
 
 const scroll = (direction: "left" | "right") => {
   if (scrollContainer.value) {
-    const scrollAmount = 400; // 카드 너비만큼 스크롤
-    scrollContainer.value.scrollBy({
-      left: direction === "left" ? -scrollAmount : scrollAmount,
+    const firstCard = scrollContainer.value.firstElementChild as HTMLElement;
+    if (!firstCard) return;
+
+    const cardWidth = firstCard.offsetWidth;
+    const gap = 24; // gap-6
+    const slotWidth = cardWidth + gap;
+    
+    // 현재 스크롤 위치에서 몇 번째 슬롯인지 계산
+    const currentScroll = scrollContainer.value.scrollLeft;
+    const currentSlot = Math.round(currentScroll / slotWidth);
+    
+    // 방향에 따라 목표 슬롯 결정
+    const targetSlot = direction === "left" ? currentSlot - 1 : currentSlot + 1;
+    
+    scrollContainer.value.scrollTo({
+      left: targetSlot * slotWidth,
       behavior: "smooth",
     });
   }
@@ -65,12 +78,17 @@ const scroll = (direction: "left" | "right") => {
   <div class="py-16 bg-gray-50/50">
     <div class="container mx-auto px-4">
       <!-- 섹션 헤더 -->
-      <div class="flex items-end justify-between mb-8">
+      <div class="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
         <div>
-          <h2 class="text-3xl font-bold text-gray-900 mb-2">
+          <span class="inline-block py-1 px-3 rounded-full bg-blue-50 text-blue-600 text-[10px] font-bold tracking-[0.2em] uppercase mb-3">
+            Trending
+          </span>
+          <h2 class="text-3xl md:text-4xl font-black text-slate-900 mb-3 tracking-tighter">
             지금 뜨는 여행 일정
           </h2>
-          <p class="text-gray-500">다른 여행자들의 인기 코스를 확인해보세요</p>
+          <p class="text-slate-500 font-medium break-keep">
+            다른 여행자들의 검증된 인기 코스를 확인해보세요
+          </p>
         </div>
 
         <button
@@ -92,54 +110,48 @@ const scroll = (direction: "left" | "right") => {
       </div>
 
       <!-- 캐러셀 컨테이너 -->
-      <div v-else class="relative group">
+      <div v-else class="relative group px-2">
         <!-- 네비게이션 버튼 -->
         <button
-          @click="scroll('left')"
-          class="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-4 z-10 w-12 h-12 bg-white rounded-full shadow-lg border border-gray-100 flex items-center justify-center text-gray-700 hover:text-blue-600 hover:scale-110 transition-all focus:outline-none"
+          @click.stop="scroll('left')"
+          class="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-2 xl:-translate-x-8 z-20 w-14 h-14 bg-white/90 backdrop-blur-sm rounded-full shadow-xl border border-gray-100 flex items-center justify-center text-gray-700 hover:text-blue-600 hover:scale-110 transition-all focus:outline-none opacity-0 group-hover:opacity-100 duration-300"
           aria-label="Previous"
         >
-          <ChevronLeft class="w-6 h-6" />
+          <ChevronLeft class="w-8 h-8" />
         </button>
 
         <button
-          @click="scroll('right')"
-          class="absolute right-0 top-1/2 -translate-y-1/2 translate-x-4 z-10 w-12 h-12 bg-white rounded-full shadow-lg border border-gray-100 flex items-center justify-center text-gray-700 hover:text-blue-600 hover:scale-110 transition-all focus:outline-none"
+          @click.stop="scroll('right')"
+          class="absolute right-0 top-1/2 -translate-y-1/2 translate-x-2 xl:translate-x-8 z-20 w-14 h-14 bg-white/90 backdrop-blur-sm rounded-full shadow-xl border border-gray-100 flex items-center justify-center text-gray-700 hover:text-blue-600 hover:scale-110 transition-all focus:outline-none opacity-0 group-hover:opacity-100 duration-300"
           aria-label="Next"
         >
-          <ChevronRight class="w-6 h-6" />
+          <ChevronRight class="w-8 h-8" />
         </button>
 
         <div
           ref="scrollContainer"
-          class="flex gap-6 overflow-x-auto pb-8 snap-x snap-mandatory scrollbar-hide px-2 relative z-0"
+          class="flex gap-6 overflow-x-auto py-12 px-6 snap-x snap-mandatory scroll-px-6 scrollbar-hide relative z-0"
           style="scrollbar-width: none; -ms-overflow-style: none"
         >
           <div
             v-for="plan in hotPlans"
             :key="plan.id"
             @click.stop="handlePlanClick(plan)"
-            class="snap-center min-w-[300px] md:min-w-[380px] bg-white rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 cursor-pointer overflow-hidden border border-gray-100 flex flex-col"
+            class="snap-start shrink-0 w-full md:w-[calc(50%-0.75rem)] xl:w-[calc(33.333%-1rem)] bg-white rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 cursor-pointer overflow-hidden transform-gpu flex flex-col"
             :class="{
-              'ring-2 ring-blue-500 ring-offset-2 scale-[1.02] shadow-xl':
+              'ring-2 ring-blue-500 ring-offset-2 shadow-xl -translate-y-2':
                 selectedPlanId === plan.id,
-              'hover:-translate-y-1': selectedPlanId !== plan.id,
+              'hover:-translate-y-2': selectedPlanId !== plan.id,
             }"
           >
             <!-- 썸네일 이미지 -->
-            <div class="relative h-48 overflow-hidden shrink-0">
+            <div class="relative h-64 overflow-hidden shrink-0">
               <img
                 :src="plan.thumbnailUrl || '/images/default-thumbnail.jpg'"
                 alt="Plan Thumbnail"
                 class="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
                 @error="handleThumbnailError"
               />
-              <div
-                class="absolute top-4 left-4 bg-black/50 backdrop-blur-sm text-white px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1"
-              >
-                <Map class="w-3 h-3" />
-                여행 계획
-              </div>
             </div>
 
             <!-- 콘텐츠 -->
@@ -164,7 +176,7 @@ const scroll = (direction: "left" | "right") => {
                     plan.author
                   }}</span>
                   <span class="text-xs text-gray-400">{{
-                    new Date(plan.createdDate).toLocaleDateString()
+                    plan.createdAt ? new Date(plan.createdAt).toLocaleDateString() : '-'
                   }}</span>
                 </div>
               </div>

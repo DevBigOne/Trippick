@@ -15,7 +15,7 @@ const requireAuth: NavigationGuard = (_to, _from, next) => {
   const userStore = useUserStore();
   if (!userStore.isLoggedIn) {
     const notificationStore = useNotificationStore();
-    notificationStore.show("인증 필요", "로그인이 필요한 서비스입니다.");
+    notificationStore.show("로그인 필요", "로그인이 필요한 서비스입니다.");
     next({ name: "home" });
   } else {
     next();

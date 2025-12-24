@@ -15,14 +15,37 @@ import {
 } from "lucide-vue-next";
 import { getPublicPlans, forkTravelPlan } from "@/api/planner";
 import Pagination from "@/components/common/Pagination.vue";
+import ConfirmModal from "@/components/ConfirmModal.vue";
+import { useNotificationStore } from "@/stores/notification";
+import { useUserStore } from "@/stores/user";
 
 const router = useRouter();
+const notificationStore = useNotificationStore();
+const userStore = useUserStore();
+
+// Confirm Modal State
+const confirmState = ref({
+  isOpen: false,
+  title: '',
+  message: '',
+  type: 'info' as 'info' | 'warning' | 'danger',
+  onConfirm: () => {},
+});
+
+const openConfirm = (title: string, message: string, type: 'info' | 'warning' | 'danger', callback: () => void) => {
+  confirmState.value = { isOpen: true, title, message, type, onConfirm: callback };
+};
+
+const handleConfirmAction = () => {
+  confirmState.value.onConfirm();
+  confirmState.value.isOpen = false;
+};
 
 interface TravelPlan {
   id: string;
   title: string;
-  author: string; // This is actually username
-  authorNickname: string; // Add this
+  author: string;
+  authorNickname: string;
   description: string;
   places: number;
   budget: number;
@@ -32,7 +55,7 @@ interface TravelPlan {
   forks: number;
   views: number;
   thumbnailUrl?: string;
-  authorAvatar?: string; // Add this, already exists in mapping
+  authorAvatar?: string;
 }
 
 const searchQuery = ref("");
@@ -49,15 +72,19 @@ const pageSize = 16;
 const totalPages = ref(0);
 const totalElements = ref(0);
 
-// 날짜 차이로 기간 계산 (예: 2박 3일)
 const calculateDuration = (startDate: string, endDate: string) => {
   if (!startDate || !endDate) return "미정";
-  const start = new Date(startDate);
-  const end = new Date(endDate);
-  const diffTime = Math.abs(end.getTime() - start.getTime());
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  if (diffDays === 0) return "당일치기";
-  return `${diffDays}박 ${diffDays + 1}일`;
+  try {
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    if (isNaN(start.getTime()) || isNaN(end.getTime())) return "미정";
+    const diffTime = Math.abs(end.getTime() - start.getTime());
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    if (diffDays === 0) return "당일치기";
+    return `${diffDays}박 ${diffDays + 1}일`;
+  } catch (e) {
+    return "미정";
+  }
 };
 
 const fetchPlans = async () => {
@@ -69,18 +96,15 @@ const fetchPlans = async () => {
       keyword: searchQuery.value,
     });
 
-    // PageResponse 처리
     const pageData = response.data;
     totalPages.value = pageData.totalPageCount;
     totalElements.value = pageData.totalElementCount;
 
-    // 백엔드 DTO를 프론트엔드 인터페이스로 매핑
-    // 백엔드 응답 예시: { content: [], ... }
     plans.value = pageData.content.map((item: any) => ({
       id: item.id.toString(),
       title: item.title,
       author: item.author,
-      authorNickname: item.authorNickname || item.author, // 닉네임 추가
+      authorNickname: item.authorNickname || item.author,
       authorAvatar: item.authorProfileImage || "",
       description: item.description || "설명 없음",
       places: item.placeCount || 0,
@@ -102,19 +126,9 @@ const fetchPlans = async () => {
 const fetchPopularTags = async () => {
   isLoadingTags.value = true;
   try {
-    // API 호출 (가상)
     await new Promise((resolve) => setTimeout(resolve, 500));
     popularTags.value = [
-      "제주도",
-      "서울",
-      "부산",
-      "강릉",
-      "경주",
-      "가족여행",
-      "맛집투어",
-      "힐링",
-      "카페",
-      "자연",
+      "제주도", "서울", "부산", "강릉", "경주", "가족여행", "맛집투어", "힐링", "카페", "자연",
     ];
   } catch (error) {
     console.error("인기 태그 로드 실패:", error);
@@ -132,6 +146,11 @@ const handlePageChange = (page: number) => {
   currentPage.value = page;
   fetchPlans();
   window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
+const handleSearch = () => {
+  currentPage.value = 0;
+  fetchPlans();
 };
 
 const toggleTag = (tag: string) => {
@@ -152,68 +171,69 @@ const handleViewDetail = (planId: string) => {
 
 const handleForkPlan = async (e: Event, planId: string) => {
   e.stopPropagation();
-
-  if (!confirm("이 여행 계획을 내 보관함으로 복사하시겠습니까?")) {
-    return;
-  }
-
-  try {
-    const { data } = await forkTravelPlan(planId);
-    if (
-      confirm(
-        "여행 계획을 가져왔습니다!\n편집(상세) 페이지로 이동하시겠습니까?"
-      )
-    ) {
-      // 확인 시 새 플랜 ID(newPlanId)로 에디터 페이지 이동
-      router.push(`/planner/${data.newPlanId}`);
+  openConfirm(
+    "계획 가져오기",
+    "이 여행 계획을 내 보관함으로 복사하시겠습니까?",
+    "info",
+    async () => {
+      try {
+        const { data } = await forkTravelPlan(planId);
+        notificationStore.show("성공", "여행 계획을 성공적으로 가져왔습니다.", "success");
+        setTimeout(() => {
+          openConfirm(
+            "페이지 이동",
+            "편집 페이지로 이동하여 상세 일정을 수정하시겠습니까?",
+            "info",
+            () => {
+              router.push(`/planner/${data.newPlanId}`);
+            }
+          );
+        }, 500);
+      } catch (error) {
+        notificationStore.show("알림", "로그인이 필요합니다.", "info");
+      }
     }
-  } catch (error) {
-    console.error("Fork 실패:", error);
-    alert("로그인이 필요합니다.");
-  }
+  );
 };
 
-// 필터링 로직
 const filteredPlans = computed(() => {
   return plans.value.filter((plan) => {
-    const matchesSearch =
-      plan.title.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
-      plan.description.toLowerCase().includes(searchQuery.value.toLowerCase());
     const matchesTags =
       selectedTags.value.length === 0 ||
       selectedTags.value.every((tag) => plan.tags.includes(tag));
-    return matchesSearch && matchesTags;
+    return matchesTags;
   });
 });
 </script>
 
 <template>
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
     <!-- Header -->
-    <div class="mb-8">
-      <h1 class="text-3xl mb-2 font-bold">여행 계획 커뮤니티</h1>
-      <p class="text-gray-600">
-        다른 여행자들의 계획을 둘러보고 Fork하여 나만의 여행을 만들어보세요
+    <div class="text-center mb-16 fade-in-up">
+      <span class="inline-block py-1 px-3 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold tracking-[0.2em] uppercase mb-4">
+        Community
+      </span>
+      <h1 class="text-4xl md:text-5xl font-black text-slate-900 mb-4 tracking-tighter">
+        여행 계획 커뮤니티
+      </h1>
+      <p class="text-lg text-slate-600 font-medium max-w-2xl mx-auto break-keep leading-relaxed">
+        다른 여행자들의 코스를 둘러보고, 나만의 여행을 계획해보세요.
       </p>
     </div>
 
-    <!-- 개선된 검색 및 필터 영역 -->
-    <div
-      class="border-0 shadow-lg mb-6 overflow-hidden bg-gradient-to-br from-white via-blue-50/20 to-purple-50/20 rounded-lg"
-    >
-      <div class="p-6">
-        <!-- 검색바 -->
-        <div class="relative mb-4">
-          <Search
-            class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400"
-          />
+    <!-- 검색 및 필터 -->
+    <div class="mb-12">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-8">
+        <div class="relative mb-8">
+          <Search class="absolute left-6 top-1/2 -translate-y-1/2 w-6 h-6 text-slate-400" />
           <input
-            placeholder="어디로 떠나고 싶으신가요? (예: 제주도, 부산 맛집, 가족여행)"
+            placeholder="어디로 떠나고 싶으신가요? (예: 제주도, 부산 맛집)"
             v-model="searchQuery"
-            class="w-full pl-12 pr-24 h-14 text-base border-2 border-gray-200 rounded-lg focus:outline-none focus:border-purple-400 transition-all"
+            @keyup.enter="handleSearch"
+            class="w-full pl-16 pr-32 h-16 text-xl bg-slate-50 border border-transparent rounded-2xl focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all placeholder:text-slate-400 font-bold text-slate-900"
           />
           <button
-            class="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-2 hover:bg-purple-50 hover:text-purple-600 px-3 py-1.5 rounded-md transition-colors text-sm font-medium text-gray-600"
+            class="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2 bg-white hover:bg-slate-50 text-slate-700 px-5 py-3 rounded-xl border border-slate-200 shadow-sm transition-all text-sm font-bold"
             @click="showFilters = !showFilters"
           >
             <Filter class="w-4 h-4" />
@@ -221,220 +241,178 @@ const filteredPlans = computed(() => {
           </button>
         </div>
 
-        <!-- 인기 태그 (추천 검색어) -->
         <div>
-          <div class="flex items-center gap-2 mb-3">
-            <TrendingUp class="w-4 h-4 text-purple-600" />
-            <span class="text-sm text-gray-600">인기 검색어</span>
+          <div class="flex items-center gap-2 mb-4">
+            <TrendingUp class="w-4 h-4 text-blue-600" />
+            <span class="text-sm font-bold text-slate-700 uppercase tracking-wider">추천 태그</span>
           </div>
-          <div class="flex flex-wrap gap-2">
-            <div
-              v-if="isLoadingTags"
-              class="bg-gray-200 text-gray-500 px-2.5 py-0.5 rounded-full text-xs font-semibold"
-            >
-              <Loader2 class="w-4 h-4 animate-spin" />
-            </div>
-            <div
-              v-else
+          
+          <div v-if="isLoadingTags" class="flex gap-3">
+            <div v-for="i in 5" :key="i" class="h-9 w-24 bg-slate-100 rounded-full animate-pulse"></div>
+          </div>
+          
+          <div v-else class="flex flex-wrap gap-3">
+            <button
               v-for="tag in popularTags"
               :key="tag"
               @click="toggleTag(tag)"
-              :class="[
-                'cursor-pointer transition-all hover:scale-105 px-2.5 py-0.5 rounded-full text-xs font-semibold border',
+              class="px-5 py-2 rounded-full text-sm font-bold transition-all duration-200"
+              :class="
                 selectedTags.includes(tag)
-                  ? 'bg-gradient-to-r from-blue-500 to-purple-600 text-white border-transparent'
-                  : 'bg-white text-gray-800 border-gray-200 hover:border-purple-400 hover:bg-purple-50',
-              ]"
+                  ? 'bg-slate-900 text-white shadow-md'
+                  : 'bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200'
+              "
             >
-              {{ tag }}
-            </div>
-          </div>
-
-          <!-- 선택된 태그 -->
-          <div
-            v-if="selectedTags.length > 0"
-            class="mt-4 pt-4 border-t border-gray-200"
-          >
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-sm text-gray-600">
-                선택된 태그 ({ selectedTags.length })
-              </span>
-              <button
-                @click="clearAllTags"
-                class="flex items-center h-6 text-xs hover:text-red-600 hover:bg-red-50 px-2 rounded transition-colors"
-              >
-                <X class="w-3 h-3 mr-1" />
-                전체 삭제
-              </button>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <div
-                v-for="tag in selectedTags"
-                :key="tag"
-                @click="toggleTag(tag)"
-                class="flex items-center gap-1 bg-gradient-to-r from-blue-500 to-purple-600 text-white cursor-pointer hover:opacity-80 px-2.5 py-0.5 rounded-full text-xs font-semibold"
-              >
-                {{ tag }}
-                <X class="w-3 h-3" />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 추가 필터 (토글) -->
-        <div
-          v-if="showFilters"
-          class="mt-4 pt-4 border-t border-gray-200 animate-in fade-in slide-in-from-top-2 duration-300"
-        >
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label class="text-sm text-gray-600 mb-2 block">일정</label>
-              <select
-                class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-              >
-                <option>전체</option>
-                <option>당일치기</option>
-                <option>1박2일</option>
-                <option>2박3일</option>
-                <option>3박 이상</option>
-              </select>
-            </div>
-            <div>
-              <label class="text-sm text-gray-600 mb-2 block">예산</label>
-              <select
-                class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-              >
-                <option>전체</option>
-                <option>~30만원</option>
-                <option>30~50만원</option>
-                <option>50~100만원</option>
-                <option>100만원 이상</option>
-              </select>
-            </div>
-            <div>
-              <label class="text-sm text-gray-600 mb-2 block">정렬</label>
-              <select
-                class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-400"
-              >
-                <option>인기순</option>
-                <option>최신순</option>
-                <option>좋아요순</option>
-                <option>Fork순</option>
-              </select>
-            </div>
+              #{{ tag }}
+            </button>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- 검색 결과 -->
-    <div v-if="isLoading" class="flex justify-center p-10">
-      <Loader2 class="w-8 h-8 animate-spin text-purple-600" />
+    <!-- 로딩 상태 -->
+    <div v-if="isLoading" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+      <div v-for="i in 8" :key="i" class="bg-white h-[450px] rounded-2xl shadow-sm border border-slate-100 animate-pulse"></div>
     </div>
 
-    <div
-      v-else
-      class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
-    >
+    <!-- 결과 없음 -->
+    <div v-else-if="filteredPlans.length === 0" class="text-center py-32 bg-white rounded-3xl border border-dashed border-slate-200">
+      <div class="bg-slate-50 w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-6">
+        <Search class="w-10 h-10 text-slate-300" />
+      </div>
+      <h3 class="text-2xl font-black text-slate-900 mb-3 tracking-tight">검색 결과가 없습니다</h3>
+      <p class="text-slate-500 font-medium">다른 키워드로 검색해보세요.</p>
+    </div>
+
+    <!-- 플랜 리스트 -->
+    <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
       <div
         v-for="plan in filteredPlans"
         :key="plan.id"
-        class="group bg-white rounded-lg shadow-md hover:shadow-xl transition-all hover:-translate-y-1 cursor-pointer overflow-hidden border border-gray-100"
+        class="group bg-white rounded-2xl shadow-sm hover:shadow-2xl transition-all duration-300 overflow-hidden border border-slate-100 flex flex-col cursor-pointer hover:-translate-y-1"
+        style="backface-visibility: hidden; transform: translateZ(0);"
         @click="handleViewDetail(plan.id)"
       >
-        <!-- Thumbnail Image -->
-        <div
-          class="relative w-full h-40 overflow-hidden bg-gradient-to-br from-blue-50 to-purple-50"
-        >
-          <!-- Fallback UI (항상 배경에 렌더링) -->
-          <div class="w-full h-full flex items-center justify-center">
-            <span class="text-3xl font-bold text-purple-300">{{
-              plan.authorNickname.substring(0, 3)
-            }}</span>
-          </div>
-
-          <!-- 실제 이미지 (Fallback 위에 겹쳐짐) -->
+        <!-- 썸네일 -->
+        <div class="relative h-56 overflow-hidden bg-slate-100 border-b border-slate-100">
           <img
-            v-if="plan.thumbnailUrl"
-            :src="plan.thumbnailUrl"
+            :src="plan.thumbnailUrl || '/images/default-thumbnail.jpg'"
             :alt="plan.title"
-            class="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
-            @error="(e) => { (e.target as HTMLImageElement).style.display = 'none' }"
+            class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+            @error="(e) => (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?q=80&w=1000&auto=format&fit=crop'"
           />
-
-          <div class="absolute top-2 right-2">
-            <button
-              class="flex items-center gap-1 bg-white/90 backdrop-blur-sm hover:bg-white hover:text-purple-600 border border-gray-200 hover:border-purple-300 transition-all px-2 py-1 rounded text-xs font-medium shadow-sm"
-              @click="(e) => handleForkPlan(e, plan.id)"
+          <!-- 뱃지 영역 -->
+          <div class="absolute top-3 left-3 flex flex-col gap-2">
+             <span v-if="userStore.isLoggedIn && plan.author === userStore.currentUser?.username" class="bg-blue-600 text-white text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider shadow-md">
+                My Plan
+             </span>
+          </div>
+          
+          <!-- Fork 버튼 (Hover 시 등장) -->
+          <div class="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
+             <button 
+                @click.stop="handleForkPlan($event, plan.id)"
+                class="bg-white text-slate-900 px-6 py-2.5 rounded-full font-bold shadow-xl flex items-center gap-2 hover:bg-blue-50 transform translate-y-2 group-hover:translate-y-0 transition-all"
             >
-              <GitFork class="w-3 h-3" />
-              Fork
+                <GitFork class="w-4 h-4" /> 가져오기
             </button>
           </div>
         </div>
 
-        <div class="p-4 pb-3">
-          <h3 class="text-base font-semibold line-clamp-1 mb-1">
+        <!-- 컨텐츠 (텍스트 영역) -->
+        <div class="p-6 flex flex-col flex-1">
+          <!-- 제목 (크게) -->
+          <h3 class="text-xl font-black text-slate-900 mb-3 line-clamp-1 group-hover:text-blue-600 transition-colors tracking-tight">
             {{ plan.title }}
           </h3>
-          <p class="text-xs text-gray-500 mb-3">by {{ plan.author }}</p>
+          
+          <!-- 작성자 -->
+          <div class="text-sm text-slate-500 mb-5 flex items-center gap-2 font-medium">
+            <div class="w-6 h-6 rounded-full bg-slate-200 overflow-hidden border border-slate-100">
+               <img :src="plan.authorAvatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${plan.author}`" class="w-full h-full object-cover" />
+            </div>
+            by <span class="text-slate-700 font-bold">{{ plan.authorNickname }}</span>
+          </div>
 
-          <p class="text-sm text-gray-600 line-clamp-2 mb-3 h-10">
-            {{ plan.description }}
+          <!-- 설명 -->
+          <p class="text-base text-slate-600 line-clamp-2 mb-6 leading-relaxed font-medium">
+            {{ plan.description || '여행 설명이 없습니다.' }}
           </p>
 
-          <div class="flex flex-wrap gap-1 mb-3">
+          <!-- 태그 -->
+          <div class="flex flex-wrap gap-1.5 mb-6">
             <span
               v-for="tag in plan.tags.slice(0, 3)"
               :key="tag"
-              class="bg-gray-100 text-gray-800 text-xs px-2 py-0.5 rounded-full"
+              class="text-[11px] font-bold text-slate-500 bg-slate-50 px-2.5 py-1 rounded-md border border-slate-100"
             >
-              {{ tag }}
+              #{{ tag }}
             </span>
           </div>
-
-          <div
-            class="grid grid-cols-3 gap-2 pt-3 border-t border-gray-100 text-xs"
-          >
-            <div class="flex flex-col items-center gap-1 text-gray-600">
-              <MapPin class="w-3 h-3" />
-              <span>{{ plan.places }}곳</span>
+          
+          <!-- 상세 정보 (하단 고정) -->
+          <div class="mt-auto">
+            <div class="grid grid-cols-3 gap-2 py-4 border-t border-slate-100 mb-2">
+              <div class="flex flex-col items-center justify-center text-center gap-1">
+                <MapPin class="w-4 h-4 text-slate-400" />
+                <span class="text-xs font-black text-slate-700">{{ plan.places }}곳</span>
+              </div>
+              <div class="flex flex-col items-center justify-center text-center gap-1 border-l border-r border-slate-100">
+                <Calendar class="w-4 h-4 text-slate-400" />
+                <span class="text-xs font-black text-slate-700">{{ plan.duration }}</span>
+              </div>
+              <div class="flex flex-col items-center justify-center text-center gap-1">
+                <span class="text-sm font-black text-slate-400">₩</span>
+                <span class="text-xs font-black text-slate-700">{{ (plan.budget / 10000).toLocaleString() }}만</span>
+              </div>
             </div>
-            <div class="flex flex-col items-center gap-1 text-gray-600">
-              <Calendar class="w-3 h-3" />
-              <span>{{ plan.duration }}</span>
-            </div>
-            <div class="flex flex-col items-center gap-1 text-gray-600">
-              <span class="text-sm font-semibold">₩</span>
-              <span>{{ (plan.budget / 10000).toFixed(0) }}만</span>
-            </div>
-          </div>
-
-          <div
-            class="flex items-center justify-between pt-2 mt-2 text-xs text-gray-500"
-          >
-            <div class="flex items-center gap-1">
-              <Heart class="w-3 h-3" />
-              <span>{{ plan.likes }}</span>
-            </div>
-            <div class="flex items-center gap-1">
-              <GitFork class="w-3 h-3" />
-              <span>{{ plan.forks }}</span>
-            </div>
-            <div class="flex items-center gap-1">
-              <Eye class="w-3 h-3" />
-              <span>{{ plan.views }}</span>
+            
+            <!-- 하단 통계 -->
+            <div class="flex items-center justify-between pt-3 border-t border-slate-50 text-xs font-bold text-slate-400">
+               <div class="flex items-center gap-1.5 transition-colors" :class="plan.isLiked ? 'text-red-500' : 'text-slate-400'">
+                  <Heart class="w-4 h-4" :class="{'fill-current': plan.isLiked}" />
+                  <span>{{ plan.likes }}</span>
+               </div>
+               <div class="flex items-center gap-3">
+                  <div class="flex items-center gap-1.5">
+                     <GitFork class="w-4 h-4" />
+                     <span>{{ plan.forks }}</span>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                     <Eye class="w-4 h-4" />
+                     <span>{{ plan.views }}</span>
+                  </div>
+               </div>
             </div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Pagination -->
     <Pagination
       :current-page="currentPage"
       :total-pages="totalPages"
       @page-change="handlePageChange"
     />
+
+    <ConfirmModal
+      :isOpen="confirmState.isOpen"
+      :title="confirmState.title"
+      :message="confirmState.message"
+      :type="confirmState.type"
+      @close="confirmState.isOpen = false"
+      @confirm="handleConfirmAction"
+    />
   </div>
 </template>
+
+<style scoped>
+.fade-in-up {
+  animation: fadeInUp 0.8s ease-out forwards;
+  opacity: 0;
+  transform: translateY(20px);
+}
+@keyframes fadeInUp {
+  to { opacity: 1; transform: translateY(0); }
+}
+</style>

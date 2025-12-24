@@ -37,6 +37,8 @@ import InviteMemberModal from "../../components/planner/InviteMemberModal.vue";
 import TagSelector from "../../components/TagSelector.vue";
 import VueDraggable from "vuedraggable";
 import type { Place, TravelPlan } from "../../types/planner";
+import { useNotificationStore } from "@/stores/notification";
+import ConfirmModal from "@/components/ConfirmModal.vue";
 import {
   listAttractions,
   listSidos,
@@ -60,9 +62,40 @@ const planId = route.params.id as string;
 const isNew = planId === "new";
 
 // --- User Store ---------------------------------------
+// --- User Store ---------------------------------------
 const userStore = useUserStore();
 import { usePlannerStore } from "@/stores/planner";
 const plannerStore = usePlannerStore();
+const notificationStore = useNotificationStore();
+
+// Confirm Modal State
+const confirmState = ref({
+  isOpen: false,
+  title: "",
+  message: "",
+  type: "info" as "info" | "warning" | "danger",
+  onConfirm: () => {},
+});
+
+const openConfirm = (
+  title: string,
+  message: string,
+  type: "info" | "warning" | "danger",
+  callback: () => void
+) => {
+  confirmState.value = {
+    isOpen: true,
+    title,
+    message,
+    type,
+    onConfirm: callback,
+  };
+};
+
+const handleConfirmAction = () => {
+  confirmState.value.onConfirm();
+  confirmState.value.isOpen = false;
+};
 
 // --- Helper Functions ---------------------------------
 const getToday = () => {
@@ -432,9 +465,17 @@ const addDay = () => {
 
 const deleteDay = (index: number) => {
   const targetDay = plan.value.days[index];
-  if (targetDay && confirm(`${targetDay.title} 삭제하시겠습니까?`)) {
-    plan.value.days.splice(index, 1);
-    recalculateDates();
+  if (targetDay) {
+    openConfirm(
+      "일정 삭제",
+      `${targetDay.title}의 모든 장소가 삭제됩니다. 정말 삭제하시겠습니까?`,
+      "danger",
+      () => {
+        plan.value.days.splice(index, 1);
+        recalculateDates();
+        notificationStore.show("성공", "일정이 삭제되었습니다.", "success");
+      }
+    );
   }
 };
 
@@ -667,7 +708,7 @@ const deletePlace = (dayIndex: number, placeId: string) => {
 
 const savePlan = async () => {
   if (!plan.value.title) {
-    alert("여행 제목을 입력해주세요.");
+    notificationStore.show("알림", "여행 제목을 입력해주세요.", "info");
     return;
   }
 
@@ -685,23 +726,34 @@ const savePlan = async () => {
     if (isNew) {
       const response = await createTravelPlan(payload);
       const newPlanId = response.data.id;
-      alert("여행 계획이 저장되었습니다.");
+      notificationStore.show("성공", "여행 계획이 저장되었습니다.", "success");
       router.replace(`/planner/${newPlanId}`);
     } else if (planId) {
       await updateTravelPlan(planId, payload);
-      alert("여행 계획이 수정되었습니다.");
+      notificationStore.show("성공", "여행 계획이 수정되었습니다.", "success");
       router.push("/planner");
     }
   } catch (error) {
     console.error("저장 실패:", error);
-    alert("저장에 실패했습니다. 잠시 후 다시 시도해주세요.");
+    notificationStore.show(
+      "실패",
+      "저장에 실패했습니다. 잠시 후 다시 시도해주세요.",
+      "error"
+    );
   }
 };
 
 const handleImageUpload = async (e: Event) => {
   const file = (e.target as HTMLInputElement).files?.[0];
   if (file) {
-    if (file.size > 10 * 1024 * 1024) return alert("파일 10MB 이하만 가능");
+    if (file.size > 10 * 1024 * 1024) {
+      notificationStore.show(
+        "알림",
+        "파일 크기는 10MB 이하만 가능합니다.",
+        "warning"
+      );
+      return;
+    }
 
     const formData = new FormData();
     formData.append("file", file);
@@ -711,9 +763,10 @@ const handleImageUpload = async (e: Event) => {
       thumbnailUrl.value = data.url;
       plan.value.thumbnailUrl = data.url;
       console.log("업로드 성공:", data.url);
+      notificationStore.show("성공", "이미지가 업로드되었습니다.", "success");
     } catch (error) {
       console.error("이미지 업로드 실패:", error);
-      alert("이미지 업로드에 실패했습니다.");
+      notificationStore.show("실패", "이미지 업로드에 실패했습니다.", "error");
     }
   }
 };
@@ -1227,6 +1280,16 @@ const handleQuickAdd = (item: any) => {
       @close="isInviteModalOpen = false"
       @member-invited="fetchMembers"
       @member-removed="fetchMembers"
+    />
+
+    <!-- Confirm Modal -->
+    <ConfirmModal
+      :isOpen="confirmState.isOpen"
+      :title="confirmState.title"
+      :message="confirmState.message"
+      :type="confirmState.type"
+      @close="confirmState.isOpen = false"
+      @confirm="handleConfirmAction"
     />
   </div>
 </template>
