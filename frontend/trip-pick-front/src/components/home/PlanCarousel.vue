@@ -78,12 +78,17 @@ const scroll = (direction: "left" | "right") => {
   <div class="py-16 bg-gray-50/50">
     <div class="container mx-auto px-4">
       <!-- 섹션 헤더 -->
-      <div class="flex items-end justify-between mb-8">
+      <div class="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
         <div>
-          <h2 class="text-3xl font-bold text-gray-900 mb-2">
+          <span class="inline-block py-1 px-3 rounded-full bg-blue-50 text-blue-600 text-[10px] font-bold tracking-[0.2em] uppercase mb-3">
+            Trending
+          </span>
+          <h2 class="text-3xl md:text-4xl font-black text-slate-900 mb-3 tracking-tighter">
             지금 뜨는 여행 일정
           </h2>
-          <p class="text-gray-500">다른 여행자들의 인기 코스를 확인해보세요</p>
+          <p class="text-slate-500 font-medium break-keep">
+            다른 여행자들의 검증된 인기 코스를 확인해보세요
+          </p>
         </div>
 
         <button
@@ -147,12 +152,6 @@ const scroll = (direction: "left" | "right") => {
                 class="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
                 @error="handleThumbnailError"
               />
-              <div
-                class="absolute top-4 left-4 bg-black/50 backdrop-blur-sm text-white px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1"
-              >
-                <Map class="w-3 h-3" />
-                여행 계획
-              </div>
             </div>
 
             <!-- 콘텐츠 -->
