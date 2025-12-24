@@ -112,14 +112,23 @@ public class PlannerController {
 		}
 	}
 
-	@Operation(summary = "커뮤니티 여행 계획 목록 조회", description = "공개된 여행 계획 목록을 조회합니다.")
+	@Operation(summary = "커뮤니티 여행 계획 목록 조회", description = "공개된 여행 계획 목록을 조회합니다. 검색 및 정렬 기능을 포함합니다.")
 	@GetMapping("/public")
 	public ResponseEntity<PageResponse<TravelPlanResponse>> getPublicPlans(
 		@RequestParam(defaultValue = "0") int page,
-		@RequestParam(defaultValue = "16") int size
+		@RequestParam(defaultValue = "16") int size,
+		@RequestParam(required = false) String keyword,
+		@RequestParam(defaultValue = "latest") String sort
 	) {
-		PageResponse<TravelPlanResponse> plans = plannerService.getPublicTravelPlans(page, size);
+		PageResponse<TravelPlanResponse> plans = plannerService.getPublicTravelPlans(page, size, keyword, sort);
 		return ResponseEntity.ok(plans);
+	}
+
+	@Operation(summary = "인기 태그 목록 조회", description = "커뮤니티에서 가장 많이 사용된 태그 상위 10개를 조회합니다.")
+	@GetMapping("/tags/popular")
+	public ResponseEntity<List<String>> getPopularTags() {
+		List<String> tags = plannerService.getPopularTags();
+		return ResponseEntity.ok(tags);
 	}
 
 	@Operation(summary = "인기 여행 계획 Top 5 조회", description = "자정마다 갱신된(가정) 인기 여행 계획을 조회합니다.")

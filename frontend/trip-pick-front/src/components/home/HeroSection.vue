@@ -96,9 +96,12 @@ const goToPlanner = () => {
 </script>
 
 <template>
-  <div class="relative w-full h-[80vh] min-h-[600px] flex items-center justify-center overflow-hidden bg-black">
+  <div class="relative w-full h-[80vh] min-h-[600px] flex items-center justify-center overflow-hidden bg-slate-950">
     <!-- 배경 이미지 및 오버레이 -->
     <div class="absolute inset-0 z-0">
+      <!-- 기본 배경 그라데이션 (이미지 로딩 전 노출되어 검은 화면 방지) -->
+      <div class="absolute inset-0 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900"></div>
+      
       <!-- 동적 배경 이미지 -->
       <transition name="fade" appear>
         <img
@@ -110,14 +113,14 @@ const goToPlanner = () => {
         />
       </transition>
       <!-- 오버레이: 이미지를 살리면서 텍스트 가독성 확보 -->
-      <div class="absolute inset-0 bg-gradient-to-b from-black/50 via-black/20 to-black/60"></div>
+      <div class="absolute inset-0 bg-black/40"></div>
     </div>
 
     <!-- 메인 콘텐츠 -->
     <div class="relative z-10 container mx-auto px-4 text-center text-white">
       <div class="mb-8 fade-in-up">
         <span class="inline-block py-1 px-3 rounded-full bg-white/10 backdrop-blur-sm border border-white/20 text-xs md:text-sm font-bold tracking-widest uppercase mb-6 text-blue-200">
-          Premium Travel Planner
+          Smart Travel Planner
         </span>
         <h1 class="text-5xl md:text-8xl font-black tracking-tighter mb-6 leading-tight drop-shadow-2xl">
           당신의 여행을 <br class="md:hidden" />

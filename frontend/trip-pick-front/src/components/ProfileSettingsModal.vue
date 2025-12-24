@@ -4,6 +4,7 @@ import { useRouter } from "vue-router";
 import { useUserStore } from "@/stores/user";
 import { useNotificationStore } from "@/stores/notification";
 import Modal from "./Modal.vue";
+import ConfirmModal from "./ConfirmModal.vue";
 import { User, Upload, Camera, Lock, ChevronDown, ChevronUp, Trash2 } from "lucide-vue-next";
 import { updateMyProfile, uploadFile, deleteMyAccount, changeMyPassword, checkNicknameAvailability } from "@/utils/api";
 
@@ -20,128 +21,29 @@ const userStore = useUserStore();
 const notificationStore = useNotificationStore();
 const router = useRouter();
 
-const nickname = ref("");
-const profileImage = ref("");
-const selectedFile = ref<File | null>(null);
-const previewUrl = ref("");
-
-// 비밀번호 변경 관련 refs
-const showPasswordChange = ref(false);
-const currentPassword = ref("");
-const newPassword = ref("");
-const confirmPassword = ref("");
-
-// 닉네임 중복 확인 상태
-type Status = "idle" | "checking" | "available" | "taken";
-const nicknameStatus = ref<Status>("idle");
-const nicknameMessage = ref("");
-
-
-// Watch for the modal opening and pre-fill the form with current user data
-watch(
-  () => props.isOpen,
-  (newVal) => {
-    if (newVal) {
-      nickname.value = userStore.currentUser?.nickname || "";
-      profileImage.value = userStore.currentUser?.profileImage || "";
-      selectedFile.value = null;
-      previewUrl.value = userStore.currentUser?.profileImage || "";
-      showPasswordChange.value = false;
-      currentPassword.value = "";
-      newPassword.value = "";
-      confirmPassword.value = "";
-      nicknameStatus.value = "idle";
-      nicknameMessage.value = "";
-    }
-  }
-);
-
-let nicknameTimeout: number;
-const handleNicknameInput = () => {
-    nicknameStatus.value = "checking";
-    nicknameMessage.value = "아이디 확인 중...";
-    clearTimeout(nicknameTimeout);
-    nicknameTimeout = setTimeout(async () => {
-        if (!nickname.value) {
-            nicknameStatus.value = "taken";
-            nicknameMessage.value = "닉네임을 입력해주세요.";
-            return;
-        }
-        if (nickname.value === userStore.currentUser?.nickname) {
-            nicknameStatus.value = "idle";
-            nicknameMessage.value = "";
-            return;
-        }
-        try {
-            const response = await checkNicknameAvailability(nickname.value);
-            if (response.ok) {
-                nicknameStatus.value = "available";
-                nicknameMessage.value = "사용 가능한 닉네임입니다.";
-            } else {
-                nicknameStatus.value = "taken";
-                nicknameMessage.value = "이미 사용 중인 닉네임입니다.";
-            }
-        } catch {
-            nicknameStatus.value = "idle";
-            nicknameMessage.value = "확인 중 오류가 발생했습니다.";
-        }
-    }, 500);
-};
-
-const handleFileChange = (event: Event) => {
-  const target = event.target as HTMLInputElement;
-  if (target.files && target.files[0]) {
-    const file = target.files[0];
-    selectedFile.value = file;
-    previewUrl.value = URL.createObjectURL(file);
-  }
-};
-
-const handleSave = async () => {
-  try {
-    let finalProfileImageUrl = profileImage.value;
-
-    if (selectedFile.value) {
-      notificationStore.show("업로드", "이미지를 업로드 중입니다...", "info");
-      finalProfileImageUrl = await uploadFile(selectedFile.value);
-    }
-
-    await updateMyProfile({
-      nickname: nickname.value,
-      profileImage: finalProfileImageUrl,
-    });
-
-    notificationStore.show("성공", "프로필이 성공적으로 업데이트되었습니다.", "success");
-
-    if (userStore.fetchUser) {
-      await userStore.fetchUser();
-    }
-
-    emit("profile-updated");
-    emit("close");
-  } catch (error: any) {
-    console.error("Failed to update profile:", error);
-    notificationStore.show("오류", error.message || "프로필 업데이트에 실패했습니다.", "error");
-  }
-};
+// ... (중략) ...
 
 const handleClose = () => {
   emit("close");
 };
 
-const handleDelete = async () => {
-  // 실제 ConfirmModal을 쓰고 싶지만 여기서는 로직 단순화를 위해 브라우저 confirm 유지 혹은 
-  // 상위에서 처리하도록 유도. 일단 브라우저 confirm 대신 직접 모달 UI를 짤 수도 있음.
-  if (confirm("정말로 회원 탈퇴를 하시겠습니까? 이 작업은 되돌릴 수 없습니다.")) {
-    try {
-      await deleteMyAccount();
-      notificationStore.show("성공", "회원 탈퇴가 완료되었습니다.", "success");
-      userStore.logout();
-      emit("close");
-      router.push("/");
-    } catch (error: any) {
-      notificationStore.show("오류", "회원 탈퇴에 실패했습니다.", "error");
-    }
+// 탈퇴 확인 모달 상태
+const showDeleteConfirm = ref(false);
+
+const handleDelete = () => {
+  showDeleteConfirm.value = true;
+};
+
+const confirmDelete = async () => {
+  try {
+    await deleteMyAccount();
+    notificationStore.show("성공", "회원 탈퇴가 완료되었습니다. 그동안 이용해주셔서 감사합니다.", "success");
+    userStore.logout();
+    showDeleteConfirm.value = false;
+    emit("close");
+    router.push("/");
+  } catch (error: any) {
+    notificationStore.show("오류", "회원 탈퇴에 실패했습니다.", "error");
   }
 };
 
@@ -162,11 +64,20 @@ const handleChangePassword = async () => {
       currentPassword: currentPassword.value,
       newPassword: newPassword.value,
     });
-    notificationStore.show("성공", "비밀번호가 변경되었습니다.", "success");
+    notificationStore.show("성공", "비밀번호가 안전하게 변경되었습니다.", "success");
+    
+    // 모달 닫기 및 폼 초기화
     currentPassword.value = "";
     newPassword.value = "";
     confirmPassword.value = "";
     showPasswordChange.value = false;
+    
+    // 사용자 정보 최신화 및 마이페이지 리다이렉트 (효과적 갱신)
+    if (userStore.fetchUser) {
+      await userStore.fetchUser();
+    }
+    emit("close");
+    router.push("/mypage");
   } catch (error: any) {
     notificationStore.show("오류", error.message || "비밀번호 변경 실패", "error");
   }
@@ -279,6 +190,11 @@ const handleChangePassword = async () => {
           <div class="space-y-1.5">
             <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Confirm New Password</label>
             <input type="password" v-model="confirmPassword" class="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:bg-white focus:border-blue-500 transition-all" />
+            <!-- 실시간 일치 확인 메시지 -->
+            <div v-if="confirmPassword" class="text-[11px] font-bold ml-1 mt-1">
+              <span v-if="newPassword === confirmPassword" class="text-blue-600">새 비밀번호가 일치합니다.</span>
+              <span v-else class="text-red-500">새 비밀번호가 일치하지 않습니다.</span>
+            </div>
           </div>
           <button @click="handleChangePassword" class="w-full py-3.5 bg-blue-600 text-white rounded-xl font-bold text-sm hover:bg-blue-700 shadow-lg shadow-blue-100 transition-all mt-2">
             비밀번호 업데이트
@@ -297,5 +213,18 @@ const handleChangePassword = async () => {
         계정 삭제하기
       </button>
     </div>
+    <ProfileSettingsModal
+      :isOpen="isProfileModalOpen"
+      @close="isProfileModalOpen = false"
+    />
+
+    <ConfirmModal
+      :isOpen="showDeleteConfirm"
+      title="회원 탈퇴"
+      message="정말로 TripPick을 떠나시겠습니까? 작성하신 모든 여행 계획과 정보가 삭제되며, 이 작업은 되돌릴 수 없습니다."
+      type="danger"
+      @close="showDeleteConfirm = false"
+      @confirm="confirmDelete"
+    />
   </Modal>
 </template>

@@ -191,6 +191,8 @@ const updatePlanMarkers = (places: any[]) => {
 
       (customMarker as any).dayIndex = dayIndex;
       (customMarker as any).orderIndex = index;
+      (customMarker as any).contentId = id;
+      (customMarker as any).placeData = place;
 
       planMarkersMap.set(id, customMarker);
     }
@@ -227,35 +229,91 @@ const updatePlanMarkers = (places: any[]) => {
   updateVisibility();
 };
 
-// [Helper] 마커 DOM 생성 함수 (분리)
+// [Helper] 마커 DOM 생성 함수 (플래너 일정용: 번호 포함)
 const createMarkerContent = (
   place: any,
   index: number,
   color: string,
   position: any
 ) => {
-  const content = document.createElement("div");
-  content.className =
-    "relative group cursor-pointer hover:scale-110 transition-transform duration-200 z-10";
+  const container = document.createElement("div");
+  container.className = "relative flex flex-col items-center group cursor-pointer transition-transform duration-300 hover:-translate-y-1 hover:scale-110 z-30";
 
-  content.addEventListener("click", () => {
+  container.addEventListener("click", () => {
     openOverlay(place, { getPosition: () => position });
   });
 
+  // Pin Head (Circle with Number)
   const pinHead = document.createElement("div");
-  pinHead.className =
-    "w-8 h-8 rounded-full shadow-lg flex items-center justify-center font-bold text-white text-sm relative z-20 border-2 border-white";
+  pinHead.className = "w-9 h-9 rounded-full shadow-2xl flex items-center justify-center font-black text-white text-[13px] relative z-20 border-[3px] border-white ring-1 ring-black/5";
   pinHead.style.backgroundColor = color;
   pinHead.innerText = String(index + 1);
-  content.appendChild(pinHead);
+  container.appendChild(pinHead);
 
+  // Pin Tail (Triangle)
   const pinTail = document.createElement("div");
-  pinTail.className =
-    "absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 rotate-45 z-10";
+  pinTail.className = "absolute -bottom-1 w-3 h-3 rotate-45 z-10 shadow-lg";
   pinTail.style.backgroundColor = color;
-  content.appendChild(pinTail);
+  container.appendChild(pinTail);
 
-  return content;
+  return container;
+};
+
+// [Helper] 검색 마커 DOM 생성 함수 (순위에 따른 차별화된 디자인)
+const createSearchMarkerContent = (place: any, position: any) => {
+  const container = document.createElement("div");
+  container.className = "relative flex flex-col items-center group cursor-pointer transition-all duration-300 hover:-translate-y-2 z-20";
+
+  container.addEventListener("click", () => {
+    openOverlay(place, { getPosition: () => position });
+  });
+
+  const rank = place.rank;
+  const isTopRank = rank && rank <= 3;
+
+  if (isTopRank) {
+    // 1, 2, 3등: 적절한 크기의 핀(못) 모양 마커
+    const pin = document.createElement("div");
+    pin.className = "relative w-8 h-8 rounded-full flex items-center justify-center font-black text-white text-xs z-20 border-2 border-white shadow-lg transition-transform group-hover:scale-110";
+    
+    // 순위별 금, 은, 동 색상
+    if (rank === 1) pin.className += " bg-amber-400 text-amber-950";
+    else if (rank === 2) pin.className += " bg-slate-300 text-slate-900";
+    else if (rank === 3) pin.className += " bg-orange-500 text-white";
+    
+    pin.innerText = String(rank);
+    container.appendChild(pin);
+
+    // 뾰족한 꼬리
+    const tail = document.createElement("div");
+    tail.className = "absolute -bottom-1 w-2.5 h-2.5 rotate-45 z-10 shadow-sm border-r border-b border-white/30";
+    if (rank === 1) tail.className += " bg-amber-400";
+    else if (rank === 2) tail.className += " bg-slate-300";
+    else tail.className += " bg-orange-500";
+    container.appendChild(tail);
+  } else {
+    // 나머지: 선명하고 세련된 인디고 핀 (지도와 확실히 대비됨)
+    const pin = document.createElement("div");
+    pin.className = "w-5 h-5 bg-indigo-600 rounded-full border-[2.5px] border-white shadow-[0_4px_12px_rgba(79,70,229,0.4)] ring-1 ring-black/5 transition-all group-hover:bg-blue-400 group-hover:scale-125 flex items-center justify-center relative z-20";
+    
+    // 내부 작은 흰색 점
+    const inner = document.createElement("div");
+    inner.className = "w-1.5 h-1.5 bg-white rounded-full opacity-80 shadow-inner";
+    pin.appendChild(inner);
+    container.appendChild(pin);
+
+    // 꼬리
+    const tail = document.createElement("div");
+    tail.className = "absolute -bottom-0.5 w-2 h-2 rotate-45 bg-indigo-600 z-10 border-r border-b border-white/20 transition-colors group-hover:bg-blue-400";
+    container.appendChild(tail);
+
+    // Glow Animation
+    const glow = document.createElement("div");
+    glow.className = "absolute w-8 h-8 bg-indigo-400/30 rounded-full animate-ping opacity-0 group-hover:opacity-100";
+    container.appendChild(glow);
+  }
+
+  return container;
 };
 
 const updateSearchMarkers = (attractions: any[], latestPlaces?: any[]) => {
@@ -303,21 +361,29 @@ const updateSearchMarkers = (attractions: any[], latestPlaces?: any[]) => {
       place.longitude
     );
 
-    const marker = new window.kakao.maps.Marker({
+    const rank = place.rank;
+    const isTopRank = rank && rank <= 3;
+    const content = createSearchMarkerContent(place, markerPosition);
+
+    // zIndex 계산: 순위가 높을수록(작을수록) 더 큰 zIndex 부여
+    let zIndex = 10;
+    if (isTopRank) {
+      zIndex = 60 - rank; // 1등: 59, 2등: 58, 3등: 57
+    }
+
+    const marker = new window.kakao.maps.CustomOverlay({
       position: markerPosition,
-      zIndex: 2, // 검색 마커는 계획 마커 아래에 표시
+      content: content,
+      map: map,
+      yAnchor: 0.5,
+      zIndex: zIndex
     });
 
     // 마커에 ID 저장 (외부 제어용)
     const markerId = place.no || place.contentId || place.contentid || place.id;
     (marker as any).contentId = String(markerId);
+    (marker as any).placeData = place; // 데이터 저장
 
-    // 마커 클릭 시 커스텀 오버레이 표시
-    window.kakao.maps.event.addListener(marker, "click", () => {
-      openOverlay(place, marker);
-    });
-
-    marker.setMap(map);
     searchMarkers.push(marker);
     bounds.extend(markerPosition);
   });
@@ -534,19 +600,42 @@ onMounted(() => {
 
 // [Expose] 외부 노출 메서드
 const selectMarker = (contentId: string) => {
-  const targetMarker = searchMarkers.find(
-    (m: any) => m.contentId === String(contentId)
+  const idStr = String(contentId);
+  
+  // 1. 검색 결과(핫플레이스) 마커에서 찾기
+  let targetMarker = searchMarkers.find(
+    (m: any) => m.contentId === idStr
   );
 
-  if (targetMarker) {
-    // 줌 레벨 조정 (상세 보기)
-    map.setLevel(3, { animate: true });
+  // 2. 만약 없으면 플랜 마커에서 찾기
+  if (!targetMarker) {
+    targetMarker = Array.from(planMarkersMap.values()).find(
+      (m: any) => String(m.contentId) === idStr
+    );
+  }
 
-    // 해당 마커의 클릭 이벤트 트리거 (오버레이 열기)
-    window.kakao.maps.event.trigger(targetMarker, "click");
+  if (targetMarker) {
+    // 줌 레벨 조정
+    map.setLevel(3, { animate: true });
 
     // 지도를 해당 마커 위치로 부드럽게 이동
     map.panTo(targetMarker.getPosition());
+
+    // 마커 강조 효과 (커스텀 오버레이의 경우 DOM 제어)
+    const content = targetMarker.getContent();
+    if (content instanceof HTMLElement) {
+      // 기존에 강조된 마커가 있다면 원복 로직이 필요할 수 있으나, 
+      // 간단히 현재 마커를 scale-125 처리
+      content.classList.add('scale-125', 'z-50');
+      // 일정 시간 후 원복하거나 선택 유지 (여기서는 선택 유지)
+    }
+
+    // 상세 정보 오버레이 열기 (해당 장소 데이터를 찾아야 함)
+    // selectMarker 호출 시 데이터를 같이 넘겨받거나, 마커에 저장된 데이터를 활용
+    const placeData = (targetMarker as any).placeData;
+    if (placeData) {
+      openOverlay(placeData, targetMarker);
+    }
   }
 };
 
