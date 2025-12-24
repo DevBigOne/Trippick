@@ -419,19 +419,19 @@ onMounted(() => { loadAll(); });
         </div>
         <div class="space-y-6 mb-12">
           <label class="block text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] ml-1">등급 선택</label>
-          <div class="grid grid-cols-2 gap-6">
-            <button @click="newRole = 'ROLE_USER'" class="flex flex-col items-center gap-4 p-8 rounded-3xl border-2 transition-all text-left" :class="newRole === 'ROLE_USER' ? 'border-blue-500 bg-blue-50 shadow-inner' : 'border-slate-50 hover:border-slate-100 bg-white'">
-              <UsersIcon class="w-10 h-10" :class="newRole === 'ROLE_USER' ? 'text-blue-600' : 'text-slate-200'" />
+          <div class="grid grid-cols-2 gap-4 md:gap-6">
+            <button @click="newRole = 'ROLE_USER'" class="flex flex-col items-center gap-3 p-6 md:p-8 rounded-3xl border-2 transition-all text-left" :class="newRole === 'ROLE_USER' ? 'border-blue-500 bg-blue-50 shadow-inner' : 'border-slate-50 hover:border-slate-100 bg-white'">
+              <UsersIcon class="w-8 h-8 md:w-10 md:h-10" :class="newRole === 'ROLE_USER' ? 'text-blue-600' : 'text-slate-200'" />
               <div class="text-center">
-                <div class="text-lg font-black" :class="newRole === 'ROLE_USER' ? 'text-blue-900' : 'text-slate-700'">일반 사용자</div>
-                <div class="text-xs font-bold text-slate-400 mt-1">Standard Access</div>
+                <div class="text-base md:text-lg font-black whitespace-nowrap" :class="newRole === 'ROLE_USER' ? 'text-blue-900' : 'text-slate-700'">일반 사용자</div>
+                <div class="text-[10px] font-bold text-slate-400 mt-1 uppercase tracking-tighter">Standard</div>
               </div>
             </button>
-            <button @click="newRole = 'ROLE_ADMIN'" class="flex flex-col items-center gap-4 p-8 rounded-3xl border-2 transition-all text-left" :class="newRole === 'ROLE_ADMIN' ? 'border-slate-900 bg-slate-900 shadow-xl' : 'border-slate-50 hover:border-slate-100 bg-white'">
-              <ShieldCheckIcon class="w-10 h-10" :class="newRole === 'ROLE_ADMIN' ? 'text-white' : 'text-slate-200'" />
+            <button @click="newRole = 'ROLE_ADMIN'" class="flex flex-col items-center gap-3 p-6 md:p-8 rounded-3xl border-2 transition-all text-left" :class="newRole === 'ROLE_ADMIN' ? 'border-slate-900 bg-slate-900 shadow-xl' : 'border-slate-50 hover:border-slate-100 bg-white'">
+              <ShieldCheckIcon class="w-8 h-8 md:w-10 md:h-10" :class="newRole === 'ROLE_ADMIN' ? 'text-white' : 'text-slate-200'" />
               <div class="text-center">
-                <div class="text-lg font-black" :class="newRole === 'ROLE_ADMIN' ? 'text-white' : 'text-slate-700'">관리자</div>
-                <div class="text-xs font-bold mt-1" :class="newRole === 'ROLE_ADMIN' ? 'text-slate-400' : 'text-slate-400'">Full Control</div>
+                <div class="text-base md:text-lg font-black whitespace-nowrap" :class="newRole === 'ROLE_ADMIN' ? 'text-white' : 'text-slate-700'">관리자</div>
+                <div class="text-[10px] font-bold mt-1 uppercase tracking-tighter" :class="newRole === 'ROLE_ADMIN' ? 'text-slate-400' : 'text-slate-400'">Full Control</div>
               </div>
             </button>
           </div>
