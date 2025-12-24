@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, computed, watch } from "vue";
+import { ref, onMounted, computed, watch, onUnmounted } from "vue";
 import { useRouter } from "vue-router";
 import {
   Search,
@@ -11,6 +11,7 @@ import {
   TrendingUp,
   ChevronDown,
   Check,
+  ArrowUp,
 } from "lucide-vue-next";
 import { getPublicPlans, forkTravelPlan, getPopularTags } from "@/api/planner";
 import Pagination from "@/components/common/Pagination.vue";
@@ -159,12 +160,25 @@ const fetchPopularTags = async () => {
   }
 };
 
+// Scroll to Top Logic
+const showScrollTop = ref(false);
+const checkScroll = () => {
+  showScrollTop.value = window.scrollY > 500;
+};
+const scrollToTop = () => {
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
 onMounted(() => {
   fetchPlans();
   fetchPopularTags();
+  window.addEventListener("scroll", checkScroll);
 });
 
-// 정렬 변경 시 즉시 재조회
+onUnmounted(() => {
+  window.removeEventListener("scroll", checkScroll);
+});
+
 watch(sortBy, () => {
   currentPage.value = 0;
   fetchPlans();
@@ -173,7 +187,7 @@ watch(sortBy, () => {
 const handlePageChange = (page: number) => {
   currentPage.value = page;
   fetchPlans();
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  // 자동 스크롤 제거
 };
 
 const handleSearch = () => {
@@ -182,8 +196,11 @@ const handleSearch = () => {
 };
 
 const toggleTag = (tag: string) => {
-  // 태그 클릭 시 검색어로 입력하고 즉시 검색 실행 (선택 상태 유지는 하지 않음)
-  searchQuery.value = tag;
+  if (searchQuery.value === tag) {
+    searchQuery.value = "";
+  } else {
+    searchQuery.value = tag;
+  }
   currentPage.value = 0;
   fetchPlans();
 };
@@ -268,7 +285,6 @@ const filteredPlans = computed(() => plans.value);
               <ChevronDown class="w-5 h-5 text-slate-400 transition-transform duration-300" :class="{'rotate-180': isSortOpen}" />
             </button>
 
-            <!-- 드롭다운 메뉴 (공간 제거 및 밀착) -->
             <transition
               enter-active-class="transition duration-200 ease-out"
               enter-from-class="transform scale-95 opacity-0"
@@ -293,7 +309,6 @@ const filteredPlans = computed(() => plans.value);
           </div>
         </div>
 
-        <!-- 인기 태그 리스트 (상시 노출 및 디자인 보강) -->
         <div class="pt-6 border-t border-slate-100">
           <div class="flex items-center gap-2 mb-5">
             <div class="p-2 bg-blue-50 rounded-lg">
@@ -306,16 +321,16 @@ const filteredPlans = computed(() => plans.value);
             <div v-for="i in 8" :key="i" class="h-10 w-24 bg-slate-50 rounded-full animate-pulse border border-slate-100"></div>
           </div>
           
-          <div v-else class="flex flex-wrap gap-3">
+          <div v-else class="flex flex-wrap gap-2.5">
             <button
               v-for="tag in popularTags"
               :key="tag"
               @click="toggleTag(tag)"
-              class="px-6 py-2.5 rounded-full text-sm font-bold transition-all duration-300 shadow-sm"
+              class="px-6 py-2.5 rounded-full text-sm font-bold transition-all duration-200"
               :class="
                 searchQuery === tag
-                  ? 'bg-blue-600 text-white shadow-blue-200 transform -translate-y-1'
-                  : 'bg-white text-slate-500 hover:text-blue-600 hover:bg-blue-50 border border-slate-200 hover:border-blue-200'
+                  ? 'bg-blue-600 text-white shadow-md'
+                  : 'bg-slate-50 text-slate-500 hover:bg-blue-50 hover:text-blue-600 border border-transparent hover:border-blue-100'
               "
             >
               #{{ tag }}
@@ -351,7 +366,6 @@ const filteredPlans = computed(() => plans.value);
         style="backface-visibility: hidden; transform: translateZ(0);"
         @click="handleViewDetail(plan.id)"
       >
-        <!-- 썸네일 (이미지 영역) -->
         <div class="relative h-48 overflow-hidden bg-slate-100 border-b border-slate-100">
           <img
             :src="plan.thumbnailUrl || '/images/default-thumbnail.jpg'"
@@ -359,88 +373,39 @@ const filteredPlans = computed(() => plans.value);
             class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
             @error="(e) => (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?q=80&w=1000&auto=format&fit=crop'"
           />
-          <!-- 뱃지 영역 -->
           <div class="absolute top-3 left-3 flex flex-col gap-2">
              <span v-if="userStore.isLoggedIn && plan.author === userStore.currentUser?.username" class="bg-blue-600 text-white text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider shadow-md">
                 My Plan
              </span>
           </div>
-          
-          <!-- Fork 버튼 (Hover 시 등장) -->
           <div class="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
-             <button 
-                @click.stop="handleForkPlan($event, plan.id)"
-                class="bg-white text-slate-900 px-6 py-2.5 rounded-full font-bold shadow-xl flex items-center gap-2 hover:bg-blue-50 transform translate-y-2 group-hover:translate-y-0 transition-all"
-            >
+             <button @click.stop="handleForkPlan($event, plan.id)" class="bg-white text-slate-900 px-6 py-2.5 rounded-full font-bold shadow-xl flex items-center gap-2 hover:bg-blue-50 transform translate-y-2 group-hover:translate-y-0 transition-all">
                 <GitFork class="w-4 h-4" /> 가져오기
             </button>
           </div>
         </div>
 
-        <!-- 컨텐츠 (텍스트 영역) -->
         <div class="p-7 flex flex-col flex-1">
-          <!-- 제목 -->
-          <h3 class="text-2xl font-black text-slate-900 mb-4 line-clamp-2 group-hover:text-blue-600 transition-colors tracking-tighter leading-tight">
-            {{ plan.title }}
-          </h3>
-          
-          <!-- 작성자 -->
+          <h3 class="text-2xl font-black text-slate-900 mb-4 line-clamp-2 group-hover:text-blue-600 transition-colors tracking-tighter leading-tight">{{ plan.title }}</h3>
           <div class="text-sm text-slate-500 mb-5 flex items-center gap-2 font-medium">
             <div class="w-6 h-6 rounded-full bg-slate-200 overflow-hidden border border-slate-100">
                <img :src="plan.authorAvatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${plan.author}`" class="w-full h-full object-cover" />
             </div>
             by <span class="text-slate-700 font-bold">{{ plan.authorNickname }}</span>
           </div>
-
-          <!-- 설명 -->
-          <p class="text-base text-slate-600 line-clamp-4 mb-8 leading-relaxed font-medium">
-            {{ plan.description || '여행 설명이 없습니다.' }}
-          </p>
-
-          <!-- 태그 -->
+          <p class="text-base text-slate-600 line-clamp-4 mb-8 leading-relaxed font-medium">{{ plan.description || '여행 설명이 없습니다.' }}</p>
           <div class="flex flex-wrap gap-2 mb-8">
-            <span
-              v-for="tag in plan.tags.slice(0, 4)"
-              :key="tag"
-              class="text-[11px] font-bold text-slate-500 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-100 shadow-sm"
-            >
-              #{{ tag }}
-            </span>
+            <span v-for="tag in plan.tags.slice(0, 4)" :key="tag" class="text-[11px] font-bold text-slate-500 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-100 shadow-sm">#{{ tag }}</span>
           </div>
-          
-          <!-- 상세 정보 (하단 고정) -->
           <div class="mt-auto">
             <div class="grid grid-cols-3 gap-2 py-5 border-t border-slate-100 mb-2">
-              <div class="flex flex-col items-center justify-center text-center gap-1.5">
-                <MapPin class="w-5 h-5 text-slate-400" />
-                <span class="text-xs font-black text-slate-700 uppercase tracking-tighter">{{ plan.places }} Spots</span>
-              </div>
-              <div class="flex flex-col items-center justify-center text-center gap-1.5 border-l border-r border-slate-100">
-                <Calendar class="w-5 h-5 text-slate-400" />
-                <span class="text-xs font-black text-slate-700 uppercase tracking-tighter">{{ plan.duration }}</span>
-              </div>
-              <div class="flex flex-col items-center justify-center text-center gap-1.5">
-                <span class="text-lg font-black text-slate-400 leading-none">₩</span>
-                <span class="text-xs font-black text-slate-700 uppercase tracking-tighter">{{ (plan.budget / 10000).toLocaleString() }}만</span>
-              </div>
+              <div class="flex flex-col items-center justify-center text-center gap-1.5"><MapPin class="w-5 h-5 text-slate-400" /><span class="text-xs font-black text-slate-700 uppercase tracking-tighter">{{ plan.places }} Spots</span></div>
+              <div class="flex flex-col items-center justify-center text-center gap-1.5 border-l border-r border-slate-100"><Calendar class="w-5 h-5 text-slate-400" /><span class="text-xs font-black text-slate-700 uppercase tracking-tighter">{{ plan.duration }}</span></div>
+              <div class="flex flex-col items-center justify-center text-center gap-1.5"><span class="text-lg font-black text-slate-400 leading-none">₩</span><span class="text-xs font-black text-slate-700 uppercase tracking-tighter">{{ (plan.budget / 10000).toLocaleString() }}만</span></div>
             </div>
-            
-            <!-- 하단 통계 -->
             <div class="flex items-center justify-between pt-4 border-t border-slate-50 text-sm font-bold text-slate-400">
-               <div class="flex items-center gap-2 transition-colors" :class="plan.isLiked ? 'text-red-500' : 'text-slate-400'">
-                  <Heart class="w-5 h-5" :class="{'fill-current': plan.isLiked}" />
-                  <span>{{ plan.likes }}</span>
-               </div>
-               <div class="flex items-center gap-4">
-                  <div class="flex items-center gap-1.5">
-                     <GitFork class="w-5 h-5" />
-                     <span>{{ plan.forks }}</span>
-                  </div>
-                  <div class="flex items-center gap-1.5">
-                     <Eye class="w-5 h-5" />
-                     <span>{{ plan.views }}</span>
-                  </div>
-               </div>
+               <div class="flex items-center gap-2 transition-colors" :class="plan.isLiked ? 'text-red-500' : 'text-slate-400'"><Heart class="w-5 h-5" :class="{'fill-current': plan.isLiked}" /><span>{{ plan.likes }}</span></div>
+               <div class="flex items-center gap-4"><div class="flex items-center gap-1.5"><GitFork class="w-5 h-5" /><span>{{ plan.forks }}</span></div><div class="flex items-center gap-1.5"><Eye class="w-5 h-5" /><span>{{ plan.views }}</span></div></div>
             </div>
           </div>
         </div>
@@ -452,6 +417,25 @@ const filteredPlans = computed(() => plans.value);
       :total-pages="totalPages"
       @page-change="handlePageChange"
     />
+
+    <!-- Scroll to Top Button (동일 적용) -->
+    <transition
+      enter-active-class="transition duration-300 ease-out"
+      enter-from-class="translate-y-10 opacity-0"
+      enter-to-class="translate-y-0 opacity-100"
+      leave-active-class="transition duration-200 ease-in"
+      leave-from-class="translate-y-0 opacity-100"
+      leave-to-class="translate-y-10 opacity-0"
+    >
+      <button
+        v-if="showScrollTop"
+        @click="scrollToTop"
+        class="fixed bottom-8 right-8 z-50 w-14 h-14 bg-white border border-slate-100 rounded-full shadow-2xl flex items-center justify-center text-slate-900 hover:bg-slate-900 hover:text-white hover:-translate-y-1 transition-all duration-300 group"
+        title="맨 위로"
+      >
+        <ArrowUp class="w-6 h-6 group-hover:animate-bounce" />
+      </button>
+    </transition>
 
     <ConfirmModal
       :isOpen="confirmState.isOpen"
@@ -470,7 +454,5 @@ const filteredPlans = computed(() => plans.value);
   opacity: 0;
   transform: translateY(20px);
 }
-@keyframes fadeInUp {
-  to { opacity: 1; transform: translateY(0); }
-}
+@keyframes fadeInUp { to { opacity: 1; transform: translateY(0); } }
 </style>
