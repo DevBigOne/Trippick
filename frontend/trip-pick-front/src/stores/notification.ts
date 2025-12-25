@@ -3,6 +3,7 @@ import { ref } from "vue";
 import SockJS from "sockjs-client";
 import Stomp from "stompjs";
 import { useUserStore } from "./user";
+import { getUnreadCount as fetchUnreadCountApi } from "@/api/notification";
 
 export interface Toast {
   id: number;
@@ -40,11 +41,23 @@ export const useNotificationStore = defineStore("notification", () => {
   function setUnreadCount(count: number) { unreadCount.value = count; }
   function resetUnread() { unreadCount.value = 0; }
 
+  async function fetchUnreadCount() {
+    try {
+      const { data } = await fetchUnreadCountApi();
+      unreadCount.value = data;
+    } catch (error) {
+      console.error("미확인 알림 수 조회 실패:", error);
+    }
+  }
+
   // --- WebSocket Logic ---
   function initWebSocket() {
     const userStore = useUserStore();
     if (!userStore.isLoggedIn || !userStore.currentUser?.id) return;
     if ((stompClient && stompClient.connected) || isConnecting.value) return;
+
+    // 초기 카운트 동기화
+    fetchUnreadCount();
 
     isConnecting.value = true;
     const socket = new SockJS("http://localhost:8080/ws-stomp");
@@ -108,6 +121,8 @@ export const useNotificationStore = defineStore("notification", () => {
       (error: any) => {
         isConnecting.value = false;
         console.error("WebSocket Connection Error:", error);
+        // 연결 실패 시 재시도 로직 (선택 사항)
+        setTimeout(() => isConnecting.value = false, 5000);
       }
     );
   }
@@ -126,7 +141,7 @@ export const useNotificationStore = defineStore("notification", () => {
 
   return {
     isOpen, title, message, unreadCount, toasts,
-    show, addToast, removeToast, incrementUnread, setUnreadCount, resetUnread,
+    show, addToast, removeToast, incrementUnread, setUnreadCount, resetUnread, fetchUnreadCount,
     initWebSocket, disconnectWebSocket
   };
 });

@@ -7,6 +7,7 @@ import { getComments, createComment, deleteComment, toggleCommentLike } from "..
 import { useUserStore } from "../../stores/user";
 import { useNotificationStore } from "../../stores/notification";
 import ReportModal from "../ReportModal.vue";
+import ConfirmModal from "@/components/ConfirmModal.vue";
 
 const props = defineProps<{
   planId: string;
@@ -20,6 +21,35 @@ const isLoading = ref(false);
 const commentInput = ref("");
 const replyInputs = ref<Record<number, string>>({});
 const activeReplyId = ref<number | null>(null);
+
+// Confirm Modal State
+const confirmState = ref({
+  isOpen: false,
+  title: "",
+  message: "",
+  type: "info" as "info" | "warning" | "danger",
+  onConfirm: () => {},
+});
+
+const openConfirm = (
+  title: string,
+  message: string,
+  type: "info" | "warning" | "danger",
+  callback: () => void
+) => {
+  confirmState.value = {
+    isOpen: true,
+    title,
+    message,
+    type,
+    onConfirm: callback,
+  };
+};
+
+const handleConfirmAction = () => {
+  confirmState.value.onConfirm();
+  confirmState.value.isOpen = false;
+};
 
 // 신고 모달 상태
 const isReportModalOpen = ref(false);
@@ -52,10 +82,20 @@ const handleCreateComment = async (parentId: number | null = null) => {
 };
 
 const handleDeleteComment = async (commentId: number) => {
-  if (!confirm("정말 이 댓글을 삭제하시겠습니까?")) return;
-  try { await deleteComment(commentId); fetchComments(); } catch (error) {
-    notificationStore.show("삭제 실패", "오류가 발생했습니다.", "error");
-  }
+  openConfirm(
+    "댓글 삭제",
+    "정말 이 댓글을 삭제하시겠습니까?",
+    "danger",
+    async () => {
+      try {
+        await deleteComment(commentId);
+        notificationStore.show("삭제 성공", "댓글이 삭제되었습니다.", "success");
+        fetchComments();
+      } catch (error) {
+        notificationStore.show("삭제 실패", "오류가 발생했습니다.", "error");
+      }
+    }
+  );
 };
 
 const handleToggleLike = async (commentId: number) => {
@@ -133,7 +173,7 @@ onMounted(() => { fetchComments(); });
                 <div class="flex items-center gap-2"><span class="font-black text-slate-900">{{ comment.nickname }}</span><span class="text-[10px] font-bold text-slate-300 uppercase tracking-widest">{{ formatDate(comment.createdAt) }}</span></div>
                 <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                   <button @click="openReport(comment.id)" class="p-2 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all" title="신고"><Siren class="w-4 h-4" /></button>
-                  <button v-if="userStore.currentUser?.id === comment.userId" @click="handleDeleteComment(comment.id)" class="p-2 text-slate-300 hover:text-slate-900 hover:bg-slate-50 rounded-lg transition-all" title="삭제"><Trash2 class="w-4 h-4" /></button>
+                  <button v-if="String(userStore.currentUser?.id) === String(comment.userId)" @click="handleDeleteComment(comment.id)" class="p-2 text-slate-300 hover:text-slate-900 hover:bg-slate-50 rounded-lg transition-all" title="삭제"><Trash2 class="w-4 h-4" /></button>
                 </div>
               </div>
               <p class="text-slate-600 leading-relaxed font-medium mb-4 whitespace-pre-wrap">{{ comment.content }}</p>
@@ -163,7 +203,7 @@ onMounted(() => { fetchComments(); });
                       <div class="flex items-center gap-2"><span class="font-black text-slate-900 text-sm">{{ reply.nickname }}</span><span class="text-[9px] font-bold text-slate-300 uppercase tracking-widest">{{ formatDate(reply.createdAt) }}</span></div>
                       <div class="flex items-center gap-1 opacity-0 group-hover/reply:opacity-100 transition-opacity">
                         <button @click="openReport(reply.id)" class="p-1.5 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-md transition-all"><Siren class="w-3.5 h-3.5" /></button>
-                        <button v-if="userStore.currentUser?.id === reply.userId" @click="handleDeleteComment(reply.id)" class="p-1.5 text-slate-300 hover:text-slate-900 hover:bg-slate-50 rounded-md transition-all"><Trash2 class="w-3.5 h-3.5" /></button>
+                        <button v-if="String(userStore.currentUser?.id) === String(reply.userId)" @click="handleDeleteComment(reply.id)" class="p-1.5 text-slate-300 hover:text-slate-900 hover:bg-slate-50 rounded-md transition-all"><Trash2 class="w-3.5 h-3.5" /></button>
                       </div>
                     </div>
                     <p class="text-sm text-slate-600 leading-relaxed font-medium mb-3">
@@ -185,6 +225,16 @@ onMounted(() => { fetchComments(); });
 
     <!-- 신고 모달 -->
     <ReportModal :isOpen="isReportModalOpen" :targetType="reportTargetType" :targetId="reportTargetId" @close="isReportModalOpen = false" />
+    
+    <!-- 삭제 확인 모달 -->
+    <ConfirmModal 
+      :isOpen="confirmState.isOpen" 
+      :title="confirmState.title" 
+      :message="confirmState.message" 
+      :type="confirmState.type" 
+      @close="confirmState.isOpen = false" 
+      @confirm="handleConfirmAction" 
+    />
   </div>
 </template>
 

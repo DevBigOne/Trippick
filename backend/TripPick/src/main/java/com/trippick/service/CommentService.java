@@ -13,7 +13,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.SQLException;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -50,12 +52,16 @@ public class CommentService {
 
             commentMapper.insertComment(comment);
 
-            // [알림 전송 로직 강화]
+            // [알림 전송 로직]
             TravelPlan plan = plannerMapper.findById(planId);
             if (plan == null) return;
 
-            // 1. 대댓글(REPLY)인 경우: 원댓글 작성자에게 즉시 알림 발송
-            if (targetReceiverId != null && !targetReceiverId.equals(userId)) {
+            // 중복 발송 방지를 위한 수신자 목록 (이미 알림을 보낸 사용자 ID 저장)
+            Set<Long> processedUserIds = new HashSet<>();
+            processedUserIds.add(userId); // 작성자 본인은 제외
+
+            // 1. 대댓글(REPLY)인 경우: 원댓글 작성자에게 우선 알림
+            if (targetReceiverId != null && !processedUserIds.contains(targetReceiverId)) {
                 notificationService.sendNotification(
                     targetReceiverId, 
                     userId, 
@@ -64,28 +70,45 @@ public class CommentService {
                     "/plans/" + planId, 
                     planId
                 );
+                processedUserIds.add(targetReceiverId);
             }
 
-            // 2. 전체 협업 멤버(소유자 포함)에게 알림 발송
+            // 2. 플랜 소유자(게시글 작성자)에게 알림
+            Long ownerId = plan.getUserId();
+            if (!processedUserIds.contains(ownerId)) {
+                String type = (request.getParentId() == null) ? "COMMENT" : "REPLY";
+                String msg = "'" + plan.getTitle() + "' 계획에 새로운 " + ((request.getParentId() == null) ? "댓글" : "답글") + "이 달렸습니다.";
+                
+                notificationService.sendNotification(
+                    ownerId,
+                    userId,
+                    type,
+                    msg,
+                    "/plans/" + planId,
+                    planId
+                );
+                processedUserIds.add(ownerId);
+            }
+
+            // 3. 그 외 협업 멤버들에게 알림
             List<PlanMember> members = planMemberMapper.findAllByPlanId(planId);
             for (PlanMember member : members) {
-                if (member.getUserId().equals(userId)) continue; // 본인 제외
-                if (member.getUserId().equals(targetReceiverId)) continue; // 이미 위에서 REPLY 알림을 받았으면 중복 방지
+                Long memberId = member.getUserId();
+                if (processedUserIds.contains(memberId)) continue;
                 
                 if ("ACCEPTED".equals(member.getStatus()) || "OWNER".equals(member.getRole())) {
                     String type = (request.getParentId() == null) ? "COMMENT" : "REPLY";
-                    String msg = (request.getParentId() == null) 
-                        ? "'" + plan.getTitle() + "' 계획에 새로운 댓글이 달렸습니다."
-                        : "참여 중인 '" + plan.getTitle() + "' 계획에 새로운 답글이 달렸습니다.";
+                    String msg = "참여 중인 '" + plan.getTitle() + "' 계획에 새로운 " + ((request.getParentId() == null) ? "댓글" : "답글") + "이 달렸습니다.";
 
                     notificationService.sendNotification(
-                        member.getUserId(), 
+                        memberId, 
                         userId, 
                         type, 
                         msg, 
                         "/plans/" + planId, 
                         planId
                     );
+                    processedUserIds.add(memberId);
                 }
             }
         } catch (SQLException e) {
