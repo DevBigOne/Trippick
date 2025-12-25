@@ -67,7 +67,21 @@
 
 ---
 
-## 4. 프로젝트 구조 (Project Structure)
+## 4. 시스템 아키텍처 & 데이터 모델 (Architecture & Data)
+
+### 🏗️ System Architecture
+> **Trip Pick System**은 Spring Boot와 Vue.js를 기반으로, 외부 AI(OpenAI) 및 공공데이터(TourAPI)와 유기적으로 연동됩니다.
+
+![System Architecture](docs/img/system_architecture.png)
+
+### 💾 ER-Diagram (Entity Relationship)
+> 사용자(User), 여행 계획(Plan), 상세 일정(Place), 그리고 커뮤니티(Review/Hot) 간의 유기적인 관계를 설계했습니다.
+
+![ER Diagram](docs/img/erd.png)
+
+---
+
+## 5. 프로젝트 구조 (Project Structure)
 
 ```bash
 TripPick/
@@ -107,7 +121,7 @@ TripPick/
 
 ---
 
-## 5. 시작하기 (Getting Started)
+## 6. 시작하기 (Getting Started)
 
 ### Prerequisites (필수 요구사항)
 
@@ -182,7 +196,7 @@ TripPick/
 
 ---
 
-## 6. 기능 시연 (Feature Showcase)
+## 7. 기능 시연 (Feature Showcase)
 
 ### 1️⃣ 플랜 Fork (가져오기)
 
