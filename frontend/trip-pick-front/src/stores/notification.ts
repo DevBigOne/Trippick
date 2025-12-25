@@ -64,7 +64,11 @@ export const useNotificationStore = defineStore("notification", () => {
     stompClient = Stomp.over(socket);
     stompClient.debug = () => {}; 
 
-    stompClient.connect({}, 
+    const headers = {
+      Authorization: `Bearer ${userStore.token}`
+    };
+
+    stompClient.connect(headers, 
       () => {
         isConnecting.value = false;
         console.log("Global Notification Connected");
