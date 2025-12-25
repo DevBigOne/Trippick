@@ -6,6 +6,7 @@ import { useUserStore } from "@/stores/user";
 import { storeToRefs } from "pinia";
 import { useNotificationStore } from "@/stores/notification";
 import NotificationListModal from "./planner/NotificationListModal.vue";
+import ToastContainer from "./ToastContainer.vue";
 import { useClickOutside } from "@/composables/useClickOutside";
 
 const emit = defineEmits<{
@@ -213,5 +214,6 @@ const handleLogout = () => {
       @close="isInvitesModalOpen = false"
       @updated="handleInvitationUpdate"
     />
+    <ToastContainer />
   </nav>
 </template>
