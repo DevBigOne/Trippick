@@ -1,8 +1,8 @@
 <template>
-  <div class="min-h-screen bg-slate-50 flex items-center justify-center py-20 px-4">
+  <div class="min-h-screen bg-slate-50 flex justify-center pt-16 pb-20 px-4">
     <div class="max-w-6xl w-full">
       <!-- Header -->
-      <div class="text-center mb-20 no-select">
+      <div class="text-center mb-12 no-select">
         <span class="inline-block py-1 px-3 rounded-full bg-slate-900 text-white text-[10px] font-bold tracking-[0.2em] uppercase mb-6 shadow-md">
           Step into your journey
         </span>
@@ -86,13 +86,32 @@
       @close="closeAiModal"
       @apply="handleAiApply"
     />
+
+    <!-- Scroll to Top Button -->
+    <transition
+      enter-active-class="transition duration-300 ease-out"
+      enter-from-class="translate-y-10 opacity-0"
+      enter-to-class="translate-y-0 opacity-100"
+      leave-active-class="transition duration-200 ease-in"
+      leave-from-class="translate-y-0 opacity-100"
+      leave-to-class="translate-y-10 opacity-0"
+    >
+      <button
+        v-if="showScrollTop"
+        @click="scrollToTop"
+        class="fixed bottom-20 right-8 z-50 w-14 h-14 bg-white border border-slate-100 rounded-full shadow-2xl flex items-center justify-center text-slate-900 hover:bg-slate-900 hover:text-white hover:-translate-y-1 transition-all duration-300 group"
+        title="맨 위로"
+      >
+        <ArrowUp class="w-6 h-6 group-hover:animate-bounce" />
+      </button>
+    </transition>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, onMounted, onUnmounted } from "vue";
 import { useRouter } from "vue-router";
-import { Sparkles, Edit3, ArrowRight } from "lucide-vue-next";
+import { Sparkles, Edit3, ArrowRight, ArrowUp } from "lucide-vue-next";
 import AiPlanningModal from "@/components/planner/AiPlanningModal.vue";
 import { usePlannerStore } from "@/stores/planner";
 
@@ -114,11 +133,31 @@ const closeAiModal = () => {
 
 const handleAiApply = (aiPlanData: any) => {
   plannerStore.setPendingAiPlan(aiPlanData);
+  showAiModal.value = false;
   router.push({
     name: "planner-editor",
     params: { id: "new" },
   });
 };
+
+// Scroll to Top Logic
+const showScrollTop = ref(false);
+const checkScroll = () => {
+  showScrollTop.value = window.scrollY > 100;
+};
+
+const scrollToTop = () => {
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
+onMounted(() => {
+  showAiModal.value = false;
+  window.addEventListener("scroll", checkScroll);
+});
+
+onUnmounted(() => {
+  window.removeEventListener("scroll", checkScroll);
+});
 </script>
 
 <style scoped>

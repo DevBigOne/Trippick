@@ -6,7 +6,7 @@ import {
   ChevronsLeft as ChevronsLeftIcon, ChevronsRight as ChevronsRightIcon,
   Shield as ShieldIcon, ShieldCheck as ShieldCheckIcon, ChevronDown as ChevronDownIcon,
   Bell as BellIcon, Plus as PlusIcon, Pin as PinIcon, Edit as EditIcon, Trash as TrashIcon,
-  Check as CheckIcon, UserCog, AlertTriangle, MessageSquare, UserMinus
+  Check as CheckIcon, UserCog, AlertTriangle, MessageSquare, UserMinus, Cpu
 } from 'lucide-vue-next';
 import Modal from '@/components/Modal.vue';
 import ConfirmModal from '@/components/ConfirmModal.vue';
@@ -20,8 +20,10 @@ import { useClickOutside } from '@/composables/useClickOutside';
 
 const currentTab = ref('users');
 const isSyncing = ref(false);
+const isSavingKey = ref(false);
 const isLoading = ref(false);
 const serviceKey = ref('');
+const aiApiKey = ref('');
 const notificationStore = useNotificationStore();
 
 // 권한 필터 드롭다운
@@ -213,12 +215,33 @@ const handleDeleteNotice = (id: number) => { openConfirm('삭제', '삭제하시
 
 const handleSync = async () => { if (!serviceKey.value) return; openConfirm('동기화', '시작하시겠습니까?', 'warning', async () => { isSyncing.value = true; try { await syncTourApi(serviceKey.value); notificationStore.show('성공', '작업 시작됨', 'success'); serviceKey.value = ''; } finally { isSyncing.value = false; } }); };
 
+const updateAiApiKey = async () => {
+  if (!aiApiKey.value) return;
+  openConfirm('AI 설정', 'API 키를 업데이트하시겠습니까?', 'warning', async () => {
+    isSavingKey.value = true;
+    try {
+      await axios.post('/api/admin/config/ai-key', { apiKey: aiApiKey.value });
+      notificationStore.show('성공', 'AI API 키가 설정되었습니다.', 'success');
+      aiApiKey.value = '';
+    } catch (error) {
+      notificationStore.show('실패', '설정 중 오류가 발생했습니다.', 'error');
+    } finally {
+      isSavingKey.value = false;
+    }
+  });
+};
+
 onMounted(() => { loadAll(); });
-watch(currentTab, () => { loadAll(); });
+watch(currentTab, () => { 
+  // 탭 변경 시 민감 정보 초기화
+  serviceKey.value = '';
+  aiApiKey.value = '';
+  loadAll(); 
+});
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-50 pb-24 pt-12 px-4 sm:px-6 lg:px-8 font-sans">
+  <div class="min-h-screen bg-slate-50 pb-24 pt-12 px-4 sm:px-6 lg:px-8">
     <div class="max-w-[1600px] mx-auto">
       <!-- Header -->
       <div class="flex flex-col lg:flex-row justify-between items-start lg:items-end mb-12 gap-6">
@@ -311,7 +334,7 @@ watch(currentTab, () => { loadAll(); });
                 <td class="px-8 py-4 font-bold text-slate-600 truncate">{{ user.email }}</td>
                 <td class="px-8 py-4"><span class="px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider shadow-sm" :class="user.role === 'ROLE_ADMIN' ? 'bg-slate-900 text-white' : 'bg-blue-50 text-blue-600 border border-blue-100'">{{ user.role === 'ROLE_ADMIN' ? 'ADMIN' : 'USER' }}</span></td>
                 <td class="px-8 py-4"><span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[10px] font-black border shadow-sm" :class="user.status === 'ACTIVE' ? 'bg-green-50 text-green-600 border-green-100' : 'bg-red-50 text-red-600 border-red-100'"><span class="w-1.5 h-1.5 rounded-full animate-pulse" :class="user.status === 'ACTIVE' ? 'bg-green-500' : 'bg-red-500'"></span>{{ user.status }}</span></td>
-                <td class="px-8 py-4"><div class="flex items-center justify-center gap-3"><button @click="openRoleModal(user)" class="text-xs font-black px-5 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-900 hover:text-white transition-all">권한</button><button @click="handleStatusChange(user.id, user.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE')" class="text-xs font-black px-5 py-2.5 rounded-xl border transition-all" :class="user.status === 'ACTIVE' ? 'text-red-600 border-red-100 hover:bg-red-600 hover:text-white' : 'text-green-600 border-green-100 hover:bg-green-600 hover:text-white'">{{ user.status === 'ACTIVE' ? '정지' : '해제' }}</button></div></td>
+                <td class="px-8 py-4"><div class="flex items-center justify-center gap-3"><button @click="openRoleModal(user)" class="text-xs font-black px-5 py-2.5 rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition-all shadow-sm">권한</button><button @click="handleStatusChange(user.id, user.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE')" class="text-xs font-black px-5 py-2.5 rounded-xl border transition-all" :class="user.status === 'ACTIVE' ? 'text-red-600 border-red-100 hover:bg-red-600 hover:text-white' : 'text-green-600 border-green-100 hover:bg-green-600 hover:text-white'">{{ user.status === 'ACTIVE' ? '정지' : '해제' }}</button></div></td>
               </tr>
             </tbody>
           </table></div>
@@ -421,6 +444,7 @@ watch(currentTab, () => { loadAll(); });
 
       <!-- 4. 데이터 관리 -->
       <div v-if="currentTab === 'data'" class="grid grid-cols-1 md:grid-cols-2 gap-10 fade-in">
+        <!-- 공공데이터 동기화 -->
         <div class="bg-white p-10 rounded-[2.5rem] shadow-sm border border-slate-100">
           <div class="flex items-center mb-8">
             <div class="p-4 bg-slate-900 rounded-2xl text-white shadow-xl"><DatabaseIcon class="w-8 h-8" /></div>
@@ -429,10 +453,26 @@ watch(currentTab, () => { loadAll(); });
           <p class="text-slate-500 mb-10 font-medium leading-relaxed">한국관광공사 TourAPI로부터 최신 데이터를 가져옵니다.</p>
           <div class="mb-10 space-y-3">
             <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Service Key</label>
-            <input v-model="serviceKey" type="password" placeholder="API 키 입력" class="w-full px-6 py-5 bg-slate-50 border-transparent rounded-2xl focus:ring-4 focus:ring-blue-500/10 focus:bg-white outline-none font-bold shadow-inner" />
+            <input v-model="serviceKey" type="password" placeholder="API 키 입력" class="w-full px-6 py-5 bg-slate-50 border-transparent rounded-2xl focus:ring-4 focus:ring-blue-500/10 focus:bg-white outline-none font-bold text-slate-900 shadow-inner" />
           </div>
           <button @click="handleSync" :disabled="isSyncing || !serviceKey" class="w-full py-5 bg-slate-900 hover:bg-slate-800 text-white text-lg font-black rounded-2xl transition-all shadow-2xl disabled:bg-slate-100 disabled:text-slate-300">
             {{ isSyncing ? '동기화 중...' : '동기화 시작' }}
+          </button>
+        </div>
+
+        <!-- AI 설정 -->
+        <div class="bg-white p-10 rounded-[2.5rem] shadow-sm border border-slate-100">
+          <div class="flex items-center mb-8">
+            <div class="p-4 bg-slate-900 rounded-2xl text-white shadow-xl"><Cpu class="w-8 h-8" /></div>
+            <div class="ml-5"><span class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-1 block">AI Config</span><h2 class="text-3xl font-black text-slate-900 tracking-tight">AI 모델 설정</h2></div>
+          </div>
+          <p class="text-slate-500 mb-10 font-medium leading-relaxed">여행 코스 추천에 사용할 AI 서비스의 API 키를 설정합니다.</p>
+          <div class="mb-10 space-y-3">
+            <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">OpenAI / GMS Key</label>
+            <input v-model="aiApiKey" type="password" placeholder="sk-..." class="w-full px-6 py-5 bg-slate-50 border-transparent rounded-2xl focus:ring-4 focus:ring-blue-500/10 focus:bg-white outline-none font-bold text-slate-900 shadow-inner" />
+          </div>
+          <button @click="updateAiApiKey" :disabled="isSavingKey || !aiApiKey" class="w-full py-5 bg-slate-900 hover:bg-slate-800 text-white text-lg font-black rounded-2xl transition-all shadow-2xl disabled:bg-slate-100 disabled:text-slate-300">
+            {{ isSavingKey ? '저장 중...' : '설정 저장' }}
           </button>
         </div>
       </div>
@@ -443,11 +483,11 @@ watch(currentTab, () => { loadAll(); });
       <div class="p-10">
         <h3 class="text-3xl font-black text-slate-900 mb-10 tracking-tighter text-center">권한 등급 변경</h3>
         <div class="grid grid-cols-2 gap-6 mb-10">
-          <button @click="newRole = 'ROLE_USER'" class="flex flex-col items-center gap-3 p-8 rounded-3xl border-2 transition-all" :class="newRole === 'ROLE_USER' ? 'border-blue-500 bg-blue-50' : 'border-slate-50 bg-white'">
+          <button @click="newRole = 'ROLE_USER'" class="flex flex-col items-center gap-3 p-8 rounded-3xl border-2 transition-all" :class="newRole === 'ROLE_USER' ? 'border-blue-500 bg-blue-50 text-blue-600' : 'border-slate-50 bg-white text-slate-900'">
             <UsersIcon class="w-10 h-10" :class="newRole === 'ROLE_USER' ? 'text-blue-600' : 'text-slate-200'" /><span class="font-black">일반 사용자</span>
           </button>
-          <button @click="newRole = 'ROLE_ADMIN'" class="flex flex-col items-center gap-3 p-8 rounded-3xl border-2 transition-all" :class="newRole === 'ROLE_ADMIN' ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-50 bg-white'">
-            <ShieldCheckIcon class="w-10 h-10" /><span class="font-black">관리자</span>
+          <button @click="newRole = 'ROLE_ADMIN'" class="flex flex-col items-center gap-3 p-8 rounded-3xl border-2 transition-all" :class="newRole === 'ROLE_ADMIN' ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-50 bg-white text-slate-900'">
+            <ShieldCheckIcon class="w-10 h-10" :class="newRole === 'ROLE_ADMIN' ? 'text-white' : 'text-slate-200'" /><span class="font-black">관리자</span>
           </button>
         </div>
         <div class="flex gap-4"><button @click="isRoleModalOpen = false" class="flex-1 py-4 text-slate-400 font-black">취소</button><button @click="confirmRoleChange" class="flex-1 py-4 bg-slate-900 text-white rounded-2xl font-black shadow-xl">저장</button></div>
@@ -457,7 +497,7 @@ watch(currentTab, () => { loadAll(); });
     <Modal :isOpen="isNicknameModalOpen" @close="isNicknameModalOpen = false">
       <div class="p-10">
         <h3 class="text-3xl font-black text-slate-900 mb-10 tracking-tighter text-center">닉네임 강제 변경</h3>
-        <input v-model="newNickname" type="text" class="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl mb-10 font-bold shadow-inner" placeholder="새 닉네임" />
+        <input v-model="newNickname" type="text" class="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl mb-10 font-bold text-slate-900 shadow-inner" placeholder="새 닉네임" />
         <div class="flex gap-4"><button @click="isNicknameModalOpen = false" class="flex-1 py-4 text-slate-400 font-black">취소</button><button @click="confirmNicknameChange" class="flex-1 py-4 bg-blue-600 text-white rounded-2xl font-black shadow-xl">변경</button></div>
       </div>
     </Modal>
@@ -518,13 +558,13 @@ watch(currentTab, () => { loadAll(); });
             </div>
             <div class="flex-1 space-y-2">
               <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Title</label>
-              <input v-model="noticeForm.title" type="text" placeholder="제목을 입력하세요" class="w-full px-6 py-4 bg-slate-50 border-transparent rounded-2xl focus:ring-4 focus:ring-blue-500/10 focus:bg-white outline-none font-bold shadow-inner" />
+              <input v-model="noticeForm.title" type="text" placeholder="제목을 입력하세요" class="w-full px-6 py-4 bg-slate-50 border-transparent rounded-2xl focus:ring-4 focus:ring-blue-500/10 focus:bg-white outline-none font-bold text-slate-900 shadow-inner" />
             </div>
           </div>
           
           <div class="space-y-2">
             <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Content</label>
-            <textarea v-model="noticeForm.content" rows="10" placeholder="내용을 입력하세요" class="w-full px-6 py-6 bg-slate-50 border-transparent rounded-2xl focus:ring-4 focus:ring-blue-500/10 focus:bg-white outline-none font-medium resize-none shadow-inner leading-relaxed"></textarea>
+            <textarea v-model="noticeForm.content" rows="10" placeholder="내용을 입력하세요" class="w-full px-6 py-6 bg-slate-50 border-transparent rounded-2xl focus:ring-4 focus:ring-blue-500/10 focus:bg-white outline-none font-medium text-slate-900 resize-none shadow-inner leading-relaxed"></textarea>
           </div>
 
           <div class="flex items-center gap-3 px-2">
