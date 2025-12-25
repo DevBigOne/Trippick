@@ -236,15 +236,15 @@ const handleChangePassword = async () => {
           <div v-if="showPasswordChange" class="mt-4 p-6 bg-white rounded-3xl border border-slate-100 shadow-sm space-y-5 animate-in fade-in slide-in-from-top-4 duration-300">
             <div class="space-y-1.5">
               <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Current Password</label>
-              <input type="password" v-model="currentPassword" class="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:bg-white focus:border-blue-500 transition-all shadow-inner" placeholder="현재 비밀번호" />
+              <input type="password" v-model="currentPassword" class="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:bg-white focus:border-blue-500 transition-all text-slate-900 font-bold shadow-inner" placeholder="현재 비밀번호" />
             </div>
             <div class="space-y-1.5">
               <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">New Password</label>
-              <input type="password" v-model="newPassword" class="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:bg-white focus:border-blue-500 transition-all shadow-inner" placeholder="새 비밀번호 (8자 이상, 영문+특수문자)" />
+              <input type="password" v-model="newPassword" class="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:bg-white focus:border-blue-500 transition-all text-slate-900 font-bold shadow-inner" placeholder="새 비밀번호 (8자 이상, 영문+특수문자)" />
             </div>
             <div class="space-y-1.5">
               <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Confirm New Password</label>
-              <input type="password" v-model="confirmPassword" class="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:bg-white focus:border-blue-500 transition-all shadow-inner" placeholder="새 비밀번호 확인" />
+              <input type="password" v-model="confirmPassword" class="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl focus:outline-none focus:bg-white focus:border-blue-500 transition-all text-slate-900 font-bold shadow-inner" placeholder="새 비밀번호 확인" />
               <div v-if="confirmPassword" class="text-[11px] font-bold ml-1 mt-1">
                 <span v-if="newPassword === confirmPassword" class="text-blue-600">새 비밀번호가 일치합니다.</span>
                 <span v-else class="text-red-500">새 비밀번호가 일치하지 않습니다.</span>

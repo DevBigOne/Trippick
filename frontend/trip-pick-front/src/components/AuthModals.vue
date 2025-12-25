@@ -355,19 +355,19 @@ watch(() => props.isOpen, (newVal) => {
           <div class="grid grid-cols-2 gap-4">
             <div class="space-y-1.5">
               <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">ID</label>
-              <input v-model="signupId" type="text" @input="handleUsernameInput" class="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:bg-white transition-all font-medium text-sm shadow-inner" placeholder="아이디" required />
+              <input v-model="signupId" type="text" @input="handleUsernameInput" class="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:bg-white transition-all font-medium text-slate-900 text-sm shadow-inner" placeholder="아이디" required />
               <div v-if="usernameMessage" class="text-[10px] font-bold ml-1" :class="{'text-blue-600': usernameStatus === 'available', 'text-red-500': usernameStatus === 'taken'}">{{ usernameMessage }}</div>
             </div>
             <div class="space-y-1.5">
               <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Nickname</label>
-              <input v-model="signupUsername" type="text" @input="handleNicknameInput" class="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:bg-white transition-all font-medium text-sm shadow-inner" placeholder="닉네임" required />
+              <input v-model="signupUsername" type="text" @input="handleNicknameInput" class="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:bg-white transition-all font-medium text-slate-900 text-sm shadow-inner" placeholder="닉네임" required />
               <div v-if="nicknameMessage" class="text-[10px] font-bold ml-1" :class="{'text-blue-600': nicknameStatus === 'available', 'text-red-500': nicknameStatus === 'taken'}">{{ nicknameMessage }}</div>
             </div>
           </div>
           <div class="space-y-1.5">
             <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Email</label>
             <div class="flex gap-2">
-              <input v-model="signupEmail" type="email" :disabled="isEmailVerified" class="flex-1 px-4 py-3 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:bg-white transition-all font-medium text-sm shadow-inner" placeholder="이메일 주소" required />
+              <input v-model="signupEmail" type="email" :disabled="isEmailVerified" class="flex-1 px-4 py-3 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:bg-white transition-all font-medium text-slate-900 text-sm shadow-inner" placeholder="이메일 주소" required />
               <button type="button" @click="handleSendVerificationCode" :disabled="isEmailVerified || isLoading || isResendDisabled" class="px-4 py-3 bg-slate-100 text-slate-700 rounded-2xl text-xs font-bold hover:bg-slate-200 transition-all whitespace-nowrap disabled:opacity-50">
                   {{ isEmailVerified ? '완료' : emailSent ? (isResendDisabled ? `재전송(${resendTimerSeconds}s)` : '재전송') : '인증번호 받기' }}
               </button>
@@ -385,11 +385,11 @@ watch(() => props.isOpen, (newVal) => {
           </div>
           <div class="space-y-1.5">
             <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Password</label>
-            <input v-model="signupPassword" type="password" class="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:bg-white transition-all font-medium text-sm shadow-inner" placeholder="비밀번호 (8자 이상, 영문+특수문자)" required />
+            <input v-model="signupPassword" type="password" class="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:bg-white transition-all font-medium text-slate-900 text-sm shadow-inner" placeholder="비밀번호 (8자 이상, 영문+특수문자)" required />
           </div>
           <div class="space-y-1.5">
             <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Confirm Password</label>
-            <input v-model="signupPasswordConfirm" type="password" class="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:bg-white transition-all font-medium text-sm shadow-inner" placeholder="비밀번호 확인" required />
+            <input v-model="signupPasswordConfirm" type="password" class="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:bg-white transition-all font-medium text-slate-900 text-sm shadow-inner" placeholder="비밀번호 확인" required />
             <div v-if="signupPasswordConfirm" class="text-[10px] font-bold ml-1">
               <span v-if="signupPassword === signupPasswordConfirm" class="text-blue-600">일치합니다</span>
               <span v-else class="text-red-500">일치하지 않습니다</span>
