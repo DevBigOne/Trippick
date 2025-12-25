@@ -1,8 +1,8 @@
 <template>
-  <Modal :isOpen="true" @close="$emit('close')" maxWidth="max-w-3xl">
+  <Modal :isOpen="true" @close="$emit('close')" maxWidth="max-w-3xl" :preventBackdropClose="step === 2">
     <div class="flex flex-col max-h-[85vh]">
       <!-- Header -->
-      <div class="mb-10 text-center relative">
+      <div class="mb-6 text-center relative">
         <h2 class="text-3xl md:text-4xl font-black tracking-tighter text-slate-900 mb-2">
           AI <span class="text-sky-500">Trip</span> Planner
         </h2>
@@ -10,7 +10,7 @@
           당신의 취향을 분석하여 완벽한 여행 코스를 설계합니다
         </p>
         <p class="text-slate-500 text-sm font-medium" v-else-if="step === 2">
-          최적의 동선과 핫플레이스를 탐색하고 있습니다
+          최적의 여행 계획을 탐색하고 있습니다
         </p>
         <p class="text-slate-500 text-sm font-medium" v-else>
           AI가 제안하는 맞춤형 일정을 확인해보세요
@@ -48,13 +48,20 @@
 
               <!-- Gugun Grid (Conditional) -->
               <transition name="slide-down">
-                <div v-if="selectedSidoCode" class="p-6 bg-slate-50 rounded-[2rem] border border-slate-100 shadow-inner">
-                  <div class="flex items-center gap-2 mb-4 text-xs font-black text-slate-400 uppercase tracking-widest">
-                    <MapPin class="w-3 h-3 text-sky-500" />
-                    <span>상세 지역 선택</span>
+                <div v-if="selectedSidoCode && (guguns.length > 0 || selectedSidoName.includes('세종'))" class="p-6 bg-slate-50 rounded-[2rem] border border-slate-100 shadow-inner">
+                  <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center gap-2 text-xs font-black text-slate-400 uppercase tracking-widest">
+                      <MapPin class="w-3 h-3 text-sky-500" />
+                      <span>상세 지역 선택</span>
+                    </div>
+                    <!-- 세종시 안내 문구 -->
+                    <span v-if="selectedSidoName.includes('세종')" class="text-[10px] font-bold text-amber-500 animate-pulse">
+                      선택이 필요 없는 지역입니다
+                    </span>
                   </div>
 
-                  <div v-if="guguns.length > 0" class="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-40 overflow-y-auto custom-scrollbar pr-1">
+                  <!-- 일반 지역: 구군 버튼 목록 -->
+                  <div v-if="!selectedSidoName.includes('세종') && guguns.length > 0" class="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-40 overflow-y-auto custom-scrollbar pr-1">
                     <button
                       v-for="gugun in guguns"
                       :key="gugun.code"
@@ -69,6 +76,15 @@
                       {{ gugun.name }}
                     </button>
                   </div>
+
+                  <!-- 세종시 전용 메시지 -->
+                  <div v-else-if="selectedSidoName.includes('세종')" class="py-4 text-center bg-white rounded-2xl border border-slate-100 shadow-sm">
+                    <p class="text-xs text-slate-500 font-bold">
+                      현재 세종시는 시군구가 없습니다.<br/>
+                      <span class="text-sky-500">선택하실 필요가 없습니다.</span>
+                    </p>
+                  </div>
+
                   <div v-else-if="isGugunLoading" class="flex flex-col items-center py-4 space-y-2">
                     <div class="w-4 h-4 border-2 border-sky-500 border-t-transparent rounded-full animate-spin"></div>
                     <span class="text-[10px] text-slate-400 font-bold">로딩 중...</span>
@@ -77,10 +93,10 @@
               </transition>
 
               <!-- Selected Display -->
-              <div v-if="form.destination" class="flex justify-end">
-                <div class="inline-flex items-center gap-2 px-4 py-2 bg-sky-50 text-sky-600 rounded-xl border border-sky-100 shadow-sm animate-in zoom-in-95">
-                  <MapPin class="w-3.5 h-3.5" />
-                  <span class="text-xs font-black uppercase tracking-tighter">{{ form.destination }}</span>
+              <div v-if="form.destination" class="flex justify-start">
+                <div class="inline-flex items-center gap-3 px-6 py-3 bg-sky-50 text-sky-600 rounded-2xl border border-sky-100 shadow-md animate-in zoom-in-95">
+                  <MapPin class="w-5 h-5" />
+                  <span class="text-sm md:text-base font-black uppercase tracking-tight">{{ form.destination }}</span>
                 </div>
               </div>
             </div>
@@ -168,13 +184,13 @@
         </div>
 
         <!-- STEP 2: 로딩 화면 -->
-        <div v-if="step === 2" class="flex flex-col items-center justify-center py-20 space-y-10">
-          <div class="relative w-40 h-40">
+        <div v-if="step === 2" class="flex flex-col items-center justify-center pt-4 pb-16 space-y-6">
+          <div class="relative w-32 h-32">
             <!-- 고급스러운 로딩 애니메이션 -->
-            <div class="absolute inset-0 rounded-[3rem] bg-sky-400/20 animate-pulse"></div>
-            <div class="absolute inset-4 rounded-[2.5rem] bg-sky-400/40 animate-ping opacity-25"></div>
-            <div class="relative w-full h-full rounded-[3rem] bg-slate-900 flex items-center justify-center shadow-2xl border border-white/10 overflow-hidden">
-              <Bot class="w-20 h-16 text-sky-400 animate-bounce" />
+            <div class="absolute inset-0 rounded-[2.5rem] bg-sky-400/20 animate-pulse"></div>
+            <div class="absolute inset-3 rounded-[2rem] bg-sky-400/40 animate-ping opacity-25"></div>
+            <div class="relative w-full h-full rounded-[2.5rem] bg-slate-900 flex items-center justify-center shadow-2xl border border-white/10 overflow-hidden">
+              <Bot class="w-16 h-12 text-sky-400 animate-bounce" />
               <div class="absolute inset-0 bg-gradient-to-t from-sky-500/20 to-transparent"></div>
             </div>
           </div>
@@ -183,16 +199,39 @@
               <span class="text-sky-500">{{ form.destination }}</span> 코스 설계 중
             </h3>
             <div class="flex flex-col items-center space-y-2">
-              <p class="text-slate-400 text-sm font-bold animate-pulse">최적의 경로와 숨은 명소를 찾고 있어요...</p>
+              <p class="text-slate-400 text-sm font-bold animate-pulse">최적의 계획과 숨은 명소를 찾고 있어요...</p>
               <div class="w-48 h-1.5 bg-slate-100 rounded-full overflow-hidden border border-slate-50 shadow-inner">
                 <div class="h-full bg-sky-500 rounded-full animate-progress-indefinite"></div>
               </div>
             </div>
           </div>
-          <div class="bg-slate-50 px-6 py-4 rounded-2xl border border-slate-100 shadow-inner text-center">
-            <p class="text-[11px] font-black text-slate-400 uppercase tracking-widest">
-              Tip: 완성된 일정은 언제든 에디터에서 편집 가능합니다
-            </p>
+          <div class="w-full max-w-sm h-20 relative overflow-hidden">
+            <transition
+              enter-active-class="transition-all duration-500 ease-out absolute w-full"
+              enter-from-class="translate-y-full opacity-0"
+              enter-to-class="translate-y-0 opacity-100"
+              leave-active-class="transition-all duration-500 ease-in absolute w-full"
+              leave-from-class="translate-y-0 opacity-100"
+              leave-to-class="-translate-y-full opacity-0"
+            >
+              <div
+                :key="currentTipIndex"
+                class="absolute inset-0 flex items-center justify-center"
+              >
+                <div 
+                  class="w-full px-6 py-4 rounded-2xl border shadow-inner text-center flex flex-col items-center justify-center gap-1"
+                  :class="tips[currentTipIndex].bgClass"
+                >
+                  <div class="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest" :class="tips[currentTipIndex].colorClass">
+                    <component :is="tips[currentTipIndex].icon" class="w-3 h-3" />
+                    <span>{{ tips[currentTipIndex].type }}</span>
+                  </div>
+                  <p class="text-[11px] font-bold text-slate-500 break-keep leading-snug">
+                    {{ tips[currentTipIndex].text }}
+                  </p>
+                </div>
+              </div>
+            </transition>
           </div>
         </div>
 
@@ -259,13 +298,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, reactive, onMounted } from "vue";
+import { ref, computed, reactive, onMounted, onUnmounted } from "vue";
 import {
   generateItinerary,
   type AiItineraryRequest,
   type AiItineraryResponse,
 } from "@/api/ai";
-import { listSidos, listGuguns } from "@/api/attraction"; 
+import { listSidos, listGuguns } from "@/api/attraction";
 import Modal from "@/components/Modal.vue";
 import {
   Sparkles,
@@ -277,8 +316,10 @@ import {
   Baby,
   User,
   X,
-  MapPin, 
+  MapPin,
   ChevronRight,
+  AlertCircle,
+  Lightbulb,
 } from "lucide-vue-next";
 
 const emit = defineEmits(["close", "apply"]);
@@ -286,12 +327,33 @@ const emit = defineEmits(["close", "apply"]);
 const step = ref(1);
 const form = reactive({
   destination: "",
-  duration: 2, // 기본 2박
-  companions: "친구",
+  duration: 0,
+  companions: "",
   style: [] as string[],
 });
 
 const result = ref<AiItineraryResponse | null>(null);
+
+// Rolling Tips Logic
+const currentTipIndex = ref(0);
+const tips = [
+  {
+    type: "TIP",
+    icon: Lightbulb,
+    text: "완성된 일정은 언제든 에디터에서 편집 가능합니다",
+    colorClass: "text-sky-500",
+    bgClass: "bg-sky-50 border-sky-100",
+  },
+  {
+    type: "NOTICE",
+    icon: AlertCircle,
+    text: "AI 추천 일정은 참고용입니다. 현지 사정에 따라 변경될 수 있으니 방문 전 확인해주세요.",
+    colorClass: "text-amber-500",
+    bgClass: "bg-amber-50 border-amber-100",
+  },
+];
+
+let tipInterval: any = null;
 
 // Region Selection State
 const sidos = ref<any[]>([]);
@@ -304,6 +366,11 @@ const isGugunLoading = ref(false);
 
 // Load Sidos on Mount
 onMounted(async () => {
+  // Start Rolling Tips
+  tipInterval = setInterval(() => {
+    currentTipIndex.value = (currentTipIndex.value + 1) % tips.length;
+  }, 4000);
+
   try {
     const { data } = await listSidos();
     if (Array.isArray(data)) {
@@ -316,8 +383,12 @@ onMounted(async () => {
   }
 });
 
-const handleSidoClick = async (sido: any) => {
-  // Toggle check: if same clicked, reset
+// Clear interval on unmount
+onUnmounted(() => {
+  if (tipInterval) clearInterval(tipInterval);
+});
+
+const handleSidoClick = async (sido: any) => {  // Toggle check: if same clicked, reset
   if (selectedSidoCode.value === sido.code) {
     resetRegionSelection();
     return;

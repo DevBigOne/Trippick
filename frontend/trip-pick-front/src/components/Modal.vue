@@ -7,12 +7,19 @@ const props = defineProps<{
   title?: string;
   description?: string;
   maxWidth?: string;
-  zIndexClass?: string; // z-index 오버라이드용 Prop 추가
+  zIndexClass?: string;
+  preventBackdropClose?: boolean; // 배경 클릭 닫기 방지 옵션
 }>();
 
 const emit = defineEmits<{
   (e: "close"): void;
 }>();
+
+const handleBackdropClick = () => {
+  if (!props.preventBackdropClose) {
+    emit("close");
+  }
+};
 
 // 전역 변수로 열린 모달 개수 관리
 const getOpenModalCount = () => {
@@ -54,7 +61,7 @@ onUnmounted(() => {
       v-if="isOpen"
       class="fixed inset-0 flex items-center justify-center bg-black/50 backdrop-blur-sm"
       :class="zIndexClass || 'z-[100]'" 
-      @click.self="emit('close')"
+      @click.self="handleBackdropClick"
     >
       <div
         class="bg-white rounded-lg shadow-xl w-full mx-4 overflow-hidden animate-in fade-in zoom-in duration-200"
