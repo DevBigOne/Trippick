@@ -38,6 +38,11 @@ public class AiItineraryService {
     @Value("${spring.ai.openai.chat.options.model}")
     private String modelName;
 
+    // API Key 동적 설정을 위한 Setter
+    public void setApiKey(String apiKey) {
+        this.apiKey = apiKey;
+    }
+
     // AI 여행 코스 생성 (Hybrid Search)
     public AiItineraryResponse generateItinerary(AiItineraryRequest request) {
         try {

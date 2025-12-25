@@ -19,6 +19,7 @@ import com.trippick.service.TourApiService;
 import com.trippick.service.ReportService;
 import com.trippick.service.UserService;
 import com.trippick.service.NoticeService;
+import com.trippick.service.AiItineraryService;
 import com.trippick.mapper.UserMapper;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -38,6 +39,7 @@ public class AdminController {
     private final UserMapper userMapper;
     private final NoticeService noticeService;
     private final ReportService reportService;
+    private final AiItineraryService aiItineraryService;
 
     @Operation(summary = "공지사항 목록 조회", description = "관리자용 공지사항 목록을 조회합니다.")
     @GetMapping("/notices")
@@ -151,5 +153,16 @@ public class AdminController {
             try { tourApiService.fetchAndSaveAttractions(serviceKey); } catch (Exception e) { log.error("Error", e); }
         });
         return ResponseEntity.ok().body(Map.of("status", "started", "message", "동기화 작업이 백그라운드에서 시작되었습니다."));
+    }
+
+    @Operation(summary = "AI API 키 설정", description = "AI 서비스 사용을 위한 API 키를 동적으로 설정합니다.")
+    @PostMapping("/config/ai-key")
+    public ResponseEntity<?> updateAiKey(@RequestBody Map<String, String> request) {
+        String apiKey = request.get("apiKey");
+        if (apiKey == null || apiKey.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "API Key가 필요합니다."));
+        }
+        aiItineraryService.setApiKey(apiKey);
+        return ResponseEntity.ok().body(Map.of("message", "AI API Key가 설정되었습니다."));
     }
 }

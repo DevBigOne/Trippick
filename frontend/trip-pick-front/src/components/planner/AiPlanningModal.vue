@@ -295,6 +295,15 @@
       </div>
     </div>
   </Modal>
+
+  <ConfirmModal
+    :isOpen="isErrorModalOpen"
+    title="오류 발생"
+    message="여행 코스 생성에 실패했습니다. 고객센터에 문의해주세요."
+    type="danger"
+    @close="handleErrorConfirm"
+    @confirm="handleErrorConfirm"
+  />
 </template>
 
 <script setup lang="ts">
@@ -316,23 +325,34 @@ import {
   Baby,
   User,
   X,
-  MapPin,
+  MapPin, 
   ChevronRight,
   AlertCircle,
   Lightbulb,
 } from "lucide-vue-next";
+import { useNotificationStore } from "@/stores/notification";
+import ConfirmModal from "@/components/ConfirmModal.vue";
 
 const emit = defineEmits(["close", "apply"]);
+const notificationStore = useNotificationStore();
 
 const step = ref(1);
 const form = reactive({
   destination: "",
-  duration: 0,
+  duration: 0, 
   companions: "",
   style: [] as string[],
 });
 
 const result = ref<AiItineraryResponse | null>(null);
+const isErrorModalOpen = ref(false);
+
+const handleErrorConfirm = () => {
+  isErrorModalOpen.value = false;
+  step.value = 1; // 1단계로 리셋
+  emit("close");  // 모달 닫기 (Gateway 화면으로 복귀)
+};
+
 
 // Rolling Tips Logic
 const currentTipIndex = ref(0);
@@ -500,8 +520,7 @@ const handleNext = async () => {
       step.value = 3; 
     } catch (error) {
       console.error(error);
-      alert("여행 코스 생성에 실패했습니다. 다시 시도해주세요.");
-      step.value = 1;
+      isErrorModalOpen.value = true;
     }
   } else if (step.value === 3) {
     emit("apply", result.value);
