@@ -92,7 +92,7 @@
                 v-model="localCost"
                 type="number"
                 placeholder="0"
-                class="w-full pl-7 pr-3 py-2 bg-gray-50 rounded-xl text-sm font-bold border border-transparent focus:bg-white focus:border-blue-200 focus:outline-none transition-all text-right"
+                class="w-full pl-7 pr-3 py-2 bg-gray-50 rounded-xl text-sm font-bold border border-transparent focus:bg-white focus:border-blue-200 focus:outline-none transition-all text-right text-slate-900"
               />
             </div>
           </div>
@@ -109,7 +109,7 @@
             v-model="localMemo"
             rows="3"
             placeholder="이 장소에 대한 메모를 남겨주세요 (예: 꼭 먹어보기, 3시 입장 마감)"
-            class="w-full p-3 bg-gray-50 rounded-xl text-sm border border-transparent focus:bg-white focus:border-blue-200 focus:outline-none transition-all resize-none"
+            class="w-full p-3 bg-gray-50 rounded-xl text-sm border border-transparent focus:bg-white focus:border-blue-200 focus:outline-none transition-all resize-none text-slate-900 font-medium"
           ></textarea>
         </div>
       </div>
