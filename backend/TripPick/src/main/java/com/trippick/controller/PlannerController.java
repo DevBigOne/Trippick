@@ -45,9 +45,9 @@ public class PlannerController {
 		request.setUserId(user.getId());
 
 		try {
-			plannerService.createTravelPlan(request);
+			Long planId = plannerService.createTravelPlan(request);
 			return ResponseEntity.ok()
-					.body(Map.of("status", "success", "message", "여행 계획이 저장되었습니다."));
+					.body(Map.of("status", "success", "message", "여행 계획이 저장되었습니다.", "planId", planId));
 		} catch (Exception e) {
 			log.error("여행 계획 저장 실패", e);
 			return ResponseEntity.internalServerError()
@@ -78,11 +78,16 @@ public class PlannerController {
 			@ApiResponse(responseCode = "500", description = "서버 오류")
 	})
 	@GetMapping("/my")
-	public ResponseEntity<?> getMyPlans(@AuthenticationPrincipal User user) {
+	public ResponseEntity<?> getMyPlans(
+			@AuthenticationPrincipal User user,
+			@RequestParam(required = false) String keyword,
+			@RequestParam(defaultValue = "latest") String sort,
+			@RequestParam(defaultValue = "0") int page,
+			@RequestParam(defaultValue = "16") int size) {
 		Long userId = user.getId(); // 실제 로그인한 유저 ID 사용
 
 		try {
-			List<TravelPlanResponse> plans = plannerService.getMyTravelPlans(userId);
+			PageResponse<TravelPlanResponse> plans = plannerService.getMyTravelPlans(userId, keyword, sort, page, size);
 			return ResponseEntity.ok(plans);
 		} catch (Exception e) {
 			log.error("내 여행 계획 조회 실패", e);

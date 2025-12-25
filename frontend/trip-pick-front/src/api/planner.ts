@@ -19,8 +19,8 @@ const getTravelPlanDetail = (planId: string) => {
 };
 
 // 내 여행 계획 목록 조회
-const listMyPlans = () => {
-  return local.get("/plans/my");
+const listMyPlans = (params?: { keyword?: string; sort?: string; page?: number; size?: number }) => {
+  return local.get("/plans/my", { params });
 };
 
 // 공개 여행 계획 목록 조회 (커뮤니티)

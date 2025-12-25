@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { ref, onMounted, watch } from "vue";
 import { useRouter } from "vue-router";
 import Navigation from "./components/Navigation.vue";
 import Footer from "./components/Footer.vue";
@@ -7,12 +7,27 @@ import AuthModals from "./components/AuthModals.vue";
 import ToastContainer from "./components/ToastContainer.vue";
 import { useUserStore } from "./stores/user";
 
+import { useNotificationStore } from "./stores/notification";
+
 const router = useRouter();
 const userStore = useUserStore();
+const notificationStore = useNotificationStore();
 const isAuthModalOpen = ref(false);
 
-onMounted(() => {
-  userStore.initializeAuth();
+onMounted(async () => {
+  await userStore.initializeAuth();
+  if (userStore.isLoggedIn) {
+    notificationStore.initWebSocket();
+  }
+});
+
+// 유저 ID 감시하여 로그인 시 실시간 알림 자동 연결
+watch(() => userStore.currentUser?.id, (newId) => {
+  if (newId) {
+    notificationStore.initWebSocket();
+  } else {
+    notificationStore.disconnectWebSocket();
+  }
 });
 
 const handleNavigate = (page: string) => {

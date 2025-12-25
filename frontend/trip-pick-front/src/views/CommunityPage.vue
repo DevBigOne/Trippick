@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, watch, onUnmounted } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import {
   Search,
   GitFork,
@@ -20,6 +20,7 @@ import { useNotificationStore } from "@/stores/notification";
 import { useUserStore } from "@/stores/user";
 import { useClickOutside } from "@/composables/useClickOutside";
 
+const route = useRoute();
 const router = useRouter();
 const notificationStore = useNotificationStore();
 const userStore = useUserStore();
@@ -170,6 +171,11 @@ const scrollToTop = () => {
 };
 
 onMounted(() => {
+  // URL 쿼리 파라미터에 tag가 있는지 확인
+  if (route.query.tag) {
+    searchQuery.value = route.query.tag as string;
+  }
+  
   fetchPlans();
   fetchPopularTags();
   window.addEventListener("scroll", checkScroll);
@@ -242,14 +248,14 @@ const filteredPlans = computed(() => plans.value);
 <template>
   <div class="max-w-[1600px] mx-auto px-6 sm:px-10 lg:px-16 py-16">
     <!-- Header -->
-    <div class="text-center mb-16 fade-in-up">
+    <div class="text-center mb-16 fade-in-up no-select">
       <span class="inline-block py-1 px-3 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold tracking-[0.2em] uppercase mb-4">
         Community
       </span>
-      <h1 class="text-4xl md:text-5xl font-black text-slate-900 mb-4 tracking-tighter">
+      <h1 class="text-4xl md:text-5xl font-black text-slate-900 mb-4 tracking-tighter no-select">
         여행 계획 커뮤니티
       </h1>
-      <p class="text-lg text-slate-600 font-medium max-w-2xl mx-auto break-keep leading-relaxed">
+      <p class="text-lg text-slate-600 font-medium max-w-2xl mx-auto break-keep leading-relaxed no-select">
         다른 여행자들의 코스를 둘러보고, 나만의 여행을 계획해보세요.
       </p>
     </div>
@@ -309,12 +315,10 @@ const filteredPlans = computed(() => plans.value);
           </div>
         </div>
 
-        <div class="pt-6 border-t border-slate-100">
-          <div class="flex items-center gap-2 mb-5">
-            <div class="p-2 bg-blue-50 rounded-lg">
-              <TrendingUp class="w-4 h-4 text-blue-600" />
-            </div>
-            <span class="text-xs font-black text-slate-800 uppercase tracking-widest">인기 태그</span>
+        <div class="pt-6 border-t border-slate-100 flex flex-col md:flex-row md:items-center gap-6">
+          <div class="flex items-center gap-2 shrink-0">
+            <TrendingUp class="w-5 h-5 text-rose-500" />
+            <span class="text-sm font-black text-slate-800 uppercase tracking-widest">인기 태그</span>
           </div>
           
           <div v-if="isLoadingTags" class="flex flex-wrap gap-3">

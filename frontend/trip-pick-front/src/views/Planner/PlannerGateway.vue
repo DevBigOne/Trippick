@@ -1,122 +1,86 @@
 <template>
-  <div
-    class="min-h-[calc(100vh-80px)] flex flex-col items-center justify-center bg-gray-50 p-4"
-  >
-    <div class="text-center mb-12 animate-fade-in-up">
-      <h1 class="text-4xl font-bold text-gray-900 mb-4">
-        새로운 여행을 계획해보세요
-      </h1>
-      <p class="text-gray-600 text-lg">
-        어떤 방식으로 여행을 시작하시겠습니까?
-      </p>
-    </div>
-
-    <div class="flex flex-col md:flex-row gap-8 max-w-5xl w-full px-4">
-      <!-- Option 1: Manual Plan -->
-      <div
-        @click="goToManualPlan"
-        class="group flex-1 bg-white rounded-3xl p-8 md:p-12 shadow-sm hover:shadow-xl border-2 border-transparent hover:border-gray-200 transition-all duration-300 cursor-pointer relative overflow-hidden flex flex-col items-center text-center h-[500px]"
-      >
-        <div
-          class="absolute inset-0 bg-gradient-to-br from-gray-50 to-gray-100 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-        ></div>
-
-        <div
-          class="relative z-10 flex flex-col items-center h-full justify-center"
-        >
-          <div
-            class="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mb-8 group-hover:scale-110 transition-transform duration-300"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              class="h-10 w-10 text-gray-600"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-              />
-            </svg>
-          </div>
-
-          <h2 class="text-2xl font-bold text-gray-900 mb-4">직접 계획하기</h2>
-          <p class="text-gray-600 mb-8 max-w-xs">
-            빈 캔버스에서 나만의 일정을 하나씩 자유롭게 채워넣고 싶어요.
-          </p>
-
-          <span
-            class="inline-block px-6 py-3 border border-gray-300 rounded-full text-gray-700 font-medium group-hover:bg-gray-900 group-hover:text-white group-hover:border-transparent transition-colors duration-300"
-          >
-            빈 일정으로 시작
-          </span>
-        </div>
+  <div class="min-h-screen bg-slate-50 flex items-center justify-center py-20 px-4">
+    <div class="max-w-6xl w-full">
+      <!-- Header -->
+      <div class="text-center mb-20 no-select">
+        <span class="inline-block py-1 px-3 rounded-full bg-slate-900 text-white text-[10px] font-bold tracking-[0.2em] uppercase mb-6 shadow-md">
+          Step into your journey
+        </span>
+        <h1 class="text-5xl md:text-7xl font-black text-slate-900 mb-6 tracking-tighter">
+          어떻게 여행을 <br class="md:hidden" />
+          <span class="text-sky-500">시작</span>할까요?
+        </h1>
+        <p class="text-lg md:text-xl text-slate-500 font-medium max-w-2xl mx-auto leading-relaxed">
+          나만의 세밀한 계획을 직접 세우거나, <br class="hidden md:block" />
+          AI의 지능적인 분석으로 스마트한 코스를 추천받아보세요.
+        </p>
       </div>
 
-      <!-- Option 2: AI Auto Plan -->
-      <div
-        @click="openAiModal"
-        class="group flex-1 bg-white rounded-3xl p-8 md:p-12 shadow-sm hover:shadow-2xl border-2 border-transparent hover:border-blue-100 transition-all duration-300 cursor-pointer relative overflow-hidden flex flex-col items-center text-center h-[500px]"
-      >
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-10">
+        <!-- Option 1: Manual Plan -->
         <div
-          class="absolute inset-0 bg-gradient-to-br from-blue-50 to-indigo-50 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-        ></div>
+          @click="goToManualPlan"
+          class="group relative bg-white rounded-[3rem] p-12 shadow-sm hover:shadow-2xl border border-slate-100 transition-all duration-500 cursor-pointer overflow-hidden flex flex-col items-center text-center h-[550px] transform hover:-translate-y-2"
+        >
+          <div class="absolute inset-0 bg-slate-900 opacity-0 group-hover:opacity-[0.02] transition-opacity duration-500"></div>
+          
+          <div class="relative z-10 flex flex-col items-center h-full justify-between py-10">
+            <div class="w-28 h-28 bg-slate-50 rounded-[2.5rem] flex items-center justify-center mb-8 group-hover:bg-slate-900 group-hover:text-white transition-all duration-500 shadow-inner">
+              <Edit3 class="w-12 h-12" />
+            </div>
 
-        <!-- Animated Badge -->
-        <div class="absolute top-6 right-6">
-          <span class="relative flex h-3 w-3">
-            <span
-              class="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"
-            ></span>
-            <span
-              class="relative inline-flex rounded-full h-3 w-3 bg-blue-500"
-            ></span>
-          </span>
+            <div>
+              <h2 class="text-3xl font-black text-slate-900 mb-4 tracking-tight">직접 계획하기</h2>
+              <p class="text-slate-500 font-medium leading-relaxed max-w-xs mx-auto">
+                빈 캔버스에서 나만의 일정을<br />하나씩 자유롭게 채워넣고 싶어요.
+              </p>
+            </div>
+
+            <div class="mt-10 px-10 py-4 border-2 border-slate-900 rounded-2xl text-slate-900 font-black text-sm group-hover:bg-slate-900 group-hover:text-white transition-all duration-300 shadow-lg shadow-slate-100 uppercase tracking-widest">
+              빈 일정으로 시작
+            </div>
+          </div>
         </div>
 
+        <!-- Option 2: AI Auto Plan -->
         <div
-          class="relative z-10 flex flex-col items-center h-full justify-center"
+          @click="openAiModal"
+          class="group relative bg-slate-900 rounded-[3rem] p-12 shadow-2xl transition-all duration-500 cursor-pointer overflow-hidden flex flex-col items-center text-center h-[550px] transform hover:-translate-y-2"
         >
-          <div
-            class="w-24 h-24 bg-blue-50 rounded-full flex items-center justify-center mb-8 group-hover:scale-110 transition-transform duration-300 shadow-inner"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              class="h-10 w-10 text-blue-600"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M13 10V3L4 14h7v7l9-11h-7z"
-              />
-            </svg>
+          <!-- Background Effects -->
+          <div class="absolute top-0 right-0 w-64 h-64 bg-sky-500/20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 group-hover:bg-sky-500/30 transition-all"></div>
+          <div class="absolute bottom-0 left-0 w-64 h-64 bg-indigo-500/20 rounded-full blur-3xl translate-y-1/2 -translate-x-1/2 group-hover:bg-indigo-500/30 transition-all"></div>
+
+          <!-- Animated Badge -->
+          <div class="absolute top-8 right-8 flex items-center gap-2 px-4 py-2 bg-white/10 backdrop-blur-md rounded-full border border-white/10">
+            <span class="relative flex h-2 w-2">
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-2 w-2 bg-sky-500"></span>
+            </span>
+            <span class="text-[10px] font-black text-white uppercase tracking-widest">Recommended</span>
           </div>
 
-          <h2 class="text-2xl font-bold text-gray-900 mb-2">AI 자동 생성</h2>
+          <div class="relative z-10 flex flex-col items-center h-full justify-between py-10">
+            <div class="w-28 h-28 bg-white/10 backdrop-blur-xl rounded-[2.5rem] flex items-center justify-center mb-8 group-hover:scale-110 transition-all duration-500 border border-white/10 shadow-2xl">
+              <Sparkles class="w-12 h-12 text-sky-400 animate-pulse" />
+            </div>
 
-          <p class="text-gray-600 mb-8 max-w-xs">
-            여행지, 기간, 스타일만 알려주세요.<br />AI가 1분 만에 맞춤형 코스를
-            뚝딱!
-          </p>
+            <div>
+              <h2 class="text-3xl font-black text-white mb-4 tracking-tight">AI 코스 추천</h2>
+              <p class="text-slate-400 font-medium leading-relaxed max-w-xs mx-auto">
+                여행지, 기간, 스타일만 알려주세요.<br />당신의 취향을 반영한 똑똑한 여행 루트를 설계합니다.
+              </p>
+            </div>
 
-          <span
-            class="inline-block px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-full font-medium shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex items-center gap-2"
-          >
-            <Sparkles class="w-5 h-5" />
-            AI로 1분 만에 완성
-          </span>
+            <div class="mt-10 px-10 py-4 bg-sky-500 rounded-2xl text-white font-black text-sm hover:bg-sky-400 transition-all duration-300 shadow-xl shadow-sky-900/20 uppercase tracking-widest flex items-center gap-2">
+              AI로 완성 <ArrowRight class="w-4 h-4" />
+            </div>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- AI Planning Modal (Placeholder for now) -->
+    <!-- AI Planning Modal -->
     <AiPlanningModal
       v-if="showAiModal"
       @close="closeAiModal"
@@ -128,8 +92,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { useRouter } from "vue-router";
-import { Sparkles } from "lucide-vue-next";
-// AiPlanningModal 추후 실제 구현 후 import 경로 확인 필요
+import { Sparkles, Edit3, ArrowRight } from "lucide-vue-next";
 import AiPlanningModal from "@/components/planner/AiPlanningModal.vue";
 import { usePlannerStore } from "@/stores/planner";
 
@@ -138,8 +101,6 @@ const plannerStore = usePlannerStore();
 const showAiModal = ref(false);
 
 const goToManualPlan = () => {
-  // 새 플래너 생성 페이지(또는 빈 에디터)로 이동
-  // ID 없이 이동하면 새 글 작성 모드로 간주하는 PlannerEditor 로직 활용
   router.push({ name: "planner-editor", params: { id: "new" } });
 };
 
@@ -152,9 +113,7 @@ const closeAiModal = () => {
 };
 
 const handleAiApply = (aiPlanData: any) => {
-  // Pinia Store에 데이터 저장 후 이동
   plannerStore.setPendingAiPlan(aiPlanData);
-
   router.push({
     name: "planner-editor",
     params: { id: "new" },
@@ -163,6 +122,13 @@ const handleAiApply = (aiPlanData: any) => {
 </script>
 
 <style scoped>
+.no-select {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+}
+
 .animate-fade-in-up {
   animation: fadeInUp 0.8s ease-out;
 }

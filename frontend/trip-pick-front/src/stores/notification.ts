@@ -1,5 +1,8 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
+import SockJS from "sockjs-client";
+import Stomp from "stompjs";
+import { useUserStore } from "./user";
 
 export interface Toast {
   id: number;
@@ -9,65 +12,121 @@ export interface Toast {
 }
 
 export const useNotificationStore = defineStore("notification", () => {
-  // 기존 모달 상태 (호환성 유지 또는 제거 고려)
   const isOpen = ref(false);
   const title = ref("");
   const message = ref("");
-  
-  // 토스트 상태
   const toasts = ref<Toast[]>([]);
   let nextId = 0;
-  
   const unreadCount = ref(0);
+  
+  let stompClient: any = null;
+  const isConnecting = ref(false);
 
-  // 기존 show: 모달 대신 토스트를 띄우도록 변경 (부드러운 마이그레이션)
   function show(newTitle: string, newMessage: string, type: "success" | "error" | "info" | "danger" | "warning" = "info") {
     addToast(newTitle, newMessage, type);
   }
 
-  function hide() {
-    isOpen.value = false;
-  }
-
   function addToast(newTitle: string, newMessage: string, type: "success" | "error" | "info" | "danger" | "warning" = "info") {
     const id = nextId++;
-    const toast = { id, title: newTitle, message: newMessage, type };
-    toasts.value.push(toast);
-    
-    // 5초 후 자동 제거
-    setTimeout(() => {
-      removeToast(id);
-    }, 5000);
+    toasts.value.push({ id, title: newTitle, message: newMessage, type });
+    setTimeout(() => { removeToast(id); }, 5000);
   }
 
   function removeToast(id: number) {
     toasts.value = toasts.value.filter(t => t.id !== id);
   }
 
-  function incrementUnread() {
-    unreadCount.value++;
+  function incrementUnread() { unreadCount.value++; }
+  function setUnreadCount(count: number) { unreadCount.value = count; }
+  function resetUnread() { unreadCount.value = 0; }
+
+  // --- WebSocket Logic ---
+  function initWebSocket() {
+    const userStore = useUserStore();
+    if (!userStore.isLoggedIn || !userStore.currentUser?.id) return;
+    if ((stompClient && stompClient.connected) || isConnecting.value) return;
+
+    isConnecting.value = true;
+    const socket = new SockJS("http://localhost:8080/ws-stomp");
+    stompClient = Stomp.over(socket);
+    stompClient.debug = () => {}; 
+
+    stompClient.connect({}, 
+      () => {
+        isConnecting.value = false;
+        console.log("Global Notification Connected");
+        
+        if (stompClient && stompClient.connected) {
+          stompClient.subscribe(`/sub/user/${userStore.currentUser!.id}/notifications`, (message: any) => {
+            const data = JSON.parse(message.body);
+            
+            // 1. 미확인 알림 수 증가 (종 아이콘 변화 유도)
+            incrementUnread();
+            
+            // 2. 알림 유형별 타이틀 및 타입 설정
+            let toastTitle = "새 알림";
+            let toastType: "info" | "success" | "warning" | "danger" = "info";
+
+            switch (data.type) {
+              case "COMMENT": 
+                toastTitle = "새로운 댓글"; 
+                break;
+              case "REPLY": 
+                toastTitle = "새로운 답글"; 
+                toastType = "success"; // 답글은 조금 더 긍정적인 색상으로
+                break;
+              case "LIKE": 
+                toastTitle = "좋아요"; 
+                break;
+              case "COMMUNITY_FORK": 
+                toastTitle = "계획 복제"; 
+                toastType = "success"; 
+                break;
+              case "INVITE": 
+                toastTitle = "초대장 도착"; 
+                toastType = "success"; 
+                break;
+              case "INVITATION_ACCEPT": 
+                toastTitle = "초대 수락"; 
+                toastType = "success"; 
+                break;
+              case "INVITATION_REJECT": 
+                toastTitle = "초대 거절"; 
+                toastType = "warning"; 
+                break;
+              case "KICK": 
+                toastTitle = "참여 제외"; 
+                toastType = "danger"; 
+                break;
+            }
+            
+            // 3. 실시간 토스트 띄우기
+            addToast(toastTitle, data.message, toastType);
+          });
+        }
+      }, 
+      (error: any) => {
+        isConnecting.value = false;
+        console.error("WebSocket Connection Error:", error);
+      }
+    );
   }
 
-  function setUnreadCount(count: number) {
-    unreadCount.value = count;
-  }
-
-  function resetUnread() {
-    unreadCount.value = 0;
+  function disconnectWebSocket() {
+    if (stompClient) {
+      if (stompClient.connected) {
+        stompClient.disconnect(() => {
+          console.log("Global Notification Disconnected");
+        });
+      }
+      stompClient = null;
+    }
+    isConnecting.value = false;
   }
 
   return {
-    isOpen,
-    title,
-    message,
-    unreadCount,
-    toasts, // export
-    show,
-    hide,
-    addToast, // export
-    removeToast, // export
-    incrementUnread,
-    setUnreadCount,
-    resetUnread,
+    isOpen, title, message, unreadCount, toasts,
+    show, addToast, removeToast, incrementUnread, setUnreadCount, resetUnread,
+    initWebSocket, disconnectWebSocket
   };
 });

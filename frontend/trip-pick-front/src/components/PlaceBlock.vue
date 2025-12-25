@@ -5,6 +5,7 @@ import type { Place } from "../types/planner";
 defineProps<{
   place: Place;
   index: number;
+  editors?: any[];
 }>();
 
 const emit = defineEmits<{
@@ -48,8 +49,24 @@ const getTypeName = (id: number) => {
 <template>
   <div
     class="bg-white rounded-xl shadow-sm border border-gray-200 relative overflow-hidden group hover:shadow-md transition-all cursor-grab active:cursor-grabbing"
+    :class="{ 'ring-2 ring-blue-400 border-transparent': editors && editors.length > 0 }"
     @click="$emit('edit')"
   >
+    <!-- Remote Editors Indicator -->
+    <div v-if="editors && editors.length > 0" class="absolute top-0 right-0 p-1 flex -space-x-1">
+      <div 
+        v-for="e in editors" 
+        :key="e.sender"
+        class="w-5 h-5 rounded-full border border-white overflow-hidden bg-blue-500 shadow-sm"
+        :title="`${e.nickname}님이 편집 중`"
+      >
+        <img v-if="e.profileImage" :src="e.profileImage" class="w-full h-full object-cover" />
+        <div v-else class="w-full h-full flex items-center justify-center text-[8px] text-white font-bold">
+          {{ e.nickname?.charAt(0) }}
+        </div>
+      </div>
+    </div>
+
     <!-- Left Stripe (Optional, removed for cleaner look or keep as indicator) -->
 
     <div class="p-4 flex gap-3">

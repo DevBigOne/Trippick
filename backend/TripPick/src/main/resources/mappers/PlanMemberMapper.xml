@@ -21,17 +21,16 @@
         )
     </select>
 
-    <select id="findPendingInvitationsByUserId" resultType="map">
-        SELECT 
-            pm.id as member_id,
-            tp.id as plan_id,
-            tp.title as plan_title,
-            u.nickname as inviter_nickname,
-            pm.created_at
-        FROM plan_members pm
-        JOIN travel_plans tp ON pm.plan_id = tp.id
-        JOIN users u ON tp.user_id = u.id
-        WHERE pm.user_id = #{userId} AND pm.status = 'PENDING'
+	<select id="findPendingInvitationsByUserId" resultType="map">
+		SELECT pm.id as memberId, tp.title, tp.thumbnail_url, u.nickname as inviterNickname, pm.joined_at as invitedAt
+		FROM plan_members pm
+		JOIN travel_plans tp ON pm.plan_id = tp.id
+		JOIN users u ON tp.user_id = u.id
+		WHERE pm.user_id = #{userId} AND pm.status = 'PENDING'
+	</select>
+
+    <select id="findAllByPlanId" resultType="com.trippick.model.PlanMember">
+        SELECT * FROM plan_members WHERE plan_id = #{planId}
     </select>
 
     <select id="findMembersByPlanId" resultType="map">

@@ -26,7 +26,11 @@ public interface PlannerMapper {
 	void insertPlanPlaces(Map<String, Object> params);
 
 	// 나의 여행 계획 조회
-	List<TravelPlanResponse> selectMyTravelPlans(Long userId);
+	// 내 여행 계획 조회 (페이징 및 검색 포함)
+	List<TravelPlanResponse> selectMyTravelPlans(@Param("userId") Long userId, @Param("keyword") String keyword, @Param("sort") String sort, @Param("limit") int limit, @Param("offset") int offset);
+
+	// 내 여행 계획 총 개수 조회
+	int countMyTravelPlans(@Param("userId") Long userId, @Param("keyword") String keyword);
 
 	// 여행 계획 상세 조회 (JOIN 포함: 일자, 장소, 사진 등 전체 데이터)
 	TravelPlanDetailResponse selectTravelPlanDetail(@Param("planId") Long planId, @Param("userId") Long userId);

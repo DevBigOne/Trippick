@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, watch } from "vue";
 import {
   Bell, Pin, Calendar, ChevronRight, Search, TrendingUp,
-  AlertCircle, Sparkles, Megaphone, ChevronLeft, ChevronDown, Info, User
+  AlertCircle, Sparkles, Megaphone, ChevronLeft, ChevronDown, Info, User, Eye
 } from "lucide-vue-next";
 import axios from "axios";
 import { useUserStore } from "@/stores/user";

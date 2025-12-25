@@ -83,10 +83,10 @@ const scroll = (direction: "left" | "right") => {
           <span class="inline-block py-1 px-3 rounded-full bg-blue-50 text-blue-600 text-[10px] font-bold tracking-[0.2em] uppercase mb-3">
             Trending
           </span>
-          <h2 class="text-3xl md:text-4xl font-black text-slate-900 mb-3 tracking-tighter">
+          <h2 class="text-4xl md:text-5xl font-black text-slate-900 mb-3 tracking-tighter">
             지금 뜨는 여행 일정
           </h2>
-          <p class="text-slate-500 font-medium break-keep">
+          <p class="text-lg text-slate-500 font-medium break-keep">
             다른 여행자들의 검증된 인기 코스를 확인해보세요
           </p>
         </div>

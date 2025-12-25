@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from "vue";
+import { ref, onMounted, computed, onUnmounted, watch } from "vue";
 import { useRouter } from "vue-router";
 import {
   Plus,
@@ -8,16 +8,80 @@ import {
   Calendar,
   FolderOpen,
   ArrowRight,
+  Edit,
+  Search,
+  ChevronDown,
+  Check,
+  ArrowUp,
 } from "lucide-vue-next";
 import { listMyPlans, deleteTravelPlan } from "../../api/planner";
 import ConfirmModal from "@/components/ConfirmModal.vue";
+import Pagination from "@/components/common/Pagination.vue";
 import { useNotificationStore } from "@/stores/notification";
+import { useUserStore } from "@/stores/user";
+import { useClickOutside } from "@/composables/useClickOutside";
 
 const router = useRouter();
 const notificationStore = useNotificationStore();
+const userStore = useUserStore();
 
 const plans = ref<any[]>([]);
 const isLoading = ref(false);
+
+// Search & Pagination State
+const searchQuery = ref("");
+const sortBy = ref("latest"); // 'latest' | 'alphabetical'
+const currentPage = ref(0);
+const pageSize = 16;
+const totalPages = ref(0);
+const totalElements = ref(0);
+
+// Scroll to Top Logic
+const showScrollTop = ref(false);
+const checkScroll = () => {
+  showScrollTop.value = window.scrollY > 500;
+};
+const scrollToTop = () => {
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
+// 정렬 드롭다운 상태
+const isSortOpen = ref(false);
+const sortRef = ref<HTMLElement | null>(null);
+useClickOutside(sortRef, () => {
+  isSortOpen.value = false;
+});
+
+const sortOptions = [
+  { label: "최신순", value: "latest" },
+  { label: "가나다순", value: "alphabetical" },
+];
+
+const currentSortLabel = computed(() => {
+  return sortOptions.find(opt => opt.value === sortBy.value)?.label || "최신순";
+});
+
+const selectSort = (val: string) => {
+  sortBy.value = val;
+  isSortOpen.value = false;
+  handleSearch(); // 정렬 변경 시 1페이지부터 다시 검색
+};
+
+const getPlanType = (plan: any) => {
+  if (plan.originalPlanId) return { label: 'Forked', color: 'bg-amber-100 text-amber-700 border-amber-200' };
+  
+  // 로그인 중인데 아직 내 ID가 확인되지 않았다면, 일단 내 계획으로 간주 (Shared 오표기 방지)
+  if (userStore.isLoggedIn && !userStore.currentUser?.id) {
+    return { label: 'My Plan', color: 'bg-blue-100 text-blue-700 border-blue-200' };
+  }
+  
+  // 내 ID가 명확히 있고, 계획의 소유자 ID와 다르다면 그때 Shared로 표시
+  if (userStore.currentUser?.id && plan.userId !== userStore.currentUser.id) {
+    return { label: 'Shared', color: 'bg-indigo-100 text-indigo-700 border-indigo-200' };
+  }
+  
+  return { label: 'My Plan', color: 'bg-blue-100 text-blue-700 border-blue-200' };
+};
 
 // Confirm Modal State
 const confirmState = ref({
@@ -67,9 +131,18 @@ const calculateDuration = (startDate: string, endDate: string) => {
 const fetchMyPlans = async () => {
   isLoading.value = true;
   try {
-    const response = await listMyPlans();
+    const response = await listMyPlans({
+      keyword: searchQuery.value,
+      sort: sortBy.value,
+      page: currentPage.value,
+      size: pageSize
+    });
     if (response && response.data) {
-      plans.value = response.data.map((plan: any) => ({
+      const pageData = response.data;
+      totalPages.value = pageData.totalPageCount;
+      totalElements.value = pageData.totalElementCount;
+      
+      plans.value = pageData.content.map((plan: any) => ({
         ...plan,
         duration: calculateDuration(plan.startDate, plan.endDate),
       }));
@@ -81,7 +154,23 @@ const fetchMyPlans = async () => {
   }
 };
 
-const goToEditor = (planId: string | number) => {
+const handleSearch = () => {
+  currentPage.value = 0;
+  fetchMyPlans();
+};
+
+const handlePageChange = (page: number) => {
+  currentPage.value = page;
+  fetchMyPlans();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
+const goToDetail = (planId: string | number) => {
+  router.push(`/plans/${planId}`);
+};
+
+const goToEditor = (planId: string | number, event?: Event) => {
+  if (event) event.stopPropagation();
   if (planId === "new") {
     router.push("/planner/create");
   } else {
@@ -113,6 +202,19 @@ const handleDeletePlan = (planId: string | number, event: Event) => {
 
 onMounted(() => {
   fetchMyPlans();
+  window.addEventListener("scroll", checkScroll);
+});
+
+// 내 정보가 뒤늦게 로드될 경우를 대비해 ID를 감시하여 타입 라벨을 최신화
+watch(() => userStore.currentUser?.id, (newId) => {
+  if (newId) {
+    // 이미 불러온 데이터가 있다면, 껍데기만 살짝 건드려 렌더링 유도
+    plans.value = [...plans.value];
+  }
+});
+
+onUnmounted(() => {
+  window.removeEventListener("scroll", checkScroll);
 });
 </script>
 
@@ -120,30 +222,86 @@ onMounted(() => {
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
     <!-- Header -->
     <div
-      class="flex flex-col md:flex-row justify-between items-end mb-12 gap-6"
+      class="flex flex-col md:flex-row justify-between items-center mb-12 gap-6"
     >
-      <div>
+      <div class="no-select text-center md:text-left">
         <span
           class="inline-block py-1 px-3 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold tracking-[0.2em] uppercase mb-4"
         >
           My Journey
         </span>
         <h1
-          class="text-4xl md:text-5xl font-black text-slate-900 mb-2 tracking-tighter"
+          class="text-4xl md:text-5xl font-black text-slate-900 mb-2 tracking-tighter no-select"
         >
           나의 여행 보관함
         </h1>
-        <p class="text-lg text-slate-600 font-medium">
+        <p class="text-lg text-slate-600 font-medium no-select">
           당신만의 특별한 여행 계획들을 한눈에 확인하고 관리하세요
         </p>
       </div>
       <button
         @click="goToEditor('new')"
-        class="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white px-8 py-4 rounded-2xl font-bold text-lg shadow-xl shadow-slate-200 transition-all duration-300 hover:-translate-y-1"
+        class="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white px-8 py-4 rounded-2xl font-bold text-lg shadow-xl shadow-slate-200 transition-all duration-300 hover:-translate-y-1 shrink-0"
       >
         <Plus class="w-5 h-5" />
         새로운 여행 만들기
       </button>
+    </div>
+
+    <!-- 검색 및 정렬 영역 -->
+    <div class="mb-12">
+      <div class="bg-white rounded-[2rem] shadow-sm border border-slate-100 p-6">
+        <div class="flex flex-col lg:flex-row gap-4">
+          <div class="relative group flex-1">
+            <Search class="absolute left-6 top-1/2 -translate-y-1/2 w-6 h-6 text-slate-400 group-focus-within:text-blue-500 transition-colors" />
+            <input
+              placeholder="내가 만든 여행 계획 제목이나 설명을 검색해보세요"
+              v-model="searchQuery"
+              @keyup.enter="handleSearch"
+              class="w-full pl-16 pr-32 h-16 text-lg bg-slate-50 border-transparent rounded-2xl focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all font-bold text-slate-900 shadow-inner"
+            />
+            <button 
+              @click="handleSearch"
+              class="absolute right-3 top-1/2 -translate-y-1/2 bg-slate-900 text-white px-8 py-3 rounded-xl font-bold text-sm hover:bg-slate-800 transition-all shadow-lg active:scale-95"
+            >
+              검색
+            </button>
+          </div>
+
+          <!-- 커스텀 정렬 드롭다운 -->
+          <div class="relative min-w-[180px]" ref="sortRef">
+            <button 
+              @click="isSortOpen = !isSortOpen"
+              class="w-full h-16 px-6 bg-white border border-slate-200 rounded-2xl flex items-center justify-between hover:border-slate-300 hover:bg-slate-50 transition-all focus:ring-4 focus:ring-blue-500/10 shadow-sm"
+            >
+              <span class="text-base font-bold text-slate-700">{{ currentSortLabel }}</span>
+              <ChevronDown class="w-5 h-5 text-slate-400 transition-transform duration-300" :class="{'rotate-180': isSortOpen}" />
+            </button>
+
+            <transition
+              enter-active-class="transition duration-200 ease-out"
+              enter-from-class="transform scale-95 opacity-0"
+              enter-to-class="transform scale-100 opacity-100"
+              leave-active-class="transition duration-150 ease-in"
+              leave-from-class="transform scale-100 opacity-100"
+              leave-to-class="transform scale-95 opacity-0"
+            >
+              <div v-if="isSortOpen" class="absolute right-0 mt-1 w-full bg-white rounded-2xl shadow-2xl border border-slate-100 py-2 z-50 ring-1 ring-black/5">
+                <button
+                  v-for="opt in sortOptions"
+                  :key="opt.value"
+                  @click="selectSort(opt.value)"
+                  class="w-full px-5 py-3.5 text-left text-sm font-bold flex items-center justify-between transition-colors"
+                  :class="sortBy === opt.value ? 'text-blue-600 bg-blue-50' : 'text-slate-600 hover:bg-slate-50'"
+                >
+                  {{ opt.label }}
+                  <Check v-if="sortBy === opt.value" class="w-4 h-4" />
+                </button>
+              </div>
+            </transition>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- 로딩 상태 -->
@@ -191,7 +349,7 @@ onMounted(() => {
         v-for="plan in plans"
         :key="plan.id"
         class="group bg-white rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden border border-slate-200 hover:border-blue-200 flex flex-col cursor-pointer transform-gpu hover:-translate-y-1"
-        @click="goToEditor(plan.id)"
+        @click="goToDetail(plan.id)"
       >
         <!-- 썸네일 -->
         <div
@@ -204,14 +362,36 @@ onMounted(() => {
             @error="(e) => (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?q=80&w=1000&auto=format&fit=crop'"
           />
 
-          <!-- 삭제 버튼 -->
-          <button
-            @click="handleDeletePlan(plan.id, $event)"
-            class="absolute top-3 right-3 p-2 bg-white/90 backdrop-blur-md hover:bg-red-500 hover:text-white text-slate-400 rounded-full transition-all shadow-sm opacity-0 group-hover:opacity-100"
-            title="삭제"
-          >
-            <Trash2 class="w-4 h-4" />
-          </button>
+          <!-- 성격 구분 배지 -->
+          <div class="absolute top-3 left-3 flex flex-col gap-2">
+            <span 
+              class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border shadow-sm"
+              :class="getPlanType(plan).color"
+            >
+              {{ getPlanType(plan).label }}
+            </span>
+          </div>
+
+          <!-- 액션 버튼 -->
+          <div class="absolute top-3 right-3 flex gap-2 opacity-0 group-hover:opacity-100 transition-all duration-300">
+            <!-- 편집 버튼 -->
+            <button
+              @click="goToEditor(plan.id, $event)"
+              class="p-2 bg-white/90 backdrop-blur-md hover:bg-slate-900 hover:text-white text-slate-400 rounded-full transition-all shadow-sm"
+              title="편집"
+            >
+              <Edit class="w-4 h-4" />
+            </button>
+            
+            <!-- 삭제 버튼 -->
+            <button
+              @click="handleDeletePlan(plan.id, $event)"
+              class="p-2 bg-white/90 backdrop-blur-md hover:bg-red-500 hover:text-white text-slate-400 rounded-full transition-all shadow-sm"
+              title="삭제"
+            >
+              <Trash2 class="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         <!-- 컨텐츠 -->
@@ -280,6 +460,34 @@ onMounted(() => {
         </div>
       </div>
     </div>
+
+    <!-- 페이지네이션 -->
+    <div class="mt-16">
+      <Pagination
+        :current-page="currentPage"
+        :total-pages="totalPages"
+        @page-change="handlePageChange"
+      />
+    </div>
+
+    <!-- Scroll to Top Button -->
+    <transition
+      enter-active-class="transition duration-300 ease-out"
+      enter-from-class="translate-y-10 opacity-0"
+      enter-to-class="translate-y-0 opacity-100"
+      leave-active-class="transition duration-200 ease-in"
+      leave-from-class="translate-y-0 opacity-100"
+      leave-to-class="translate-y-10 opacity-0"
+    >
+      <button
+        v-if="showScrollTop"
+        @click="scrollToTop"
+        class="fixed bottom-8 right-8 z-50 w-14 h-14 bg-white border border-slate-100 rounded-full shadow-2xl flex items-center justify-center text-slate-900 hover:bg-slate-900 hover:text-white hover:-translate-y-1 transition-all duration-300 group"
+        title="맨 위로"
+      >
+        <ArrowUp class="w-6 h-6 group-hover:animate-bounce" />
+      </button>
+    </transition>
 
     <!-- Confirm Modal -->
     <ConfirmModal

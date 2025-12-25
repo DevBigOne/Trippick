@@ -3,8 +3,10 @@ package com.trippick.service;
 import com.trippick.dto.request.PlanCommentRequest;
 import com.trippick.dto.response.PlanCommentResponse;
 import com.trippick.mapper.CommentMapper;
+import com.trippick.mapper.PlanMemberMapper;
 import com.trippick.mapper.PlannerMapper;
 import com.trippick.model.PlanComment;
+import com.trippick.model.PlanMember;
 import com.trippick.model.TravelPlan;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -19,28 +21,23 @@ public class CommentService {
 
     private final CommentMapper commentMapper;
     private final PlannerMapper plannerMapper;
+    private final PlanMemberMapper planMemberMapper;
     private final NotificationService notificationService;
 
     @Transactional
     public void createComment(Long planId, Long userId, PlanCommentRequest request) {
         try {
             Long parentId = request.getParentId();
-            Long notificationReceiverId = null; // 알림 받을 사람 ID
+            Long targetReceiverId = null; // 대댓글일 경우 원댓글 작성자 저장용
 
             if (parentId != null) {
-                // 부모 댓글 조회
                 PlanComment parent = commentMapper.findById(parentId)
                         .orElseThrow(() -> new IllegalArgumentException("삭제된 댓글에는 답글을 달 수 없습니다."));
+                
+                targetReceiverId = parent.getUserId(); // 원댓글 작성자 ID
 
-                // 1. 대댓글의 대댓글인 경우 (Depth 제한: 최대 2단계)
-                // 부모가 이미 대댓글(parentId가 있음)이라면, 최상위 부모를 parentId로 설정
                 if (parent.getParentId() != null) {
-                    parentId = parent.getParentId();
-                    // 알림은 '내가 답글을 달려고 했던 그 사람(중간 댓글 작성자)'에게 가야 함
-                    notificationReceiverId = parent.getUserId();
-                } else {
-                    // 일반 대댓글인 경우, 부모 댓글 작성자에게 알림
-                    notificationReceiverId = parent.getUserId();
+                    parentId = parent.getParentId(); // 2단계 depth 유지
                 }
             }
 
@@ -53,43 +50,40 @@ public class CommentService {
 
             commentMapper.insertComment(comment);
 
-            // 2. 알림 전송 로직
+            // [알림 전송 로직 강화]
             TravelPlan plan = plannerMapper.findById(planId);
             if (plan == null) return;
 
-            if (comment.getParentId() == null) {
-                // Case A: 일반 댓글 -> 계획 소유자에게 알림 (본인 제외)
-                if (!plan.getUserId().equals(userId)) {
-                    notificationService.sendNotification(
-                        plan.getUserId(), 
-                        userId, 
-                        "COMMENT", 
-                        "'" + plan.getTitle() + "' 계획에 새로운 댓글이 달렸습니다.", 
-                        "/plans/" + planId, 
-                        planId
-                    );
-                }
-            } else {
-                // Case B: 답글 -> 원댓글 작성자(혹은 언급된 대상)에게 알림 (본인 제외)
-                if (notificationReceiverId != null && !notificationReceiverId.equals(userId)) {
-                    notificationService.sendNotification(
-                        notificationReceiverId, 
-                        userId, 
-                        "REPLY", 
-                        "내 댓글에 새로운 답글이 달렸습니다.", 
-                        "/plans/" + planId, 
-                        planId
-                    );
-                }
+            // 1. 대댓글(REPLY)인 경우: 원댓글 작성자에게 즉시 알림 발송
+            if (targetReceiverId != null && !targetReceiverId.equals(userId)) {
+                notificationService.sendNotification(
+                    targetReceiverId, 
+                    userId, 
+                    "REPLY", 
+                    "회원님의 댓글에 새로운 답글이 달렸습니다.", 
+                    "/plans/" + planId, 
+                    planId
+                );
+            }
+
+            // 2. 전체 협업 멤버(소유자 포함)에게 알림 발송
+            List<PlanMember> members = planMemberMapper.findAllByPlanId(planId);
+            for (PlanMember member : members) {
+                if (member.getUserId().equals(userId)) continue; // 본인 제외
+                if (member.getUserId().equals(targetReceiverId)) continue; // 이미 위에서 REPLY 알림을 받았으면 중복 방지
                 
-                // 또한, 계획 소유자가 답글 작성자도 아니고, 원댓글 작성자도 아닐 경우 알림
-                if (!plan.getUserId().equals(userId) && !plan.getUserId().equals(notificationReceiverId)) {
+                if ("ACCEPTED".equals(member.getStatus()) || "OWNER".equals(member.getRole())) {
+                    String type = (request.getParentId() == null) ? "COMMENT" : "REPLY";
+                    String msg = (request.getParentId() == null) 
+                        ? "'" + plan.getTitle() + "' 계획에 새로운 댓글이 달렸습니다."
+                        : "참여 중인 '" + plan.getTitle() + "' 계획에 새로운 답글이 달렸습니다.";
+
                     notificationService.sendNotification(
-                        plan.getUserId(),
-                        userId,
-                        "REPLY",
-                        "'" + plan.getTitle() + "' 계획에 새로운 답글이 달렸습니다.",
-                        "/plans/" + planId,
+                        member.getUserId(), 
+                        userId, 
+                        type, 
+                        msg, 
+                        "/plans/" + planId, 
                         planId
                     );
                 }
@@ -135,7 +129,6 @@ public class CommentService {
             } else {
                 commentMapper.insertLike(commentId, userId);
                 
-                // 알림 처리: 댓글 작성자에게 알림 (본인 제외)
                 commentMapper.findById(commentId).ifPresent(comment -> {
                     if (!comment.getUserId().equals(userId)) {
                         notificationService.sendNotification(

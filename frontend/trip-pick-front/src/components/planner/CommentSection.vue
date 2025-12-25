@@ -1,17 +1,12 @@
 <script setup lang="ts">
 import { ref, onMounted, nextTick } from "vue";
 import { 
-  MessageCircle, 
-  Send, 
-  Heart, 
-  Trash2, 
-  Reply, 
-  Loader2, 
-  User as UserIcon
+  MessageCircle, Send, Heart, Trash2, Reply, Loader2, User as UserIcon, Siren
 } from "lucide-vue-next";
 import { getComments, createComment, deleteComment, toggleCommentLike } from "../../api/comment";
 import { useUserStore } from "../../stores/user";
 import { useNotificationStore } from "../../stores/notification";
+import ReportModal from "../ReportModal.vue";
 
 const props = defineProps<{
   planId: string;
@@ -26,255 +21,158 @@ const commentInput = ref("");
 const replyInputs = ref<Record<number, string>>({});
 const activeReplyId = ref<number | null>(null);
 
+// 신고 모달 상태
+const isReportModalOpen = ref(false);
+const reportTargetType = ref<"PLAN" | "COMMENT">("COMMENT");
+const reportTargetId = ref<number | string>(0);
+
 const fetchComments = async () => {
   isLoading.value = true;
   try {
     const { data } = await getComments(props.planId);
     comments.value = data;
-  } catch (error) {
-    console.error("댓글 로드 실패:", error);
-  } finally {
-    isLoading.value = false;
-  }
+  } catch (error) { console.error(error); } finally { isLoading.value = false; }
 };
 
 const handleCreateComment = async (parentId: number | null = null) => {
   const content = parentId ? replyInputs.value[parentId] : commentInput.value;
   if (!content?.trim()) return;
-
   if (!userStore.isLoggedIn) {
     notificationStore.show("로그인 필요", "댓글을 작성하려면 로그인이 필요합니다.", "error");
     return;
   }
-
   try {
-    // parentId가 있으면 그것을 보냄 (백엔드에서 2depth 제한 로직 처리)
     await createComment(props.planId, content, parentId);
-    
-    if (parentId) {
-      replyInputs.value[parentId] = "";
-      activeReplyId.value = null;
-    } else {
-      commentInput.value = "";
-    }
+    if (parentId) { replyInputs.value[parentId] = ""; activeReplyId.value = null; }
+    else { commentInput.value = ""; }
     fetchComments();
   } catch (error) {
-    console.error("댓글 작성 실패:", error);
-    notificationStore.show("작성 실패", "댓글 작성 중 오류가 발생했습니다.", "error");
+    notificationStore.show("작성 실패", "오류가 발생했습니다.", "error");
   }
 };
 
 const handleDeleteComment = async (commentId: number) => {
   if (!confirm("정말 이 댓글을 삭제하시겠습니까?")) return;
-
-  try {
-    await deleteComment(commentId);
-    fetchComments();
-  } catch (error) {
-    console.error("댓글 삭제 실패:", error);
-    notificationStore.show("삭제 실패", "댓글 삭제 중 오류가 발생했습니다.", "error");
+  try { await deleteComment(commentId); fetchComments(); } catch (error) {
+    notificationStore.show("삭제 실패", "오류가 발생했습니다.", "error");
   }
 };
 
 const handleToggleLike = async (commentId: number) => {
   if (!userStore.isLoggedIn) {
-    notificationStore.show("로그인 필요", "좋아요를 누르려면 로그인이 필요합니다.", "error");
+    notificationStore.show("로그인 필요", "로그인이 필요합니다.", "error");
     return;
   }
-
-  try {
-    await toggleCommentLike(commentId);
-    fetchComments();
-  } catch (error) {
-    console.error("좋아요 토글 실패:", error);
-  }
+  try { await toggleCommentLike(commentId); fetchComments(); } catch (error) { console.error(error); }
 };
 
 const toggleReplyInput = async (commentId: number, mentionNickname?: string) => {
-  if (activeReplyId.value === commentId && !mentionNickname) {
-    activeReplyId.value = null;
-  } else {
+  if (activeReplyId.value === commentId && !mentionNickname) { activeReplyId.value = null; } 
+  else {
     activeReplyId.value = commentId;
     if (mentionNickname) {
-      // 이미 @멘션이 있는지 확인 후 추가
       const currentInput = replyInputs.value[commentId] || "";
-      if (!currentInput.includes(`@${mentionNickname}`)) {
-        replyInputs.value[commentId] = `@${mentionNickname} ` + currentInput;
-      }
+      if (!currentInput.includes(`@${mentionNickname}`)) replyInputs.value[commentId] = `@${mentionNickname} ` + currentInput;
     } else if (!replyInputs.value[commentId]) {
       replyInputs.value[commentId] = "";
     }
-    
     await nextTick();
     const inputEl = document.getElementById(`reply-input-${commentId}`);
     if (inputEl) inputEl.focus();
   }
 };
 
-const formatDate = (dateStr: string) => {
-  const d = new Date(dateStr);
-  return d.toLocaleString("ko-KR", { 
-    month: 'short', 
-    day: 'numeric', 
-    hour: '2-digit', 
-    minute: '2-digit' 
-  });
+const openReport = (commentId: number) => {
+  reportTargetType.value = "COMMENT";
+  reportTargetId.value = commentId;
+  isReportModalOpen.value = true;
 };
 
-onMounted(() => {
-  fetchComments();
-});
+const formatDate = (dateStr: string) => {
+  const d = new Date(dateStr);
+  return d.toLocaleString("ko-KR", { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+};
+
+onMounted(() => { fetchComments(); });
 </script>
 
 <template>
-  <div class="bg-white rounded-xl shadow-lg overflow-hidden border border-gray-100">
-    <div class="p-6 border-b border-gray-50 flex items-center gap-2">
-      <MessageCircle class="w-5 h-5 text-blue-600" />
-      <h3 class="text-xl font-bold text-gray-900">댓글</h3>
+  <div class="bg-white rounded-[2.5rem] shadow-sm overflow-hidden border border-slate-100">
+    <div class="p-10 border-b border-slate-50 flex items-center gap-3">
+      <div class="p-3 bg-blue-50 rounded-2xl text-blue-600"><MessageCircle class="w-6 h-6" /></div>
+      <h3 class="text-2xl font-black text-slate-900 tracking-tighter">의견 나누기</h3>
     </div>
 
     <!-- 댓글 입력 -->
-    <div class="p-6 bg-gray-50/50">
-      <div class="flex gap-4">
-        <div class="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0 overflow-hidden">
+    <div class="p-10 bg-slate-50/50">
+      <div class="flex gap-6">
+        <div class="w-12 h-12 rounded-2xl bg-white shadow-sm flex items-center justify-center flex-shrink-0 overflow-hidden border border-slate-100">
           <img v-if="userStore.currentUser?.profileImage" :src="userStore.currentUser.profileImage" class="w-full h-full object-cover" />
-          <UserIcon v-else class="w-6 h-6 text-blue-600" />
+          <UserIcon v-else class="w-6 h-6 text-slate-300" />
         </div>
         <div class="flex-1 relative">
-          <textarea
-            v-model="commentInput"
-            placeholder="따뜻한 댓글을 남겨주세요."
-            class="w-full border-2 border-gray-100 rounded-xl p-4 pr-12 focus:outline-none focus:border-blue-400 transition-all resize-none min-h-[100px]"
-            @keyup.ctrl.enter="handleCreateComment()"
-          ></textarea>
-          <button
-            @click="handleCreateComment()"
-            :disabled="!commentInput.trim()"
-            class="absolute bottom-4 right-4 p-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors shadow-sm"
-          >
-            <Send class="w-5 h-5" />
-          </button>
+          <textarea v-model="commentInput" placeholder="이 여행 계획에 대한 당신의 생각을 들려주세요." class="w-full border border-slate-100 bg-white rounded-2xl p-6 pr-16 focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-400 transition-all resize-none min-h-[120px] font-medium text-slate-700 shadow-inner"></textarea>
+          <button @click="handleCreateComment()" :disabled="!commentInput.trim()" class="absolute bottom-4 right-4 p-3 bg-slate-900 text-white rounded-xl hover:bg-slate-800 disabled:opacity-30 transition-all shadow-xl active:scale-95"><Send class="w-5 h-5" /></button>
         </div>
       </div>
     </div>
 
     <!-- 댓글 목록 -->
-    <div class="p-6 space-y-8 min-h-[200px]">
-      <div v-if="isLoading" class="flex justify-center py-10">
-        <Loader2 class="w-8 h-8 animate-spin text-blue-600" />
-      </div>
-
-      <div v-else-if="comments.length === 0" class="text-center py-10 text-gray-400">
-        첫 번째 댓글을 남겨보세요!
-      </div>
-
-      <div v-else class="space-y-6">
-        <!-- 메인 댓글 루프 -->
-        <div v-for="comment in comments" :key="comment.id" class="space-y-4">
-          <div class="flex gap-4 group">
-            <div class="w-10 h-10 rounded-full overflow-hidden bg-gray-100 flex-shrink-0">
+    <div class="p-10 space-y-10">
+      <div v-if="isLoading" class="flex justify-center py-20"><Loader2 class="w-10 h-10 animate-spin text-blue-600" /></div>
+      <div v-else-if="comments.length === 0" class="text-center py-20 bg-slate-50/50 rounded-3xl border border-dashed border-slate-200"><p class="text-slate-400 font-bold">아직 댓글이 없습니다. 첫 번째 대화를 시작해보세요!</p></div>
+      <div v-else class="space-y-10">
+        <div v-for="comment in comments" :key="comment.id" class="space-y-6">
+          <div class="flex gap-5 group">
+            <div class="w-12 h-12 rounded-2xl overflow-hidden bg-slate-100 flex-shrink-0 border border-slate-50 shadow-sm">
               <img v-if="comment.profileImage" :src="comment.profileImage" class="w-full h-full object-cover" />
-              <div v-else class="w-full h-full flex items-center justify-center text-gray-400">
-                <UserIcon class="w-6 h-6" />
-              </div>
+              <div v-else class="w-full h-full flex items-center justify-center text-slate-300"><UserIcon class="w-6 h-6" /></div>
             </div>
             <div class="flex-1 min-w-0">
-              <div class="flex items-center justify-between mb-1">
-                <div class="flex items-center gap-2">
-                  <span class="font-bold text-gray-900">{{ comment.nickname }}</span>
-                  <span class="text-xs text-gray-400">{{ formatDate(comment.createdAt) }}</span>
+              <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2"><span class="font-black text-slate-900">{{ comment.nickname }}</span><span class="text-[10px] font-bold text-slate-300 uppercase tracking-widest">{{ formatDate(comment.createdAt) }}</span></div>
+                <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <button @click="openReport(comment.id)" class="p-2 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all" title="신고"><Siren class="w-4 h-4" /></button>
+                  <button v-if="userStore.currentUser?.id === comment.userId" @click="handleDeleteComment(comment.id)" class="p-2 text-slate-300 hover:text-slate-900 hover:bg-slate-50 rounded-lg transition-all" title="삭제"><Trash2 class="w-4 h-4" /></button>
                 </div>
-                <button 
-                  v-if="userStore.currentUser?.id === comment.userId"
-                  @click="handleDeleteComment(comment.id)"
-                  class="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all opacity-0 group-hover:opacity-100"
-                >
-                  <Trash2 class="w-4 h-4" />
-                </button>
               </div>
-              <p class="text-gray-700 leading-relaxed whitespace-pre-wrap mb-3">{{ comment.content }}</p>
+              <p class="text-slate-600 leading-relaxed font-medium mb-4 whitespace-pre-wrap">{{ comment.content }}</p>
               
-              <div class="flex items-center gap-4 text-sm font-medium">
-                <button 
-                  @click="handleToggleLike(comment.id)"
-                  class="flex items-center gap-1.5 transition-colors"
-                  :class="comment.isLiked ? 'text-red-500' : 'text-gray-500 hover:text-red-500'"
-                >
-                  <Heart class="w-4 h-4" :class="{ 'fill-current': comment.isLiked }" />
-                  <span>{{ comment.likeCount }}</span>
-                </button>
-                <button 
-                  @click="toggleReplyInput(comment.id)"
-                  class="flex items-center gap-1.5 text-gray-500 hover:text-blue-600 transition-colors"
-                >
-                  <Reply class="w-4 h-4" />
-                  <span>답글</span>
-                </button>
+              <div class="flex items-center gap-6">
+                <button @click="handleToggleLike(comment.id)" class="flex items-center gap-1.5 text-xs font-black transition-colors" :class="comment.isLiked ? 'text-red-500' : 'text-slate-400 hover:text-red-500'"><Heart class="w-4 h-4" :class="{'fill-current': comment.isLiked}" /><span>{{ comment.likeCount }}</span></button>
+                <button @click="toggleReplyInput(comment.id)" class="flex items-center gap-1.5 text-xs font-black text-slate-400 hover:text-blue-600 transition-colors uppercase tracking-widest"><Reply class="w-4 h-4" /><span>Reply</span></button>
               </div>
 
-              <!-- 대댓글 입력창 -->
-              <div v-if="activeReplyId === comment.id" class="mt-4 flex gap-3 animate-in slide-in-from-top-2 duration-200">
+              <!-- 대댓글 입력 -->
+              <div v-if="activeReplyId === comment.id" class="mt-6 flex gap-4 animate-in slide-in-from-top-2 duration-200">
                 <div class="flex-1 relative">
-                  <input
-                    :id="'reply-input-' + comment.id"
-                    v-model="replyInputs[comment.id]"
-                    placeholder="답글을 입력하세요..."
-                    class="w-full border border-gray-200 rounded-lg py-2 px-4 pr-10 focus:outline-none focus:border-blue-400"
-                    @keyup.enter="handleCreateComment(comment.id)"
-                  />
-                  <button 
-                    @click="handleCreateComment(comment.id)"
-                    class="absolute right-2 top-1/2 -translate-y-1/2 text-blue-600 hover:text-blue-800 transition-colors"
-                  >
-                    <Send class="w-4 h-4" />
-                  </button>
+                  <input :id="'reply-input-' + comment.id" v-model="replyInputs[comment.id]" placeholder="답글을 남겨주세요..." class="w-full bg-slate-50 border border-slate-100 rounded-xl py-3 px-5 pr-12 focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:bg-white font-bold text-slate-900 shadow-inner" @keyup.enter="handleCreateComment(comment.id)" />
+                  <button @click="handleCreateComment(comment.id)" class="absolute right-3 top-1/2 -translate-y-1/2 text-blue-600 hover:text-blue-800"><Send class="w-4 h-4" /></button>
                 </div>
               </div>
 
               <!-- 대댓글 목록 -->
-              <div v-if="comment.replies && comment.replies.length > 0" class="mt-4 space-y-4 border-l-2 border-gray-100 pl-4">
-                <div v-for="reply in comment.replies" :key="reply.id" class="flex gap-3 group">
-                  <div class="w-8 h-8 rounded-full overflow-hidden bg-gray-100 flex-shrink-0">
+              <div v-if="comment.replies && comment.replies.length > 0" class="mt-8 space-y-6 border-l-2 border-slate-100 pl-8">
+                <div v-for="reply in comment.replies" :key="reply.id" class="flex gap-4 group/reply">
+                  <div class="w-10 h-10 rounded-xl overflow-hidden bg-slate-50 flex-shrink-0 border border-slate-100 shadow-sm">
                     <img v-if="reply.profileImage" :src="reply.profileImage" class="w-full h-full object-cover" />
-                    <UserIcon v-else class="w-5 h-5 text-gray-400 m-1.5" />
+                    <UserIcon v-else class="w-5 h-5 text-slate-300 m-2.5" />
                   </div>
                   <div class="flex-1 min-w-0">
                     <div class="flex items-center justify-between mb-1">
-                      <div class="flex items-center gap-2">
-                        <span class="font-bold text-gray-900 text-sm">{{ reply.nickname }}</span>
-                        <span class="text-[10px] text-gray-400">{{ formatDate(reply.createdAt) }}</span>
+                      <div class="flex items-center gap-2"><span class="font-black text-slate-900 text-sm">{{ reply.nickname }}</span><span class="text-[9px] font-bold text-slate-300 uppercase tracking-widest">{{ formatDate(reply.createdAt) }}</span></div>
+                      <div class="flex items-center gap-1 opacity-0 group-hover/reply:opacity-100 transition-opacity">
+                        <button @click="openReport(reply.id)" class="p-1.5 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-md transition-all"><Siren class="w-3.5 h-3.5" /></button>
+                        <button v-if="userStore.currentUser?.id === reply.userId" @click="handleDeleteComment(reply.id)" class="p-1.5 text-slate-300 hover:text-slate-900 hover:bg-slate-50 rounded-md transition-all"><Trash2 class="w-3.5 h-3.5" /></button>
                       </div>
-                      <button 
-                        v-if="userStore.currentUser?.id === reply.userId"
-                        @click="handleDeleteComment(reply.id)"
-                        class="p-1 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-md transition-all opacity-0 group-hover:opacity-100"
-                      >
-                        <Trash2 class="w-3.5 h-3.5" />
-                      </button>
                     </div>
-                    <p class="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap mb-2">
-                        <!-- 멘션 강조 -->
-                        <span v-if="reply.content.startsWith('@')" class="text-blue-600 font-bold mr-1">{{ reply.content.split(' ')[0] }}</span>
+                    <p class="text-sm text-slate-600 leading-relaxed font-medium mb-3">
+                        <span v-if="reply.content.startsWith('@')" class="text-blue-600 font-black mr-1">{{ reply.content.split(' ')[0] }}</span>
                         <span>{{ reply.content.startsWith('@') ? reply.content.substring(reply.content.indexOf(' ') + 1) : reply.content }}</span>
                     </p>
-                    
-                    <div class="flex items-center gap-3">
-                        <button 
-                          @click="handleToggleLike(reply.id)"
-                          class="flex items-center gap-1 text-[12px] font-medium transition-colors"
-                          :class="reply.isLiked ? 'text-red-500' : 'text-gray-500 hover:text-red-500'"
-                        >
-                          <Heart class="w-3.5 h-3.5" :class="{ 'fill-current': reply.isLiked }" />
-                          <span>{{ reply.likeCount }}</span>
-                        </button>
-                        <!-- 대댓글의 답글 버튼 -->
-                        <button 
-                          @click="toggleReplyInput(comment.id, reply.nickname)"
-                          class="flex items-center gap-1 text-[12px] font-medium text-gray-500 hover:text-blue-600 transition-colors"
-                        >
-                          <Reply class="w-3.5 h-3.5" />
-                          <span>답글</span>
-                        </button>
+                    <div class="flex items-center gap-5">
+                        <button @click="handleToggleLike(reply.id)" class="flex items-center gap-1 text-[11px] font-black transition-colors" :class="reply.isLiked ? 'text-red-500' : 'text-slate-400 hover:text-red-500'"><Heart class="w-3.5 h-3.5" :class="{'fill-current': reply.isLiked}" /><span>{{ reply.likeCount }}</span></button>
+                        <button @click="toggleReplyInput(comment.id, reply.nickname)" class="flex items-center gap-1 text-[11px] font-black text-slate-400 hover:text-blue-600 transition-colors uppercase tracking-widest"><Reply class="w-3.5 h-3.5" /><span>Reply</span></button>
                     </div>
                   </div>
                 </div>
@@ -284,11 +182,13 @@ onMounted(() => {
         </div>
       </div>
     </div>
+
+    <!-- 신고 모달 -->
+    <ReportModal :isOpen="isReportModalOpen" :targetType="reportTargetType" :targetId="reportTargetId" @close="isReportModalOpen = false" />
   </div>
 </template>
 
 <style scoped>
-textarea {
-  font-family: inherit;
-}
+textarea { font-family: inherit; }
+.scrollbar-hide::-webkit-scrollbar { display: none; }
 </style>

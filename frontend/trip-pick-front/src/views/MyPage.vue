@@ -20,28 +20,32 @@ const currentUser = computed(() => userStore.currentUser);
 
 const stats = computed(() => [
   {
-    label: "Total Plans",
-    subLabel: "작성한 계획",
+    label: "작성한 계획",
     value: currentUser.value?.planCount || 0,
     icon: MapPin,
+    hoverClass: "hover:border-blue-100 hover:shadow-blue-500/10",
+    iconHoverClass: "group-hover:text-blue-600"
   },
   {
-    label: "Total Likes",
-    subLabel: "받은 좋아요",
+    label: "받은 좋아요",
     value: currentUser.value?.totalLikes || 0,
     icon: Heart,
+    hoverClass: "hover:border-red-100 hover:shadow-red-500/10",
+    iconHoverClass: "group-hover:text-red-500"
   },
   {
-    label: "Forks",
-    subLabel: "Fork 받은 수",
+    label: "FORK",
     value: currentUser.value?.totalForks || 0,
     icon: GitFork,
+    hoverClass: "hover:border-amber-100 hover:shadow-amber-500/10",
+    iconHoverClass: "group-hover:text-amber-500"
   },
   {
-    label: "Travel Days",
-    subLabel: "여행 일수",
+    label: "여행 일수",
     value: currentUser.value?.totalTravelDays || 0,
     icon: Calendar,
+    hoverClass: "hover:border-green-100 hover:shadow-green-500/10",
+    iconHoverClass: "group-hover:text-green-500"
   },
 ]);
 </script>
@@ -82,7 +86,7 @@ const stats = computed(() => [
               <h1 class="text-3xl font-black text-slate-900 tracking-tight break-all leading-tight">
                 {{ currentUser?.nickname }}
               </h1>
-              <p class="text-slate-500 font-medium text-lg">@{{ currentUser?.username }}</p>
+              <p class="text-slate-500 font-medium text-lg no-select">@{{ currentUser?.username }}</p>
             </div>
             
             <button
@@ -100,16 +104,16 @@ const stats = computed(() => [
           <div 
             v-for="(stat, index) in stats" 
             :key="index"
-            class="p-4 rounded-2xl bg-slate-50 hover:bg-white hover:shadow-md transition-all border border-transparent hover:border-slate-100 group"
+            class="p-4 rounded-2xl bg-slate-50 hover:bg-white hover:shadow-md transition-all border border-transparent group"
+            :class="stat.hoverClass"
           >
             <div class="flex items-center gap-2 mb-2 text-slate-400">
-              <component :is="stat.icon" class="w-4 h-4 group-hover:text-blue-600 transition-colors" />
-              <span class="text-[10px] font-bold uppercase tracking-widest">{{ stat.label }}</span>
+              <component :is="stat.icon" class="w-4 h-4 transition-colors" :class="stat.iconHoverClass" />
+              <span class="text-[11px] font-black uppercase tracking-widest">{{ stat.label }}</span>
             </div>
             <p class="text-2xl md:text-3xl font-black text-slate-900 tracking-tighter">
               {{ typeof stat.value === 'number' ? stat.value.toLocaleString() : stat.value }}
             </p>
-            <p class="text-xs text-slate-500 font-medium mt-1">{{ stat.subLabel }}</p>
           </div>
         </div>
       </div>

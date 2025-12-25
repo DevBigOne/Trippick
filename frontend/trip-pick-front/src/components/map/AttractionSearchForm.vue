@@ -1,145 +1,5 @@
-<template>
-  <div
-    class="flex flex-col bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl ring-1 ring-black/5 p-3 w-full z-50 gap-3"
-  >
-    <!-- Row 1: Filters (Sido, Gugun, Type) -->
-    <div class="flex items-center gap-2">
-      <!-- 1. 시도 선택 -->
-      <div
-        class="relative group px-3 py-1.5 flex-1 bg-gray-50 hover:bg-gray-100 rounded-xl transition-colors cursor-pointer border border-gray-100"
-      >
-        <div class="flex items-center gap-1.5 mb-0.5">
-          <MapPin class="w-3 h-3 text-gray-500" />
-          <label
-            for="sido-select"
-            class="text-[10px] font-bold text-gray-500 uppercase tracking-wider cursor-pointer"
-            >지역</label
-          >
-        </div>
-        <div class="relative flex items-center">
-          <select
-            id="sido-select"
-            v-model="sidoCode"
-            @change="onSidoChange"
-            class="w-full bg-transparent text-sm font-bold text-gray-800 focus:outline-none appearance-none cursor-pointer truncate pr-4 relative z-10 py-0.5"
-          >
-            <option :value="null">전체</option>
-            <option v-for="sido in sidos" :key="sido.code" :value="sido.code">
-              {{ formatSidoName(sido.name) }}
-            </option>
-          </select>
-          <ChevronDown
-            class="w-3 h-3 text-gray-400 absolute right-0 top-1/2 -translate-y-1/2 z-0 pointer-events-none"
-          />
-        </div>
-      </div>
-
-      <!-- 2. 구군 선택 -->
-      <div
-        class="relative group px-3 py-1.5 flex-1 bg-gray-50 hover:bg-gray-100 rounded-xl transition-colors cursor-pointer border border-gray-100"
-      >
-        <div class="flex items-center gap-1.5 mb-0.5">
-          <Navigation class="w-3 h-3 text-gray-500" />
-          <label
-            for="gugun-select"
-            class="text-[10px] font-bold text-gray-500 uppercase tracking-wider cursor-pointer"
-            >세부</label
-          >
-        </div>
-        <div class="relative flex items-center">
-          <select
-            id="gugun-select"
-            v-model="gugunCode"
-            class="w-full bg-transparent text-sm font-bold text-gray-800 focus:outline-none appearance-none cursor-pointer truncate pr-4 relative z-10 py-0.5 disabled:text-gray-400 disabled:cursor-not-allowed"
-            :disabled="!sidoCode"
-          >
-            <option :value="null">전체</option>
-            <option
-              v-for="gugun in guguns"
-              :key="gugun.code"
-              :value="gugun.code"
-            >
-              {{ gugun.name }}
-            </option>
-          </select>
-          <ChevronDown
-            class="w-3 h-3 text-gray-400 absolute right-0 top-1/2 -translate-y-1/2 z-0 pointer-events-none"
-          />
-        </div>
-      </div>
-
-      <!-- 3. 타입 선택 -->
-      <div
-        class="relative group px-3 py-1.5 flex-1 bg-gray-50 hover:bg-gray-100 rounded-xl transition-colors cursor-pointer border border-gray-100"
-      >
-        <div class="flex items-center gap-1.5 mb-0.5">
-          <Grid class="w-3 h-3 text-gray-500" />
-          <label
-            for="type-select"
-            class="text-[10px] font-bold text-gray-500 uppercase tracking-wider cursor-pointer"
-            >타입</label
-          >
-        </div>
-        <div class="relative flex items-center">
-          <select
-            id="type-select"
-            v-model="contentTypeId"
-            class="w-full bg-transparent text-sm font-bold text-gray-800 focus:outline-none appearance-none cursor-pointer truncate pr-4 relative z-10 py-0.5"
-          >
-            <option :value="null">전체</option>
-            <option
-              v-for="type in contentTypes"
-              :key="type.id"
-              :value="type.id"
-            >
-              {{ type.name }}
-            </option>
-          </select>
-          <ChevronDown
-            class="w-3 h-3 text-gray-400 absolute right-0 top-1/2 -translate-y-1/2 z-0 pointer-events-none"
-          />
-        </div>
-      </div>
-    </div>
-
-    <!-- Row 2: Keyword Input & Button -->
-    <div class="flex gap-2">
-      <div
-        class="relative flex-1 px-4 py-2 bg-gray-50 hover:bg-gray-100 border border-gray-100 transition-colors rounded-xl flex items-center gap-3"
-      >
-        <Search class="w-4 h-4 text-gray-500 shrink-0" />
-        <input
-          id="keyword-input"
-          type="text"
-          v-model="keyword"
-          placeholder="검색어를 입력하세요 (예: 공원, 해변)"
-          class="w-full bg-transparent text-sm font-bold text-gray-800 placeholder:text-gray-400 focus:outline-none"
-          @keyup.enter="search"
-        />
-      </div>
-
-      <!-- 검색 버튼 -->
-      <button
-        @click="search"
-        class="px-6 rounded-xl bg-gray-900 text-white font-bold text-sm shadow-md hover:bg-black hover:shadow-lg transform active:scale-95 transition-all duration-200"
-      >
-        검색
-      </button>
-
-      <!-- 초기화 버튼 -->
-      <button
-        @click="reset"
-        class="px-3 rounded-xl bg-blue-100 text-blue-600 font-bold text-sm shadow-sm hover:bg-blue-200 transition-all flex items-center justify-center transform active:scale-95 duration-200 border border-blue-200"
-        title="검색 조건 초기화"
-      >
-        <RefreshCcw class="w-4 h-4" />
-      </button>
-    </div>
-  </div>
-</template>
-
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { ref, onMounted, computed } from "vue";
 import { listSidos, listGuguns, listContentTypes } from "../../api/attraction";
 import {
   MapPin,
@@ -148,9 +8,12 @@ import {
   Search,
   ChevronDown,
   RefreshCcw,
+  Check,
 } from "lucide-vue-next";
+import { useClickOutside } from "@/composables/useClickOutside";
 
 const emit = defineEmits(["search", "reset"]);
+
 // [State]
 const sidoCode = ref<number | null>(null);
 const gugunCode = ref<number | null>(null);
@@ -161,55 +24,81 @@ const sidos = ref<{ code: number; name: string }[]>([]);
 const guguns = ref<{ code: number; name: string }[]>([]);
 const contentTypes = ref<{ id: number; name: string }[]>([]);
 
-// [Methods] 데이터 포맷팅 및 로드
+// 드롭다운 개별 오픈 상태
+const activeDropdown = ref<string | null>(null);
+const sidoRef = ref(null);
+const gugunRef = ref(null);
+const typeRef = ref(null);
+
+useClickOutside(sidoRef, () => { if (activeDropdown.value === 'sido') activeDropdown.value = null; });
+useClickOutside(gugunRef, () => { if (activeDropdown.value === 'gugun') activeDropdown.value = null; });
+useClickOutside(typeRef, () => { if (activeDropdown.value === 'type') activeDropdown.value = null; });
+
+const toggleDropdown = (name: string) => {
+  activeDropdown.value = activeDropdown.value === name ? null : name;
+};
+
+// [Computed Labels]
+const currentSidoLabel = computed(() => {
+  const found = sidos.value.find(s => s.code === sidoCode.value);
+  return found ? formatSidoName(found.name) : "지역";
+});
+
+const currentGugunLabel = computed(() => {
+  const found = guguns.value.find(g => g.code === gugunCode.value);
+  return found ? found.name : "세부";
+});
+
+const currentTypeLabel = computed(() => {
+  const found = contentTypes.value.find(t => t.id === contentTypeId.value);
+  return found ? found.name : "타입";
+});
+
 // 시도 이름 포맷팅 함수
 const formatSidoName = (name: string) => {
-  // 4글자인 경우 (예: 충청북도 -> 충북, 경상남도 -> 경남)
-  if (name.length === 4) {
-    return name.charAt(0) + name.charAt(2);
-  }
-  // 그 외 (예: 서울특별시 -> 서울, 경기도 -> 경기, 강원도 -> 강원, 제주특별자치도 -> 제주)
+  if (name.length === 4) return name.charAt(0) + name.charAt(2);
   return name.substring(0, 2);
 };
 
-// 시도 목록 데이터 로드
+// 데이터 로드
 const loadSidos = async () => {
   try {
     const { data } = await listSidos();
     sidos.value = data;
-  } catch (error) {
-    console.error("시도 목록 데이터 로드 실패: ", error);
-  }
+  } catch (error) { console.error(error); }
 };
 
-// 시도 변경 시 구군 목록 데이터 로드
-const onSidoChange = async () => {
+const selectSido = async (code: number | null) => {
+  sidoCode.value = code;
   gugunCode.value = null;
   guguns.value = [];
+  activeDropdown.value = null;
 
-  if (!sidoCode.value) {
-    return;
-  }
-
-  try {
-    const { data } = await listGuguns(sidoCode.value);
-    guguns.value = data;
-  } catch (error) {
-    console.error("구군 목록 데이터 로드 실패:", error);
+  if (code) {
+    try {
+      const { data } = await listGuguns(code);
+      guguns.value = data;
+    } catch (error) { console.error(error); }
   }
 };
 
-// 관광지 타입 목록 로드
+const selectGugun = (code: number | null) => {
+  gugunCode.value = code;
+  activeDropdown.value = null;
+};
+
+const selectType = (id: number | null) => {
+  contentTypeId.value = id;
+  activeDropdown.value = null;
+};
+
 const loadContentTypes = async () => {
   try {
     const { data } = await listContentTypes();
     contentTypes.value = data.filter((type: { id: number }) => type.id !== 25);
-  } catch (error) {
-    console.error("관광지 타입 목록 로드 실패:", error);
-  }
+  } catch (error) { console.error(error); }
 };
 
-// [Methods] 이벤트 핸들러 (검색, 초기화)
 const search = () => {
   emit("search", {
     sidoCode: sidoCode.value,
@@ -224,12 +113,121 @@ const reset = () => {
   gugunCode.value = null;
   contentTypeId.value = null;
   keyword.value = "";
+  guguns.value = [];
   emit("reset");
 };
 
-// [Lifecycle]
 onMounted(() => {
   loadSidos();
   loadContentTypes();
 });
 </script>
+
+<template>
+  <div class="flex flex-col bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl ring-1 ring-black/5 p-3 w-full z-50 gap-3">
+    <!-- Row 1: Filters (Custom Dropdowns) -->
+    <div class="flex items-center gap-2">
+      
+      <!-- 1. 시도 선택 -->
+      <div class="relative flex-1" ref="sidoRef">
+        <button 
+          @click="toggleDropdown('sido')"
+          class="w-full px-3 py-2 bg-slate-50 hover:bg-slate-100 rounded-xl transition-all border border-slate-100 flex flex-col items-start gap-0.5"
+        >
+          <div class="flex items-center gap-1">
+            <MapPin class="w-3 h-3 text-slate-400" />
+            <span class="text-[10px] font-black text-slate-400 uppercase tracking-wider">지역</span>
+          </div>
+          <div class="flex items-center justify-between w-full">
+            <span class="text-sm font-bold text-slate-700 truncate">{{ currentSidoLabel }}</span>
+            <ChevronDown class="w-3.5 h-3.5 text-slate-300 transition-transform" :class="{'rotate-180': activeDropdown === 'sido'}" />
+          </div>
+        </button>
+
+        <transition name="dropdown">
+          <div v-if="activeDropdown === 'sido'" class="absolute left-0 mt-2 w-48 bg-white rounded-2xl shadow-2xl border border-slate-100 py-2 z-[100] ring-1 ring-black/5 max-h-60 overflow-y-auto scrollbar-hide">
+            <button @click="selectSido(null)" class="w-full px-4 py-2.5 text-left text-sm font-bold hover:bg-slate-50 flex items-center justify-between" :class="sidoCode === null ? 'text-blue-600 bg-blue-50' : 'text-slate-600'">
+              전체 <Check v-if="sidoCode === null" class="w-3.5 h-3.5" />
+            </button>
+            <button v-for="sido in sidos" :key="sido.code" @click="selectSido(sido.code)" class="w-full px-4 py-2.5 text-left text-sm font-bold hover:bg-slate-50 flex items-center justify-between" :class="sidoCode === sido.code ? 'text-blue-600 bg-blue-50' : 'text-slate-600'">
+              {{ formatSidoName(sido.name) }} <Check v-if="sidoCode === sido.code" class="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </transition>
+      </div>
+
+      <!-- 2. 구군 선택 -->
+      <div class="relative flex-1" ref="gugunRef">
+        <button 
+          @click="toggleDropdown('gugun')"
+          :disabled="!sidoCode"
+          class="w-full px-3 py-2 bg-slate-50 hover:bg-slate-100 rounded-xl transition-all border border-slate-100 flex flex-col items-start gap-0.5 disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          <div class="flex items-center gap-1">
+            <Navigation class="w-3 h-3 text-slate-400" />
+            <span class="text-[10px] font-black text-slate-400 uppercase tracking-wider">세부</span>
+          </div>
+          <div class="flex items-center justify-between w-full">
+            <span class="text-sm font-bold text-slate-700 truncate">{{ currentGugunLabel }}</span>
+            <ChevronDown class="w-3.5 h-3.5 text-slate-300 transition-transform" :class="{'rotate-180': activeDropdown === 'gugun'}" />
+          </div>
+        </button>
+
+        <transition name="dropdown">
+          <div v-if="activeDropdown === 'gugun'" class="absolute left-0 mt-2 w-48 bg-white rounded-2xl shadow-2xl border border-slate-100 py-2 z-[100] ring-1 ring-black/5 max-h-60 overflow-y-auto scrollbar-hide">
+            <button @click="selectGugun(null)" class="w-full px-4 py-2.5 text-left text-sm font-bold hover:bg-slate-50 flex items-center justify-between" :class="gugunCode === null ? 'text-blue-600 bg-blue-50' : 'text-slate-600'">
+              전체 <Check v-if="gugunCode === null" class="w-3.5 h-3.5" />
+            </button>
+            <button v-for="gugun in guguns" :key="gugun.code" @click="selectGugun(gugun.code)" class="w-full px-4 py-2.5 text-left text-sm font-bold hover:bg-slate-50 flex items-center justify-between" :class="gugunCode === gugun.code ? 'text-blue-600 bg-blue-50' : 'text-slate-600'">
+              {{ gugun.name }} <Check v-if="gugunCode === gugun.code" class="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </transition>
+      </div>
+
+      <!-- 3. 타입 선택 -->
+      <div class="relative flex-1" ref="typeRef">
+        <button 
+          @click="toggleDropdown('type')"
+          class="w-full px-3 py-2 bg-slate-50 hover:bg-slate-100 rounded-xl transition-all border border-slate-100 flex flex-col items-start gap-0.5"
+        >
+          <div class="flex items-center gap-1">
+            <Grid class="w-3 h-3 text-slate-400" />
+            <span class="text-[10px] font-black text-slate-400 uppercase tracking-wider">타입</span>
+          </div>
+          <div class="flex items-center justify-between w-full">
+            <span class="text-sm font-bold text-slate-700 truncate">{{ currentTypeLabel }}</span>
+            <ChevronDown class="w-3.5 h-3.5 text-slate-300 transition-transform" :class="{'rotate-180': activeDropdown === 'type'}" />
+          </div>
+        </button>
+
+        <transition name="dropdown">
+          <div v-if="activeDropdown === 'type'" class="absolute right-0 mt-2 w-48 bg-white rounded-2xl shadow-2xl border border-slate-100 py-2 z-[100] ring-1 ring-black/5 max-h-60 overflow-y-auto scrollbar-hide">
+            <button @click="selectType(null)" class="w-full px-4 py-2.5 text-left text-sm font-bold hover:bg-slate-50 flex items-center justify-between" :class="contentTypeId === null ? 'text-blue-600 bg-blue-50' : 'text-slate-600'">
+              전체 <Check v-if="contentTypeId === null" class="w-3.5 h-3.5" />
+            </button>
+            <button v-for="type in contentTypes" :key="type.id" @click="selectType(type.id)" class="w-full px-4 py-2.5 text-left text-sm font-bold hover:bg-slate-50 flex items-center justify-between" :class="contentTypeId === type.id ? 'text-blue-600 bg-blue-50' : 'text-slate-600'">
+              {{ type.name }} <Check v-if="contentTypeId === type.id" class="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </transition>
+      </div>
+    </div>
+
+    <!-- Row 2: Keyword Input & Button -->
+    <div class="flex gap-2">
+      <div class="relative flex-1 px-4 py-3 bg-slate-50 hover:bg-slate-100 border border-slate-100 transition-colors rounded-xl flex items-center gap-3 shadow-inner">
+        <Search class="w-4 h-4 text-slate-400 shrink-0" />
+        <input v-model="keyword" placeholder="검색어를 입력하세요..." class="w-full bg-transparent text-sm font-bold text-slate-900 placeholder:text-slate-300 focus:outline-none" @keyup.enter="search" />
+      </div>
+      <button @click="search" class="px-6 rounded-xl bg-slate-900 text-white font-black text-sm shadow-lg hover:bg-slate-800 active:scale-95 transition-all">검색</button>
+      <button @click="reset" class="px-3 rounded-xl bg-blue-50 text-blue-600 hover:bg-blue-100 transition-all flex items-center justify-center active:scale-95 border border-blue-100" title="초기화"><RefreshCcw class="w-4 h-4" /></button>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.dropdown-enter-active, .dropdown-leave-active { transition: all 0.2s ease-out; }
+.dropdown-enter-from, .dropdown-leave-to { opacity: 0; transform: translateY(-10px); }
+.scrollbar-hide::-webkit-scrollbar { display: none; }
+</style>

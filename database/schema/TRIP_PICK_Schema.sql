@@ -488,6 +488,27 @@ CREATE TABLE IF NOT EXISTS `trip_pick`.`notifications` (
     FOREIGN KEY (`sender_id`) REFERENCES `trip_pick`.`users`(`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='통합 알림';
 
+DROP TABLE IF EXISTS `trip_pick`.`reports` ;
+
+CREATE TABLE IF NOT EXISTS `trip_pick`.`reports` (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    reporter_id BIGINT NOT NULL,
+    reported_user_id BIGINT NOT NULL,
+    target_type VARCHAR(20) NOT NULL COMMENT 'PLAN, COMMENT',
+    target_id BIGINT NOT NULL,
+    reason_category VARCHAR(50) NOT NULL,
+    reason_details TEXT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_reports_reporter
+        FOREIGN KEY (reporter_id)
+        REFERENCES `trip_pick`.`users`(id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_reports_reported_user
+        FOREIGN KEY (reported_user_id)
+        REFERENCES `trip_pick`.`users`(id)
+        ON DELETE CASCADE
+) ENGINE = InnoDB;
 
 SET SQL_MODE=@OLD_SQL_MODE;
 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS;

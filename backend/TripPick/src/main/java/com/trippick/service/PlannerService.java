@@ -29,12 +29,14 @@ public class PlannerService {
 	private final NotificationService notificationService;
 
 	@Transactional
-	public void createTravelPlan(TravelPlanRequest request) {
+	public Long createTravelPlan(TravelPlanRequest request) {
 		// 여행 계획 기본 정보 저장
 		plannerMapper.insertTravelPlan(request);
 		Long planId = request.getId(); // insert 후 keyProperty에 의해 채워진 ID
 
 		insertDaysAndPlaces(planId, request);
+		
+		return planId;
 	}
 
 	@Transactional
@@ -83,8 +85,20 @@ public class PlannerService {
 		}
 	}
 
-	public List<TravelPlanResponse> getMyTravelPlans(Long userId) {
-		return plannerMapper.selectMyTravelPlans(userId);
+	public PageResponse<TravelPlanResponse> getMyTravelPlans(Long userId, String keyword, String sort, int page, int size) {
+		int totalElements = plannerMapper.countMyTravelPlans(userId, keyword);
+		int totalPages = (int) Math.ceil((double) totalElements / size);
+		int offset = page * size;
+
+		List<TravelPlanResponse> content = plannerMapper.selectMyTravelPlans(userId, keyword, sort, size, offset);
+
+		return PageResponse.<TravelPlanResponse>builder()
+				.content(content)
+				.currPageNum(page)
+				.totalPageCount(totalPages)
+				.totalElementCount(totalElements)
+				.pageSize(size)
+				.build();
 	}
 
 	/**

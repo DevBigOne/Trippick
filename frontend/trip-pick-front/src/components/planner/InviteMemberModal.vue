@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ref, watch, computed } from "vue";
-import { Search, UserPlus, Loader2, X, Trash2, Check } from "lucide-vue-next";
+import { Search, UserPlus, Loader2, X, Trash2, Check, Users } from "lucide-vue-next";
 import { searchUserByNickname, inviteMember, removeMember } from "../../api/planner";
 import Modal from "../Modal.vue";
+import ConfirmModal from "../ConfirmModal.vue";
 import { useNotificationStore } from "../../stores/notification";
 import { useUserStore } from "../../stores/user";
 
@@ -33,6 +34,23 @@ const invitingUserId = ref<number | null>(null);
 const foundUsers = ref<any[]>([]);
 const hasSearched = ref(false);
 
+// Confirm Modal State
+const confirmState = ref({
+  isOpen: false,
+  title: '',
+  message: '',
+  onConfirm: () => {},
+});
+
+const openConfirm = (title: string, message: string, callback: () => void) => {
+  confirmState.value = { isOpen: true, title, message, onConfirm: callback };
+};
+
+const handleConfirmAction = () => {
+  confirmState.value.onConfirm();
+  confirmState.value.isOpen = false;
+};
+
 const isMe = (user: any) => {
   return user.id === userStore.currentUser?.id;
 };
@@ -50,14 +68,15 @@ const getMemberStatus = (userId: number) => {
 };
 
 const handleSearch = async () => {
-  if (!searchQuery.value.trim()) return;
+  const query = searchQuery.value.trim();
+  if (!query) return;
   
   isSearching.value = true;
-  foundUsers.value = [];
-  hasSearched.value = false;
+  // 검색 중에도 기존 결과를 유지하여 깜빡임을 방지 (원할 경우에만 비우도록 수정 가능)
+  hasSearched.value = false; 
   
   try {
-    const { data } = await searchUserByNickname(searchQuery.value);
+    const { data } = await searchUserByNickname(query);
     foundUsers.value = data;
     hasSearched.value = true;
   } catch (error: any) {
@@ -85,19 +104,22 @@ const handleInvite = async (user: any) => {
   }
 };
 
-const handleRemoveMember = async (member: any) => {
-    if (!confirm(`'${member.nickname}'님을 계획에서 제외하시겠습니까?`)) {
-        return;
-    }
-    try {
-        await removeMember(props.planId, member.user_id);
-        notificationStore.show("성공", `'${member.nickname}'님을 제외했습니다.`, "success");
-        emit('member-removed');
-    } catch (error: any) {
-        console.error("멤버 삭제 실패:", error);
-        const message = error.response?.data?.message || "멤버 삭제 중 오류가 발생했습니다.";
-        notificationStore.show("삭제 실패", message, "error");
-    }
+const handleRemoveMember = (member: any) => {
+    openConfirm(
+      "멤버 제외",
+      `'${member.nickname}'님을 계획에서 제외하시겠습니까?`,
+      async () => {
+        try {
+            await removeMember(props.planId, member.user_id);
+            notificationStore.show("성공", `'${member.nickname}'님을 제외했습니다.`, "success");
+            emit('member-removed');
+        } catch (error: any) {
+            console.error("멤버 삭제 실패:", error);
+            const message = error.response?.data?.message || "멤버 삭제 중 오류가 발생했습니다.";
+            notificationStore.show("삭제 실패", message, "error");
+        }
+      }
+    );
 }
 
 
@@ -117,25 +139,25 @@ watch(() => props.isOpen, (newVal) => {
     <div class="p-4">
       <!-- 초대 섹션 (소유자에게만 보임) -->
       <div v-if="myRole === 'OWNER'">
-        <p class="text-sm text-gray-600 mb-4">함께 여행을 계획할 친구의 닉네임을 검색하세요.</p>
+        <p class="text-sm text-gray-600 mb-4 no-select">함께 여행을 계획할 친구의 닉네임을 검색하세요.</p>
         
         <!-- Search Input -->
-        <div class="relative mb-6">
+        <div class="relative mb-8 group">
+          <Search class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 group-focus-within:text-slate-900 transition-colors" />
           <input
             v-model="searchQuery"
             @keyup.enter="handleSearch"
             type="text"
-            placeholder="사용자 닉네임 입력"
-            class="w-full pl-10 pr-24 h-12 border-2 border-gray-200 rounded-xl focus:outline-none focus:border-blue-400 transition-all"
+            placeholder="초대할 닉네임을 입력하세요"
+            class="w-full pl-12 pr-28 h-14 bg-slate-50 border-2 border-slate-100 rounded-2xl focus:outline-none focus:bg-white focus:border-slate-900 focus:ring-8 focus:ring-sky-500/10 transition-all duration-300 font-bold text-slate-900 shadow-inner"
           />
-          <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
           <button
             @click="handleSearch"
             :disabled="isSearching"
-            class="absolute right-2 top-1/2 -translate-y-1/2 bg-blue-600 text-white px-4 py-1.5 rounded-lg text-sm font-bold hover:bg-blue-700 disabled:opacity-50 transition-colors flex items-center gap-2"
+            class="absolute right-2 top-1/2 -translate-y-1/2 bg-slate-900 text-white w-24 h-10 rounded-xl text-sm font-black hover:bg-slate-800 disabled:opacity-30 transition-all flex items-center justify-center gap-2 shadow-lg shadow-slate-200 active:scale-95"
           >
             <Loader2 v-if="isSearching" class="w-4 h-4 animate-spin" />
-            검색
+            <span v-else>검색</span>
           </button>
         </div>
 
@@ -157,29 +179,36 @@ watch(() => props.isOpen, (newVal) => {
                 <div class="text-xs text-gray-500 truncate">@{{ user.username }}</div>
               </div>
               
-              <!-- 초대 버튼 -->
-              <button
-                @click="handleInvite(user)"
-                :disabled="invitingUserId === user.id || isMe(user) || !!getMemberStatus(user.id)"
-                class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
-                :class="getMemberStatus(user.id) ? 'bg-gray-100 text-gray-500' : 'bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white'"
-              >
-                <Loader2 v-if="invitingUserId === user.id" class="w-3.5 h-3.5 animate-spin" />
+              <!-- 초대 버튼 세련되게 수정 -->
+              <div class="flex items-center">
+                <span v-if="isMe(user)" class="px-3 py-1 bg-slate-100 text-slate-400 text-[10px] font-black uppercase rounded-lg tracking-widest">You</span>
                 
-                <span v-else-if="isMe(user)">본인</span>
-                
-                <span v-else-if="getMemberStatus(user.id) === 'ACCEPTED'" class="flex items-center gap-1">
-                    <Check class="w-3.5 h-3.5" /> 참여중
-                </span>
-                
-                <span v-else-if="getMemberStatus(user.id) === 'PENDING'" class="flex items-center gap-1">
-                    <Check class="w-3.5 h-3.5" /> 초대됨
-                </span>
-                
-                <span v-else class="flex items-center gap-1">
-                    <UserPlus class="w-3.5 h-3.5" /> 초대
-                </span>
-              </button>
+                <button
+                  v-else
+                  @click="handleInvite(user)"
+                  :disabled="invitingUserId === user.id || !!getMemberStatus(user.id)"
+                  class="h-9 px-4 rounded-xl text-xs font-black transition-all flex items-center justify-center shadow-sm active:scale-95 disabled:cursor-not-allowed"
+                  :class="[
+                    !getMemberStatus(user.id) 
+                      ? 'bg-slate-900 text-white hover:bg-slate-800' 
+                      : 'bg-emerald-50 text-emerald-600 border border-emerald-100'
+                  ]"
+                >
+                  <Loader2 v-if="invitingUserId === user.id" class="w-3.5 h-3.5 animate-spin" />
+                  
+                  <template v-else>
+                    <template v-if="getMemberStatus(user.id) === 'ACCEPTED'">
+                      참여 중
+                    </template>
+                    <template v-else-if="getMemberStatus(user.id) === 'PENDING'">
+                      초대됨
+                    </template>
+                    <template v-else>
+                      초대하기
+                    </template>
+                  </template>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -192,39 +221,55 @@ watch(() => props.isOpen, (newVal) => {
       <hr v-if="myRole === 'OWNER'" class="my-6" />
 
       <!-- 현재 멤버 목록 -->
-      <div>
-          <h3 v-if="myRole === 'OWNER'" class="text-lg font-bold text-gray-800 mb-4">현재 멤버</h3>
+      <div class="space-y-4">
+          <div class="flex items-center justify-between mb-2 no-select">
+            <h3 class="text-lg font-black text-slate-900 tracking-tight">현재 참여 멤버</h3>
+            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{{ props.members.length }} Members</span>
+          </div>
+          
           <div v-if="props.members.length > 0" class="space-y-3 max-h-60 overflow-y-auto pr-2 custom-scrollbar">
-              <div v-for="member in props.members" :key="member.id" class="flex items-center justify-between bg-white p-3 rounded-lg border">
-                  <div class="flex items-center gap-3">
-                      <div class="w-10 h-10 rounded-full overflow-hidden bg-gray-100 flex-shrink-0">
+              <div v-for="member in props.members" :key="member.id" class="flex items-center justify-between bg-white p-3.5 rounded-2xl border border-slate-100 hover:shadow-md transition-all">
+                  <div class="flex items-center gap-4">
+                      <div class="w-12 h-12 rounded-full overflow-hidden bg-slate-50 flex-shrink-0 border-2 border-white shadow-sm">
                           <img v-if="member.profileImage" :src="member.profileImage" class="w-full h-full object-cover" />
-                          <div v-else class="w-full h-full flex items-center justify-center text-gray-500 font-bold text-xs">
-                              {{ member.nickname.substring(0, 2) }}
+                          <div v-else class="w-full h-full bg-gradient-to-br from-slate-100 to-slate-200 flex items-center justify-center text-slate-400 font-black text-xs">
+                              {{ member.nickname.substring(0, 1) }}
                           </div>
                       </div>
-                      <div>
+                      <div class="flex flex-col">
                           <div class="flex items-center gap-2">
-                            <div class="font-semibold text-gray-800 text-sm">{{ member.nickname }}</div>
-                            <span v-if="member.status === 'PENDING'" class="text-[10px] bg-orange-100 text-orange-600 px-1.5 py-0.5 rounded font-bold">대기 중</span>
+                            <div class="font-black text-slate-900 text-sm leading-none">{{ member.nickname }}</div>
+                            <span v-if="member.status === 'PENDING'" class="text-[9px] bg-amber-50 text-amber-600 px-2 py-0.5 rounded-md font-black border border-amber-100 shadow-sm uppercase tracking-tighter">수락 대기</span>
+                            <span v-else-if="member.status === 'ACCEPTED'" class="text-[9px] bg-emerald-50 text-emerald-600 px-2 py-0.5 rounded-md font-black border border-emerald-100 shadow-sm uppercase tracking-tighter">참여 중</span>
                           </div>
-                          <div class="text-xs text-gray-500 uppercase">{{ member.role }}</div>
+                          <div class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1.5">{{ member.role === 'OWNER' ? '방장' : '편집자' }}</div>
                       </div>
                   </div>
                   <button 
                     v-if="myRole === 'OWNER' && member.user_id !== userStore.currentUser.id"
                     @click="handleRemoveMember(member)"
-                    class="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-full transition-colors"
-                    title="멤버 삭제">
+                    class="w-9 h-9 flex items-center justify-center text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all"
+                    title="멤버 제외">
                       <Trash2 class="w-4 h-4" />
                   </button>
               </div>
           </div>
-          <div v-else class="text-center py-4 text-gray-400 text-sm">
-              초대된 멤버가 없습니다.
+          <div v-else class="text-center py-12 bg-slate-50 rounded-3xl border border-dashed border-slate-200">
+              <Users class="w-10 h-10 text-slate-200 mx-auto mb-3" />
+              <p class="text-sm text-slate-400 font-bold">참여 중인 멤버가 없습니다.</p>
           </div>
       </div>
     </div>
+
+    <!-- 멤버 삭제 확인 모달 -->
+    <ConfirmModal 
+      :isOpen="confirmState.isOpen"
+      :title="confirmState.title"
+      :message="confirmState.message"
+      type="danger"
+      @close="confirmState.isOpen = false"
+      @confirm="handleConfirmAction"
+    />
   </Modal>
 </template>
 
