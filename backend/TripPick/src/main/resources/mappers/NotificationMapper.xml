@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.trippick.mapper.NotificationMapper">
+
+    <insert id="insertNotification" parameterType="com.trippick.model.Notification" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO notifications (receiver_id, sender_id, type, message, related_url, related_id)
+        VALUES (#{receiverId}, #{senderId}, #{type}, #{message}, #{relatedUrl}, #{relatedId})
+    </insert>
+
+    <select id="findByReceiverId" resultType="com.trippick.dto.response.NotificationResponse">
+        SELECT 
+            n.id,
+            n.receiver_id,
+            n.sender_id,
+            n.type,
+            n.message,
+            n.related_url,
+            n.related_id,
+            n.created_at,
+            n.is_read as isRead,
+            u.nickname as senderNickname,
+            u.profile_image as senderProfileImage
+        FROM notifications n
+        LEFT JOIN users u ON n.sender_id = u.id
+        WHERE n.receiver_id = #{receiverId}
+        ORDER BY n.created_at DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <update id="markAsRead">
+        UPDATE notifications SET is_read = 1 WHERE id = #{id}
+    </update>
+
+    <update id="markAllAsRead">
+        UPDATE notifications SET is_read = 1 WHERE receiver_id = #{receiverId}
+    </update>
+
+    <select id="countUnread" resultType="int">
+        SELECT COUNT(*) FROM notifications WHERE receiver_id = #{receiverId} AND is_read = 0
+    </select>
+
+    <select id="countByReceiverId" resultType="int">
+        SELECT COUNT(*) FROM notifications WHERE receiver_id = #{receiverId}
+    </select>
+
+    <delete id="deleteNotification">
+        DELETE FROM notifications WHERE id = #{id}
+    </delete>
+
+</mapper>

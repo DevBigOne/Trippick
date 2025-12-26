@@ -1,232 +1,502 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, onMounted, computed, onUnmounted, watch } from "vue";
 import { useRouter } from "vue-router";
-import { Plus, MapPin, Edit, Trash2, FileText } from "lucide-vue-next";
-import Modal from "../../components/Modal.vue";
-import type { TravelPlan } from "../../types/planner";
+import {
+  Plus,
+  Trash2,
+  MapPin,
+  Calendar,
+  FolderOpen,
+  ArrowRight,
+  Edit,
+  Search,
+  ChevronDown,
+  Check,
+  ArrowUp,
+} from "lucide-vue-next";
+import { listMyPlans, deleteTravelPlan } from "../../api/planner";
+import ConfirmModal from "@/components/ConfirmModal.vue";
+import Pagination from "@/components/common/Pagination.vue";
+import { useNotificationStore } from "@/stores/notification";
+import { useUserStore } from "@/stores/user";
+import { useClickOutside } from "@/composables/useClickOutside";
 
 const router = useRouter();
+const notificationStore = useNotificationStore();
+const userStore = useUserStore();
 
-const emit = defineEmits<{
-  (e: "createNew"): void;
-}>();
+const plans = ref<any[]>([]);
+const isLoading = ref(false);
 
-const deleteConfirmId = ref<string | null>(null);
+// Search & Pagination State
+const searchQuery = ref("");
+const sortBy = ref("latest"); // 'latest' | 'alphabetical'
+const currentPage = ref(0);
+const pageSize = 16;
+const totalPages = ref(0);
+const totalElements = ref(0);
 
-// Mock 데이터 (백엔드 연동 시 API로 교체)
-const myPlans = ref<TravelPlan[]>([
-  {
-    id: "1",
-    title: "제주도 가족 여행 🏖️",
-    description: "아이들과 함께하는 제주도 힐링 여행",
-    thumbnailUrl:
-      "https://images.unsplash.com/photo-1654785189827-70828f7ab80a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxqZWp1JTIwaXNsYW5kJTIwYmVhY2h8ZW58MXx8fHwxNzYzMzA3ODc1fDA&ixlib=rb-4.1.0&q=80&w=1080",
-    places: 12,
-    budget: 1500000,
-    tags: ["제주도", "가족여행", "힐링"],
-    createdAt: "2025-11-15",
-    updatedAt: "2025-11-17",
-  },
-  {
-    id: "2",
-    title: "부산 맛집 투어 🍜",
-    description: "부산 현지인 추천 맛집 탐방",
-    thumbnailUrl:
-      "https://images.unsplash.com/photo-1701951710448-4a9f9a4fb271?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxidXNhbiUyMGZvb2QlMjBzdHJlZXR8ZW58MXx8fHwxNzYzMzA3ODc2fDA&ixlib=rb-4.1.0&q=80&w=1080",
-    places: 8,
-    budget: 500000,
-    tags: ["부산", "맛집", "미식"],
-    createdAt: "2025-11-10",
-    updatedAt: "2025-11-16",
-  },
-]);
-
-const handleDelete = (planId: string) => {
-  // 백엔드 API 호출
-  console.log("삭제:", planId);
-  myPlans.value = myPlans.value.filter((p) => p.id !== planId);
-  deleteConfirmId.value = null;
+// Scroll to Top Logic
+const showScrollTop = ref(false);
+const checkScroll = () => {
+  showScrollTop.value = window.scrollY > 500;
+};
+const scrollToTop = () => {
+  window.scrollTo({ top: 0, behavior: "smooth" });
 };
 
-const handleCreateNew = () => {
-  router.push("/planner/new");
+// 정렬 드롭다운 상태
+const isSortOpen = ref(false);
+const sortRef = ref<HTMLElement | null>(null);
+useClickOutside(sortRef, () => {
+  isSortOpen.value = false;
+});
+
+const sortOptions = [
+  { label: "최신순", value: "latest" },
+  { label: "가나다순", value: "alphabetical" },
+];
+
+const currentSortLabel = computed(() => {
+  return sortOptions.find(opt => opt.value === sortBy.value)?.label || "최신순";
+});
+
+const selectSort = (val: string) => {
+  sortBy.value = val;
+  isSortOpen.value = false;
+  handleSearch(); // 정렬 변경 시 1페이지부터 다시 검색
 };
 
-const handleSelectPlan = (planId: string) => {
-  router.push(`/planner/${planId}`);
+const getPlanType = (plan: any) => {
+  if (plan.originalPlanId) return { label: 'Forked', color: 'bg-amber-100 text-amber-700 border-amber-200' };
+  
+  // 로그인 중인데 아직 내 ID가 확인되지 않았다면, 일단 내 계획으로 간주 (Shared 오표기 방지)
+  if (userStore.isLoggedIn && !userStore.currentUser?.id) {
+    return { label: 'My Plan', color: 'bg-blue-100 text-blue-700 border-blue-200' };
+  }
+  
+  // 내 ID가 명확히 있고, 계획의 소유자 ID와 다르다면 그때 Shared로 표시
+  if (userStore.currentUser?.id && plan.userId !== userStore.currentUser.id) {
+    return { label: 'Shared', color: 'bg-indigo-100 text-indigo-700 border-indigo-200' };
+  }
+  
+  return { label: 'My Plan', color: 'bg-blue-100 text-blue-700 border-blue-200' };
 };
+
+// Confirm Modal State
+const confirmState = ref({
+  isOpen: false,
+  title: "",
+  message: "",
+  type: "info" as "info" | "warning" | "danger",
+  onConfirm: () => {},
+});
+
+const openConfirm = (
+  title: string,
+  message: string,
+  type: "info" | "warning" | "danger",
+  callback: () => void
+) => {
+  confirmState.value = {
+    isOpen: true,
+    title,
+    message,
+    type,
+    onConfirm: callback,
+  };
+};
+
+const handleConfirmAction = () => {
+  confirmState.value.onConfirm();
+  confirmState.value.isOpen = false;
+};
+
+const calculateDuration = (startDate: string, endDate: string) => {
+  if (!startDate || !endDate) return "미정";
+  try {
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    if (isNaN(start.getTime()) || isNaN(end.getTime())) return "미정";
+
+    const diffTime = Math.abs(end.getTime() - start.getTime());
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    if (diffDays === 0) return "당일치기";
+    return `${diffDays}박 ${diffDays + 1}일`;
+  } catch (e) {
+    return "미정";
+  }
+};
+
+const fetchMyPlans = async () => {
+  isLoading.value = true;
+  try {
+    const response = await listMyPlans({
+      keyword: searchQuery.value,
+      sort: sortBy.value,
+      page: currentPage.value,
+      size: pageSize
+    });
+    if (response && response.data) {
+      const pageData = response.data;
+      totalPages.value = pageData.totalPageCount;
+      totalElements.value = pageData.totalElementCount;
+      
+      plans.value = pageData.content.map((plan: any) => ({
+        ...plan,
+        duration: calculateDuration(plan.startDate, plan.endDate),
+      }));
+    }
+  } catch (error) {
+    console.error("내 여행 계획 로드 실패:", error);
+  } finally {
+    isLoading.value = false;
+  }
+};
+
+const handleSearch = () => {
+  currentPage.value = 0;
+  fetchMyPlans();
+};
+
+const handlePageChange = (page: number) => {
+  currentPage.value = page;
+  fetchMyPlans();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
+const goToDetail = (planId: string | number) => {
+  router.push(`/plans/${planId}`);
+};
+
+const goToEditor = (planId: string | number, event?: Event) => {
+  if (event) event.stopPropagation();
+  if (planId === "new") {
+    router.push("/planner/create");
+  } else {
+    router.push(`/planner/${planId}`);
+  }
+};
+
+const handleDeletePlan = (planId: string | number, event: Event) => {
+  event.stopPropagation();
+  openConfirm(
+    "계획 삭제",
+    "정말 이 여행 계획을 삭제하시겠습니까? 복구할 수 없습니다.",
+    "danger",
+    async () => {
+      try {
+        await deleteTravelPlan(String(planId));
+        notificationStore.show(
+          "삭제 완료",
+          "여행 계획이 삭제되었습니다.",
+          "success"
+        );
+        fetchMyPlans();
+      } catch (error) {
+        notificationStore.show("오류", "삭제 중 문제가 발생했습니다.", "error");
+      }
+    }
+  );
+};
+
+onMounted(() => {
+  fetchMyPlans();
+  window.addEventListener("scroll", checkScroll);
+});
+
+// 내 정보가 뒤늦게 로드될 경우를 대비해 ID를 감시하여 타입 라벨을 최신화
+watch(() => userStore.currentUser?.id, (newId) => {
+  if (newId) {
+    // 이미 불러온 데이터가 있다면, 껍데기만 살짝 건드려 렌더링 유도
+    plans.value = [...plans.value];
+  }
+});
+
+onUnmounted(() => {
+  window.removeEventListener("scroll", checkScroll);
+});
 </script>
 
 <template>
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-    <!-- Empty State -->
-    <div v-if="myPlans.length === 0" class="py-16">
-      <div
-        class="bg-gradient-to-br from-white via-purple-50/30 to-blue-50/30 rounded-lg shadow-xl border-0 p-6 flex flex-col items-center justify-center py-16"
-      >
-        <div
-          class="w-24 h-24 rounded-full bg-gradient-to-br from-blue-100 to-purple-100 flex items-center justify-center mb-6"
-        >
-          <FileText class="w-12 h-12 text-purple-600" />
-        </div>
-        <h2 class="text-2xl mb-3 text-center font-semibold">
-          아직 여행 계획이 없어요
-        </h2>
-        <p class="text-gray-600 text-center mb-8 max-w-md">
-          첫 여행 계획을 만들어보세요! 장소, 예산, 일정을 자유롭게 추가하고
-          관리할 수 있어요 ✨
-        </p>
-        <button
-          @click="handleCreateNew"
-          class="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white hover:from-blue-600 hover:to-purple-700 shadow-lg hover:shadow-xl h-11 px-8"
-        >
-          <Plus class="w-5 h-5 mr-2" />
-          새 여행 계획 만들기
-        </button>
-      </div>
-    </div>
-
-    <div v-else>
-      <!-- Header -->
-      <div class="mb-8">
-        <div class="flex items-center justify-between mb-4">
-          <div>
-            <h1 class="text-3xl mb-2 font-bold">내 여행 계획</h1>
-            <p class="text-gray-600">
-              총
-              <span class="text-purple-600 font-semibold"
-                >{{ myPlans.length }}개</span
-              >의 여행 계획이 있어요
-            </p>
-          </div>
-          <button
-            @click="handleCreateNew"
-            class="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white hover:from-blue-600 hover:to-purple-700 shadow-lg hover:shadow-xl h-11 px-8"
-          >
-            <Plus class="w-5 h-5 mr-2" />
-            새 계획 만들기
-          </button>
-        </div>
-      </div>
-
-      <!-- 계획 목록 -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        <div
-          v-for="plan in myPlans"
-          :key="plan.id"
-          class="group bg-white rounded-lg border border-gray-200 shadow-md overflow-hidden hover:shadow-xl transition-all hover:-translate-y-1 cursor-pointer"
-          @click="handleSelectPlan(plan.id)"
-        >
-          <!-- 썸네일 -->
-          <div
-            v-if="plan.thumbnailUrl"
-            class="relative w-full h-48 overflow-hidden bg-gradient-to-br from-blue-100 to-purple-100"
-          >
-            <img
-              :src="plan.thumbnailUrl"
-              :alt="plan.title"
-              class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
-            />
-            <!-- 액션 버튼 오버레이 -->
-            <div
-              class="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-all flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100"
-            >
-              <button
-                @click.stop="handleSelectPlan(plan.id)"
-                class="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border border-input bg-white/90 backdrop-blur-sm hover:bg-white h-9 px-3"
-              >
-                <Edit class="w-4 h-4 mr-2" />
-                편집
-              </button>
-              <button
-                @click.stop="deleteConfirmId = plan.id"
-                class="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border border-input bg-white/90 backdrop-blur-sm hover:bg-red-50 hover:text-red-600 hover:border-red-300 h-9 px-3"
-              >
-                <Trash2 class="w-4 h-4 mr-2" />
-                삭제
-              </button>
-            </div>
-          </div>
-          <div
-            v-else
-            class="w-full h-48 bg-gradient-to-br from-blue-100 to-purple-100 flex items-center justify-center"
-          >
-            <FileText class="w-16 h-16 text-purple-300" />
-          </div>
-
-          <div class="p-6 pb-3">
-            <h3 class="text-lg font-semibold line-clamp-1 mb-1">
-              {{ plan.title }}
-            </h3>
-            <p
-              v-if="plan.description"
-              class="text-sm text-gray-500 line-clamp-2 mb-4"
-            >
-              {{ plan.description }}
-            </p>
-          </div>
-
-          <div class="px-6 pb-6 space-y-3">
-            <!-- 태그 -->
-            <div class="flex flex-wrap gap-1">
-              <span
-                v-for="tag in plan.tags.slice(0, 3)"
-                :key="tag"
-                class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80 bg-gray-100 text-gray-800"
-              >
-                {{ tag }}
-              </span>
-              <span
-                v-if="plan.tags.length > 3"
-                class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80 bg-gray-100 text-gray-800"
-              >
-                +{{ plan.tags.length - 3 }}
-              </span>
-            </div>
-
-            <!-- 통계 -->
-            <div class="grid grid-cols-2 gap-3 pt-3 border-t border-gray-100">
-              <div class="flex items-center gap-2 text-sm text-gray-600">
-                <MapPin class="w-4 h-4" />
-                <span>{{ plan.places }}개 장소</span>
-              </div>
-              <div class="flex items-center gap-2 text-sm text-gray-600">
-                <span class="text-base font-semibold">₩</span>
-                <span>{{ (plan.budget / 10000).toFixed(0) }}만원</span>
-              </div>
-            </div>
-
-            <!-- 날짜 정보 -->
-            <div class="text-xs text-gray-500 pt-2">
-              최근 수정:
-              {{ new Date(plan.updatedAt).toLocaleDateString("ko-KR") }}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 삭제 확인 모달 -->
-    <Modal
-      :is-open="!!deleteConfirmId"
-      title="여행 계획을 삭제하시겠습니까?"
-      description="이 작업은 되돌릴 수 없습니다. 계획에 포함된 모든 장소와 정보가 영구적으로 삭제됩니다."
-      @close="deleteConfirmId = null"
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+    <!-- Header -->
+    <div
+      class="flex flex-col md:flex-row justify-between items-center mb-12 gap-6"
     >
-      <div class="flex justify-end gap-3 mt-6">
-        <button
-          @click="deleteConfirmId = null"
-          class="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium hover:bg-gray-50"
+      <div class="no-select text-center md:text-left">
+        <span
+          class="inline-block py-1 px-3 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold tracking-[0.2em] uppercase mb-4"
         >
-          취소
-        </button>
-        <button
-          @click="deleteConfirmId && handleDelete(deleteConfirmId)"
-          class="px-4 py-2 bg-red-600 text-white rounded-md text-sm font-medium hover:bg-red-700"
+          My Journey
+        </span>
+        <h1
+          class="text-4xl md:text-5xl font-black text-slate-900 mb-2 tracking-tighter no-select"
         >
-          삭제
-        </button>
+          나의 여행 보관함
+        </h1>
+        <p class="text-lg text-slate-600 font-medium no-select">
+          당신만의 특별한 여행 계획들을 한눈에 확인하고 관리하세요
+        </p>
       </div>
-    </Modal>
+      <button
+        @click="goToEditor('new')"
+        class="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white px-8 py-4 rounded-2xl font-bold text-lg shadow-xl shadow-slate-200 transition-all duration-300 hover:-translate-y-1 shrink-0"
+      >
+        <Plus class="w-5 h-5" />
+        새로운 여행 만들기
+      </button>
+    </div>
+
+    <!-- 검색 및 정렬 영역 -->
+    <div class="mb-12">
+      <div class="bg-white rounded-[2rem] shadow-sm border border-slate-100 p-6">
+        <div class="flex flex-col lg:flex-row gap-4">
+          <div class="relative group flex-1">
+            <Search class="absolute left-6 top-1/2 -translate-y-1/2 w-6 h-6 text-slate-400 group-focus-within:text-blue-500 transition-colors" />
+            <input
+              placeholder="내가 만든 여행 계획 제목이나 설명을 검색해보세요"
+              v-model="searchQuery"
+              @keyup.enter="handleSearch"
+              class="w-full pl-16 pr-32 h-16 text-lg bg-slate-50 border-transparent rounded-2xl focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all font-bold text-slate-900 shadow-inner"
+            />
+            <button 
+              @click="handleSearch"
+              class="absolute right-3 top-1/2 -translate-y-1/2 bg-slate-900 text-white px-8 py-3 rounded-xl font-bold text-sm hover:bg-slate-800 transition-all shadow-lg active:scale-95"
+            >
+              검색
+            </button>
+          </div>
+
+          <!-- 커스텀 정렬 드롭다운 -->
+          <div class="relative min-w-[180px]" ref="sortRef">
+            <button 
+              @click="isSortOpen = !isSortOpen"
+              class="w-full h-16 px-6 bg-white border border-slate-200 rounded-2xl flex items-center justify-between hover:border-slate-300 hover:bg-slate-50 transition-all focus:ring-4 focus:ring-blue-500/10 shadow-sm"
+            >
+              <span class="text-base font-bold text-slate-700">{{ currentSortLabel }}</span>
+              <ChevronDown class="w-5 h-5 text-slate-400 transition-transform duration-300" :class="{'rotate-180': isSortOpen}" />
+            </button>
+
+            <transition
+              enter-active-class="transition duration-200 ease-out"
+              enter-from-class="transform scale-95 opacity-0"
+              enter-to-class="transform scale-100 opacity-100"
+              leave-active-class="transition duration-150 ease-in"
+              leave-from-class="transform scale-100 opacity-100"
+              leave-to-class="transform scale-95 opacity-0"
+            >
+              <div v-if="isSortOpen" class="absolute right-0 mt-1 w-full bg-white rounded-2xl shadow-2xl border border-slate-100 py-2 z-50 ring-1 ring-black/5">
+                <button
+                  v-for="opt in sortOptions"
+                  :key="opt.value"
+                  @click="selectSort(opt.value)"
+                  class="w-full px-5 py-3.5 text-left text-sm font-bold flex items-center justify-between transition-colors"
+                  :class="sortBy === opt.value ? 'text-blue-600 bg-blue-50' : 'text-slate-600 hover:bg-slate-50'"
+                >
+                  {{ opt.label }}
+                  <Check v-if="sortBy === opt.value" class="w-4 h-4" />
+                </button>
+              </div>
+            </transition>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 로딩 상태 -->
+    <div
+      v-if="isLoading"
+      class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8"
+    >
+      <div
+        v-for="i in 4"
+        :key="i"
+        class="bg-white h-[450px] rounded-2xl shadow-sm border border-slate-100 animate-pulse"
+      ></div>
+    </div>
+
+    <!-- 계획 없음 -->
+    <div
+      v-else-if="plans.length === 0"
+      class="text-center py-32 bg-white rounded-3xl border-2 border-dashed border-slate-200"
+    >
+      <div
+        class="bg-slate-50 w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-6"
+      >
+        <FolderOpen class="w-10 h-10 text-slate-300" />
+      </div>
+      <h3 class="text-2xl font-black text-slate-900 mb-3 tracking-tight">
+        아직 여행 계획이 없습니다
+      </h3>
+      <p class="text-slate-500 font-medium mb-8">
+        첫 번째 여행을 계획해보세요!
+      </p>
+      <button
+        @click="goToEditor('new')"
+        class="text-blue-600 font-bold hover:text-blue-700 flex items-center gap-2 mx-auto transition-colors"
+      >
+        지금 시작하기 <ArrowRight class="w-4 h-4" />
+      </button>
+    </div>
+
+    <!-- 계획 리스트 -->
+    <div
+      v-else
+      class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8"
+    >
+      <div
+        v-for="plan in plans"
+        :key="plan.id"
+        class="group bg-white rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden border border-slate-200 hover:border-blue-200 flex flex-col cursor-pointer transform-gpu hover:-translate-y-1"
+        @click="goToDetail(plan.id)"
+      >
+        <!-- 썸네일 -->
+        <div
+          class="relative h-56 overflow-hidden bg-slate-100 border-b border-slate-50"
+        >
+          <img
+            :src="plan.thumbnailUrl || '/images/default-thumbnail.jpg'"
+            :alt="plan.title"
+            class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+            @error="(e) => (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?q=80&w=1000&auto=format&fit=crop'"
+          />
+
+          <!-- 성격 구분 배지 -->
+          <div class="absolute top-3 left-3 flex flex-col gap-2">
+            <span 
+              class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border shadow-sm"
+              :class="getPlanType(plan).color"
+            >
+              {{ getPlanType(plan).label }}
+            </span>
+          </div>
+
+          <!-- 액션 버튼 -->
+          <div class="absolute top-3 right-3 flex gap-2 opacity-0 group-hover:opacity-100 transition-all duration-300">
+            <!-- 편집 버튼 -->
+            <button
+              @click="goToEditor(plan.id, $event)"
+              class="p-2 bg-white/90 backdrop-blur-md hover:bg-slate-900 hover:text-white text-slate-400 rounded-full transition-all shadow-sm"
+              title="편집"
+            >
+              <Edit class="w-4 h-4" />
+            </button>
+            
+            <!-- 삭제 버튼 -->
+            <button
+              @click="handleDeletePlan(plan.id, $event)"
+              class="p-2 bg-white/90 backdrop-blur-md hover:bg-red-500 hover:text-white text-slate-400 rounded-full transition-all shadow-sm"
+              title="삭제"
+            >
+              <Trash2 class="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        <!-- 컨텐츠 -->
+        <div class="p-6 flex flex-col flex-1">
+          <h3
+            class="text-xl font-black text-slate-900 mb-3 line-clamp-1 group-hover:text-blue-600 transition-colors tracking-tight"
+          >
+            {{ plan.title }}
+          </h3>
+
+          <p
+            class="text-base text-slate-600 line-clamp-2 mb-6 leading-relaxed font-medium"
+          >
+            {{ plan.description || "여행 설명이 없습니다." }}
+          </p>
+
+          <!-- 상세 정보 (하단 고정) -->
+          <div class="mt-auto">
+            <div
+              class="grid grid-cols-3 gap-2 py-4 border-t border-slate-100 mb-2"
+            >
+              <div
+                class="flex flex-col items-center justify-center text-center gap-1"
+              >
+                <MapPin class="w-4 h-4 text-slate-400" />
+                <span class="text-xs font-black text-slate-700"
+                  >{{ plan.placeCount || 0 }}곳</span
+                >
+              </div>
+              <div
+                class="flex flex-col items-center justify-center text-center gap-1 border-l border-r border-slate-100"
+              >
+                <Calendar class="w-4 h-4 text-slate-400" />
+                <span class="text-xs font-black text-slate-700">{{
+                  plan.duration
+                }}</span>
+              </div>
+              <div
+                class="flex flex-col items-center justify-center text-center gap-1"
+              >
+                <span class="text-sm font-black text-slate-400">₩</span>
+                <span class="text-xs font-black text-slate-700"
+                  >{{
+                    plan.totalCost
+                      ? (plan.totalCost / 10000).toLocaleString()
+                      : 0
+                  }}만</span
+                >
+              </div>
+            </div>
+
+            <div
+              class="pt-3 border-t border-slate-50 flex items-center justify-between text-[10px] font-bold text-slate-400"
+            >
+              <span
+                >{{
+                  plan.startDate
+                    ? new Date(plan.startDate).toLocaleDateString()
+                    : "날짜 미정"
+                }}
+                출발</span
+              >
+              <span class="text-slate-300">#{{ plan.id }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 페이지네이션 -->
+    <div class="mt-16">
+      <Pagination
+        :current-page="currentPage"
+        :total-pages="totalPages"
+        @page-change="handlePageChange"
+      />
+    </div>
+
+    <!-- Scroll to Top Button -->
+    <transition
+      enter-active-class="transition duration-300 ease-out"
+      enter-from-class="translate-y-10 opacity-0"
+      enter-to-class="translate-y-0 opacity-100"
+      leave-active-class="transition duration-200 ease-in"
+      leave-from-class="translate-y-0 opacity-100"
+      leave-to-class="translate-y-10 opacity-0"
+    >
+      <button
+        v-if="showScrollTop"
+        @click="scrollToTop"
+        class="fixed bottom-8 right-8 z-50 w-14 h-14 bg-white border border-slate-100 rounded-full shadow-2xl flex items-center justify-center text-slate-900 hover:bg-slate-900 hover:text-white hover:-translate-y-1 transition-all duration-300 group"
+        title="맨 위로"
+      >
+        <ArrowUp class="w-6 h-6 group-hover:animate-bounce" />
+      </button>
+    </transition>
+
+    <!-- Confirm Modal -->
+    <ConfirmModal
+      :isOpen="confirmState.isOpen"
+      :title="confirmState.title"
+      :message="confirmState.message"
+      :type="confirmState.type"
+      @close="confirmState.isOpen = false"
+      @confirm="handleConfirmAction"
+    />
   </div>
 </template>

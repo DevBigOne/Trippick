@@ -55,9 +55,9 @@ COMMENT = '구군정보테이블';
 -- -----------------------------------------------------
 -- Table `trip_pick`.`contenttypes` (Preserved from TourAPI)
 -- -----------------------------------------------------
-DROP TABLE IF EXISTS `trip_pick`.`contenttypes` ;
+DROP TABLE IF EXISTS `trip_pick`.`content_types` ;
 
-CREATE TABLE IF NOT EXISTS `trip_pick`.`contenttypes` (
+CREATE TABLE IF NOT EXISTS `trip_pick`.`content_types` (
   `content_type_id` INT NOT NULL COMMENT '콘텐츠타입번호',
   `content_type_name` VARCHAR(45) NULL DEFAULT NULL COMMENT '콘텐츠타입이름',
   PRIMARY KEY (`content_type_id`))
@@ -77,31 +77,32 @@ CREATE TABLE IF NOT EXISTS `trip_pick`.`attractions` (
   `content_id` INT NULL DEFAULT NULL COMMENT '콘텐츠번호',
   `title` VARCHAR(500) NULL DEFAULT NULL COMMENT '명소이름',
   `content_type_id` INT NULL DEFAULT NULL COMMENT '콘텐츠타입',
-  `area_code` INT NULL DEFAULT NULL COMMENT '시도코드',
-  `si_gun_gu_code` INT NULL DEFAULT NULL COMMENT '구군코드',
+  `sido_code` INT NULL DEFAULT NULL COMMENT '시도코드',
+  `gugun_code` INT NULL DEFAULT NULL COMMENT '구군코드',
   `first_image1` VARCHAR(100) NULL DEFAULT NULL COMMENT '이미지경로1',
   `first_image2` VARCHAR(100) NULL DEFAULT NULL COMMENT '이미지경로2',
   `map_level` INT NULL DEFAULT NULL COMMENT '줌레벨',
   `latitude` DECIMAL(20,17) NULL DEFAULT NULL COMMENT '위도',
   `longitude` DECIMAL(20,17) NULL DEFAULT NULL COMMENT '경도',
-  `tel` VARCHAR(20) NULL DEFAULT NULL COMMENT '전화번호',
+  `tel` VARCHAR(100) NULL DEFAULT NULL COMMENT '전화번호',
   `addr1` VARCHAR(100) NULL DEFAULT NULL COMMENT '주소1',
   `addr2` VARCHAR(100) NULL DEFAULT NULL COMMENT '주소2',
   `homepage` VARCHAR(1000) NULL DEFAULT NULL COMMENT '홈페이지',
   `overview` VARCHAR(10000) NULL DEFAULT NULL COMMENT '설명',
   PRIMARY KEY (`no`),
+  UNIQUE KEY `uk_content_id` (`content_id`),
   INDEX `attractions_typeid_to_types_typeid_fk_idx` (`content_type_id` ASC) VISIBLE,
-  INDEX `attractions_sido_to_sidos_code_fk_idx` (`area_code` ASC) VISIBLE,
-  INDEX `attractions_sigungu_to_guguns_gugun_fk_idx` (`si_gun_gu_code` ASC) VISIBLE,
+  INDEX `attractions_sido_to_sidos_code_fk_idx` (`sido_code` ASC) VISIBLE,
+  INDEX `attractions_sigungu_to_guguns_gugun_fk_idx` (`gugun_code` ASC) VISIBLE,
   CONSTRAINT `attractions_area_to_sidos_code_fk`
-    FOREIGN KEY (`area_code`)
+    FOREIGN KEY (`sido_code`)
     REFERENCES `trip_pick`.`sidos` (`sido_code`),
   CONSTRAINT `attractions_sigungu_to_guguns_fk`
-    FOREIGN KEY (`area_code`, `si_gun_gu_code`)
+    FOREIGN KEY (`sido_code`, `gugun_code`)
     REFERENCES `trip_pick`.`guguns` (`sido_code`, `gugun_code`),
   CONSTRAINT `attractions_typeid_to_types_typeid_fk`
     FOREIGN KEY (`content_type_id`)
-    REFERENCES `trip_pick`.`contenttypes` (`content_type_id`))
+    REFERENCES `trip_pick`.`content_types` (`content_type_id`))
 ENGINE = InnoDB
 AUTO_INCREMENT = 56644
 DEFAULT CHARACTER SET = utf8mb4
@@ -123,6 +124,7 @@ CREATE TABLE IF NOT EXISTS `trip_pick`.`users` (
     `email_verified` BOOLEAN DEFAULT FALSE COMMENT '이메일 인증 여부',
     `profile_image` VARCHAR(500) COMMENT '프로필 이미지 URL',
     `status` ENUM('ACTIVE', 'INACTIVE', 'SUSPENDED') DEFAULT 'ACTIVE' COMMENT '계정 상태',
+    `role` VARCHAR(20) NOT NULL DEFAULT 'ROLE_USER' COMMENT '권한 (ROLE_USER, ROLE_ADMIN)',
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     `last_login_at` TIMESTAMP NULL COMMENT '마지막 로그인 시간',
@@ -205,6 +207,7 @@ CREATE TABLE IF NOT EXISTS `trip_pick`.`travel_plans` (
     `original_plan_id` BIGINT NULL COMMENT 'Fork된 원본 플랜 ID (NULL이면 Original)',
     `title` VARCHAR(200) NOT NULL COMMENT '여행 계획 제목',
     `description` TEXT NULL COMMENT '여행 설명',
+    `thumbnail_url` VARCHAR(500) NULL COMMENT '썸네일 이미지 URL',
     `start_date` DATE NOT NULL COMMENT '여행 시작일',
     `end_date` DATE NOT NULL COMMENT '여행 종료일',
     `status` ENUM('PUBLIC', 'PRIVATE', 'SHARED') DEFAULT 'PUBLIC' COMMENT '공개 상태',
@@ -222,6 +225,25 @@ CREATE TABLE IF NOT EXISTS `trip_pick`.`travel_plans` (
     INDEX `idx_original_plan_id` (`original_plan_id`),
     INDEX `idx_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='여행 계획 (Fork 지원)';
+
+
+
+-- -----------------------------------------------------
+-- Table `trip_pick`.`plan_likes`
+-- -----------------------------------------------------
+DROP TABLE IF EXISTS `trip_pick`.`plan_likes` ;
+
+CREATE TABLE IF NOT EXISTS `trip_pick`.`plan_likes` (
+    `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
+    `plan_id` BIGINT NOT NULL,
+    `user_id` BIGINT NOT NULL,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (`plan_id`) REFERENCES `trip_pick`.`travel_plans`(`id`) ON DELETE CASCADE,
+    FOREIGN KEY (`user_id`) REFERENCES `trip_pick`.`users`(`id`) ON DELETE CASCADE,
+    UNIQUE KEY `uk_plan_user` (`plan_id`, `user_id`),
+    INDEX `idx_plan_id` (`plan_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='여행 계획 좋아요 (토글용)';
 
 
 -- -----------------------------------------------------
@@ -264,6 +286,25 @@ CREATE TABLE IF NOT EXISTS `trip_pick`.`plan_comments` (
 
 
 -- -----------------------------------------------------
+-- Table `trip_pick`.`plan_days` (New for Day Titles)
+-- -----------------------------------------------------
+DROP TABLE IF EXISTS `trip_pick`.`plan_days` ;
+
+CREATE TABLE IF NOT EXISTS `trip_pick`.`plan_days` (
+    `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
+    `plan_id` BIGINT NOT NULL COMMENT '여행 계획 ID',
+    `day_number` INT NOT NULL COMMENT '일차 (1, 2, 3...)',
+    `date` DATE NOT NULL COMMENT '해당 일자 날짜',
+    `title` VARCHAR(100) NULL COMMENT '사용자 지정 Day 제목',
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (`plan_id`) REFERENCES `trip_pick`.`travel_plans`(`id`) ON DELETE CASCADE,
+    UNIQUE KEY `uk_plan_day` (`plan_id`, `day_number`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='여행 계획 일자별 정보 (제목 등)';
+
+
+-- -----------------------------------------------------
 -- Table `trip_pick`.`plan_places`
 -- -----------------------------------------------------
 DROP TABLE IF EXISTS `trip_pick`.`plan_places` ;
@@ -276,6 +317,7 @@ CREATE TABLE IF NOT EXISTS `trip_pick`.`plan_places` (
     `order_index` INT NOT NULL COMMENT '해당 일차 내 순서 (0, 1, 2...)',
     `memo` VARCHAR(500) NULL COMMENT '장소 메모',
     `cost` INT DEFAULT 0 COMMENT '예상 비용 (원)',
+    `tags` JSON NULL COMMENT '장소별 태그 목록 (JSON 배열)',
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
     FOREIGN KEY (`plan_id`) REFERENCES `trip_pick`.`travel_plans`(`id`) ON DELETE CASCADE,
@@ -294,8 +336,8 @@ CREATE TABLE IF NOT EXISTS `trip_pick`.`hot_places` (
     `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
     `name` VARCHAR(100) NOT NULL COMMENT '장소명',
     `location` VARCHAR(200) NOT NULL COMMENT '위치',
-    `lat` DECIMAL(10, 7) NOT NULL COMMENT '위도',
-    `lng` DECIMAL(10, 7) NOT NULL COMMENT '경도',
+    `latitude` DECIMAL(10, 7) NOT NULL COMMENT '위도',
+    `longitude` DECIMAL(10, 7) NOT NULL COMMENT '경도',
     `count` INT DEFAULT 0 COMMENT '여행 계획 포함 횟수',
     `description` TEXT COMMENT '설명',
     `type` VARCHAR(50) COMMENT '장소 타입',
@@ -411,6 +453,62 @@ CREATE TABLE IF NOT EXISTS `trip_pick`.`notices` (
     INDEX `idx_is_pinned` (`is_pinned`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='공지사항';
 
+
+-- -----------------------------------------------------
+-- Table `trip_pick`.`comment_likes`
+-- -----------------------------------------------------
+DROP TABLE IF EXISTS `trip_pick`.`comment_likes` ;
+
+CREATE TABLE IF NOT EXISTS `trip_pick`.`comment_likes` (
+    `comment_id` BIGINT NOT NULL,
+    `user_id` BIGINT NOT NULL,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`comment_id`, `user_id`),
+    FOREIGN KEY (`comment_id`) REFERENCES `trip_pick`.`plan_comments`(`id`) ON DELETE CASCADE,
+    FOREIGN KEY (`user_id`) REFERENCES `trip_pick`.`users`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='댓글 좋아요';
+
+
+-- -----------------------------------------------------
+-- Table `trip_pick`.`notifications`
+-- -----------------------------------------------------
+DROP TABLE IF EXISTS `trip_pick`.`notifications` ;
+
+CREATE TABLE IF NOT EXISTS `trip_pick`.`notifications` (
+    `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
+    `receiver_id` BIGINT NOT NULL COMMENT '알림 받는 사람',
+    `sender_id` BIGINT COMMENT '알림을 발생시킨 사람 (Optional)',
+    `type` VARCHAR(50) NOT NULL COMMENT 'INVITE, COMMENT, REPLY, LIKE, KICK',
+    `message` VARCHAR(255) NOT NULL,
+    `related_url` VARCHAR(255) COMMENT '클릭 시 이동할 링크 (선택)',
+    `related_id` BIGINT COMMENT '관련된 엔티티 ID (plan_id 등)',
+    `is_read` BOOLEAN DEFAULT FALSE,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (`receiver_id`) REFERENCES `trip_pick`.`users`(`id`) ON DELETE CASCADE,
+    FOREIGN KEY (`sender_id`) REFERENCES `trip_pick`.`users`(`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='통합 알림';
+
+DROP TABLE IF EXISTS `trip_pick`.`reports` ;
+
+CREATE TABLE IF NOT EXISTS `trip_pick`.`reports` (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    reporter_id BIGINT NOT NULL,
+    reported_user_id BIGINT NOT NULL,
+    target_type VARCHAR(20) NOT NULL COMMENT 'PLAN, COMMENT',
+    target_id BIGINT NOT NULL,
+    reason_category VARCHAR(50) NOT NULL,
+    reason_details TEXT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_reports_reporter
+        FOREIGN KEY (reporter_id)
+        REFERENCES `trip_pick`.`users`(id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_reports_reported_user
+        FOREIGN KEY (reported_user_id)
+        REFERENCES `trip_pick`.`users`(id)
+        ON DELETE CASCADE
+) ENGINE = InnoDB;
 
 SET SQL_MODE=@OLD_SQL_MODE;
 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS;
