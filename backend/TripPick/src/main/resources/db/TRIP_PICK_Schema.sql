@@ -1,4 +1,10 @@
 -- -----------------------------------------------------
+-- Schema trip_pick
+-- -----------------------------------------------------
+CREATE DATABASE IF NOT EXISTS `trip_pick` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci ;
+USE `trip_pick` ;
+
+-- -----------------------------------------------------
 -- Table `users`
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `users` (
