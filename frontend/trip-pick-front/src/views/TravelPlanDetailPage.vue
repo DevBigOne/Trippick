@@ -13,8 +13,6 @@ import {
   Heart,
   Eye,
   MapPin,
-  Share2,
-  Bookmark,
   MessageCircle,
   Siren,
   Calendar,
@@ -87,7 +85,6 @@ interface CommunityTravelPlan {
 }
 
 const isLiked = ref(false);
-const isBookmarked = ref(false);
 const isReportModalOpen = ref(false);
 const likeCount = ref(0);
 const activeTab = ref("places");
