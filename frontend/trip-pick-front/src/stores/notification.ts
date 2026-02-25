@@ -19,7 +19,7 @@ export const useNotificationStore = defineStore("notification", () => {
   const toasts = ref<Toast[]>([]);
   let nextId = 0;
   const unreadCount = ref(0);
-  
+
   let stompClient: any = null;
   const isConnecting = ref(false);
 
@@ -60,68 +60,69 @@ export const useNotificationStore = defineStore("notification", () => {
     fetchUnreadCount();
 
     isConnecting.value = true;
-    const socket = new SockJS("http://localhost:8080/ws-stomp");
+    const wsUrl = (import.meta.env.VITE_VUE_API_URL || "http://localhost:8080/api").replace("/api", "");
+    const socket = new SockJS(`${wsUrl}/ws-stomp`);
     stompClient = Stomp.over(socket);
-    stompClient.debug = () => {}; 
+    stompClient.debug = () => { };
 
     const headers = {
       Authorization: `Bearer ${userStore.token}`
     };
 
-    stompClient.connect(headers, 
+    stompClient.connect(headers,
       () => {
         isConnecting.value = false;
         console.log("Global Notification Connected");
-        
+
         if (stompClient && stompClient.connected) {
           stompClient.subscribe(`/sub/user/${userStore.currentUser!.id}/notifications`, (message: any) => {
             const data = JSON.parse(message.body);
-            
+
             // 1. 미확인 알림 수 증가 (종 아이콘 변화 유도)
             incrementUnread();
-            
+
             // 2. 알림 유형별 타이틀 및 타입 설정
             let toastTitle = "새 알림";
             let toastType: "info" | "success" | "warning" | "danger" = "info";
 
             switch (data.type) {
-              case "COMMENT": 
-                toastTitle = "새로운 댓글"; 
+              case "COMMENT":
+                toastTitle = "새로운 댓글";
                 break;
-              case "REPLY": 
-                toastTitle = "새로운 답글"; 
+              case "REPLY":
+                toastTitle = "새로운 답글";
                 toastType = "success"; // 답글은 조금 더 긍정적인 색상으로
                 break;
-              case "LIKE": 
-                toastTitle = "좋아요"; 
+              case "LIKE":
+                toastTitle = "좋아요";
                 break;
-              case "COMMUNITY_FORK": 
-                toastTitle = "계획 복제"; 
-                toastType = "success"; 
+              case "COMMUNITY_FORK":
+                toastTitle = "계획 복제";
+                toastType = "success";
                 break;
-              case "INVITE": 
-                toastTitle = "초대장 도착"; 
-                toastType = "success"; 
+              case "INVITE":
+                toastTitle = "초대장 도착";
+                toastType = "success";
                 break;
-              case "INVITATION_ACCEPT": 
-                toastTitle = "초대 수락"; 
-                toastType = "success"; 
+              case "INVITATION_ACCEPT":
+                toastTitle = "초대 수락";
+                toastType = "success";
                 break;
-              case "INVITATION_REJECT": 
-                toastTitle = "초대 거절"; 
-                toastType = "warning"; 
+              case "INVITATION_REJECT":
+                toastTitle = "초대 거절";
+                toastType = "warning";
                 break;
-              case "KICK": 
-                toastTitle = "참여 제외"; 
-                toastType = "danger"; 
+              case "KICK":
+                toastTitle = "참여 제외";
+                toastType = "danger";
                 break;
             }
-            
+
             // 3. 실시간 토스트 띄우기
             addToast(toastTitle, data.message, toastType);
           });
         }
-      }, 
+      },
       (error: any) => {
         isConnecting.value = false;
         console.error("WebSocket Connection Error:", error);

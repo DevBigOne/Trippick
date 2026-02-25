@@ -69,7 +69,7 @@ public class SecurityConfig {
     @Bean
     CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(Arrays.asList("http://localhost:5173")); // 프론트엔드 주소 허용
+        configuration.setAllowedOriginPatterns(Arrays.asList("*")); // 프론트엔드 주소 허용
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH")); // 허용할 HTTP
                                                                                                             // 메서드
         configuration.setAllowedHeaders(Arrays.asList("*")); // 모든 헤더 허용

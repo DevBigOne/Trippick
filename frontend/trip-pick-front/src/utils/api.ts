@@ -1,7 +1,8 @@
 // API 기본 설정
 const API_BASE_URL =
-  (typeof import.meta !== "undefined" && import.meta.env?.VITE_VUE_API_URL) ||
-  "http://localhost:8080";
+  (typeof import.meta !== "undefined" && import.meta.env?.VITE_VUE_API_URL)
+    ? ""
+    : "http://localhost:8080";
 
 // API 엔드포인트
 export const API_ENDPOINTS = {
@@ -126,7 +127,7 @@ export async function loginUser(loginData: UserLoginDto): Promise<JwtAuthenticat
     try {
       const errorData = await response.json();
       if (errorData.message) errorMessage = errorData.message;
-    } catch (e) {}
+    } catch (e) { }
     throw new Error(errorMessage);
   }
   return response.json();

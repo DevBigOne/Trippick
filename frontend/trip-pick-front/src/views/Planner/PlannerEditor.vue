@@ -561,7 +561,7 @@ const deleteDay = (index: number) => {
         
         // 종료일 재계산
         if (plan.value.days.length > 0) {
-          plan.value.endDate = plan.value.days[plan.value.days.length - 1].date;
+          plan.value.endDate = plan.value.days[plan.value.days.length - 1]?.date || "";
         }
         
         notificationStore.show("성공", "일정이 삭제되었습니다.", "success");

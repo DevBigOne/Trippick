@@ -15,7 +15,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         // 클라이언트에서 WebSocket에 접속할 수 있는 엔드포인트 지정
         // .withSockJS()는 낮은 버전의 브라우저에서도 작동하게 함
         registry.addEndpoint("/ws-stomp")
-                .setAllowedOrigins("http://localhost:5173")
+                .setAllowedOriginPatterns("*")
                 .withSockJS();
     }
 

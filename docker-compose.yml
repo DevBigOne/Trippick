@@ -1,0 +1,71 @@
+version: '3.8'
+
+services:
+  # ── 1. MySQL 데이터베이스 ──
+  db:
+    image: mysql:8.0
+    container_name: trippick-db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    # ★ expose: Docker 내부 네트워크에서만 접근 가능 (외부 노출 안 함)
+    expose:
+      - "3306"
+    volumes:
+      # DB 데이터 영구 보존 (컨테이너 삭제해도 데이터 유지)
+      - db_data:/var/lib/mysql
+      # 최초 실행 시 스키마 자동 적용 (이미 데이터가 있으면 무시됨)
+      - ./database/schema/TRIP_PICK_Schema.sql:/docker-entrypoint-initdb.d/init.sql
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_ai_ci
+
+  # ── 2. Spring Boot 백엔드 ──
+  backend:
+    build:
+      context: ./backend/TripPick
+      dockerfile: Dockerfile
+    container_name: trippick-backend
+    restart: always
+    environment:
+      # application.properties의 ${환경변수} 에 주입되는 값들
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      TOUR_API_KEY: ${TOUR_API_KEY}
+      MAIL_USERNAME: ${MAIL_USERNAME}
+      MAIL_PASSWORD: ${MAIL_PASSWORD}
+      AI_API_KEY: ${AI_API_KEY}
+      FILE_UPLOAD_DIR: /app/uploads/
+    expose:
+      - "8080"
+    volumes:
+      # 업로드 파일 영구 보존
+      - upload_data:/app/uploads
+    depends_on:
+      - db
+
+  # ── 3. Vue + Nginx 프론트엔드 ──
+  frontend:
+    build:
+      context: ./frontend/trip-pick-front
+      dockerfile: Dockerfile
+      # ★ Vite 환경변수는 빌드 시점에 주입해야 하므로 args 사용
+      args:
+        VITE_VUE_API_URL: /api
+        VITE_KAKAO_MAP_API_KEY: ${VITE_KAKAO_MAP_API_KEY}
+    container_name: trippick-frontend
+    restart: always
+    ports:
+      # 외부에서 접속하는 유일한 포트
+      - "80:80"
+    depends_on:
+      - backend
+
+volumes:
+  db_data:       # MySQL 데이터 영구 저장용
+  upload_data:   # 업로드 파일 영구 저장용
