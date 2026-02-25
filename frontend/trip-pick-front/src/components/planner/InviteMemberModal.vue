@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch, computed } from "vue";
-import { Search, UserPlus, Loader2, X, Trash2, Check, Users } from "lucide-vue-next";
+import { Search, Loader2, Trash2, Users } from "lucide-vue-next";
 import { searchUserByNickname, inviteMember, removeMember } from "../../api/planner";
 import Modal from "../Modal.vue";
 import ConfirmModal from "../ConfirmModal.vue";
@@ -57,7 +57,7 @@ const isMe = (user: any) => {
 
 const myRole = computed(() => {
   if (!userStore.currentUser || !props.members) return null;
-  const me = props.members.find(m => m.user_id === userStore.currentUser.id);
+  const me = props.members.find(m => m.user_id === userStore.currentUser?.id);
   return me ? me.role : null;
 });
 
@@ -246,7 +246,7 @@ watch(() => props.isOpen, (newVal) => {
                       </div>
                   </div>
                   <button 
-                    v-if="myRole === 'OWNER' && member.user_id !== userStore.currentUser.id"
+                    v-if="myRole === 'OWNER' && member.user_id !== userStore.currentUser?.id"
                     @click="handleRemoveMember(member)"
                     class="w-9 h-9 flex items-center justify-center text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all"
                     title="멤버 제외">

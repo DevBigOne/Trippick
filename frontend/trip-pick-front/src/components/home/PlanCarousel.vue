@@ -4,7 +4,6 @@ import { useRouter } from "vue-router";
 import {
   Eye,
   Heart,
-  Map,
   ArrowRight,
   GitFork,
   ChevronLeft,
@@ -20,7 +19,7 @@ const emit = defineEmits<{
   (e: "plan-click", plan: any): void;
 }>();
 
-const props = defineProps<{
+defineProps<{
   selectedPlanId?: number | null;
 }>();
 

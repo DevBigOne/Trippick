@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { ref, watch, onMounted } from "vue";
+import { ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useUserStore } from "@/stores/user";
 import { useNotificationStore } from "@/stores/notification";
 import Modal from "./Modal.vue";
 import ConfirmModal from "./ConfirmModal.vue";
-import { User, Camera, Lock, ChevronDown, ChevronUp, Trash2, Check } from "lucide-vue-next";
+import { User, Camera, Lock, ChevronDown, ChevronUp, Trash2 } from "lucide-vue-next";
 import { updateMyProfile, uploadFile, deleteMyAccount, changeMyPassword, checkNicknameAvailability } from "@/utils/api";
 
 const props = defineProps({

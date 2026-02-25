@@ -4,7 +4,7 @@ import {
   Users as UsersIcon, Database as DatabaseIcon, Search as SearchIcon, 
   RefreshCcw as RefreshIcon, ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon,
   ChevronsLeft as ChevronsLeftIcon, ChevronsRight as ChevronsRightIcon,
-  Shield as ShieldIcon, ShieldCheck as ShieldCheckIcon, ChevronDown as ChevronDownIcon,
+  ShieldCheck as ShieldCheckIcon, ChevronDown as ChevronDownIcon,
   Bell as BellIcon, Plus as PlusIcon, Pin as PinIcon, Edit as EditIcon, Trash as TrashIcon,
   Check as CheckIcon, UserCog, AlertTriangle, MessageSquare, UserMinus, Cpu
 } from 'lucide-vue-next';

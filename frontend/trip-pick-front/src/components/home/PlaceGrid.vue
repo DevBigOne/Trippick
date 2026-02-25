@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useHotPlacesRanking } from "../../composables/useHotPlaces";
-import { MapPin, ArrowRight, Star } from "lucide-vue-next";
+import { MapPin, ArrowRight } from "lucide-vue-next";
 
 // 상위 10개 장소 조회 (리스트용으로 넉넉히)
 const { ranking, isLoading } = useHotPlacesRanking(10);
@@ -10,7 +10,7 @@ const emit = defineEmits<{
   (e: 'place-click', place: any): void;
 }>();
 
-const props = defineProps<{
+defineProps<{
   selectedPlaceId?: number | null;
   layout?: 'grid' | 'list'; // 추가: 그리드형 또는 리스트형 선택
 }>();
@@ -23,23 +23,7 @@ const handleImageError = (e: Event) => {
   const target = e.target as HTMLImageElement;
   target.src = 'https://images.unsplash.com/photo-1549141044-8da78d067b45?q=80&w=1000&auto=format&fit=crop';
 };
-
-const getEmoji = (contentTypeId: number) => {
-  const emojis: Record<number, string> = {
-    12: '🏰', // 관광지
-    14: '🎨', // 문화시설
-    15: '🎉', // 축제
-    25: '🗺️', // 여행코스
-    28: '🛹', // 레포츠
-    32: '🏨', // 숙박
-    38: '🛍️', // 쇼핑
-    39: '🍽️', // 음식점
-  };
-  return emojis[contentTypeId] || '📍';
-};
-</script>
-
-<template>
+</script><template>
   <!-- 1. 리스트 레이아웃 (지도 사이드바용) -->
   <div v-if="layout === 'list'" class="w-full">
     <div v-if="isLoading" class="space-y-4">

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import Modal from "./Modal.vue";
-import { AlertCircle, CheckCircle } from "lucide-vue-next";
+import { CheckCircle } from "lucide-vue-next";
 
 defineProps<{
   isOpen: boolean;

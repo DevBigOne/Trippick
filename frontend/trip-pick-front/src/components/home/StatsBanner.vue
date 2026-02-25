@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useHotPlacesStats } from "../../composables/useHotPlaces";
-import { TrendingUp, MapPin, FileText, Users } from "lucide-vue-next";
 
 // 실제 데이터를 가져오기 위해 기존 컴포저블 사용
 const { stats, isLoading, error } = useHotPlacesStats();

@@ -1,15 +1,10 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from "vue";
+import { ref, onMounted, watch } from "vue";
 import {
-  Bell, Pin, Calendar, ChevronRight, Search, TrendingUp,
-  AlertCircle, Sparkles, Megaphone, ChevronLeft, ChevronDown, Info, User, Eye
+  Bell, Pin, Calendar, ChevronRight, Search,
+  ChevronLeft, Eye, User
 } from "lucide-vue-next";
 import axios from "axios";
-import { useUserStore } from "@/stores/user";
-import { storeToRefs } from "pinia";
-
-const userStore = useUserStore();
-const { isAdmin } = storeToRefs(userStore);
 
 // State
 const notices = ref<any[]>([]);

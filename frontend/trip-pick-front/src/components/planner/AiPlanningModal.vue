@@ -220,14 +220,14 @@
               >
                 <div 
                   class="w-full px-6 py-4 rounded-2xl border shadow-inner text-center flex flex-col items-center justify-center gap-1"
-                  :class="tips[currentTipIndex].bgClass"
+                  :class="tips?.[currentTipIndex]?.bgClass"
                 >
-                  <div class="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest" :class="tips[currentTipIndex].colorClass">
-                    <component :is="tips[currentTipIndex].icon" class="w-3 h-3" />
-                    <span>{{ tips[currentTipIndex].type }}</span>
+                  <div class="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest" :class="tips?.[currentTipIndex]?.colorClass">
+                    <component :is="tips?.[currentTipIndex]?.icon" class="w-3 h-3" />
+                    <span>{{ tips?.[currentTipIndex]?.type }}</span>
                   </div>
                   <p class="text-[11px] font-bold text-slate-500 break-keep leading-snug">
-                    {{ tips[currentTipIndex].text }}
+                    {{ tips?.[currentTipIndex]?.text }}
                   </p>
                 </div>
               </div>
@@ -235,17 +235,16 @@
           </div>
         </div>
 
-        <!-- STEP 3: 결과 미리보기 -->
         <div v-if="step === 3 && result" class="space-y-8 py-4 animate-in fade-in duration-700">
           <div class="bg-slate-900 rounded-[2.5rem] p-10 text-white shadow-2xl shadow-slate-200">
             <span class="inline-block px-3 py-1 rounded-full bg-sky-500 text-white text-[10px] font-black uppercase tracking-widest mb-4">Completed</span>
-            <h2 class="text-3xl font-black mb-4 tracking-tighter">{{ result.title }}</h2>
-            <p class="text-slate-400 font-medium leading-relaxed">{{ result.description }}</p>
+            <h2 class="text-3xl font-black mb-4 tracking-tighter">{{ result?.title }}</h2>
+            <p class="text-slate-400 font-medium leading-relaxed">{{ result?.description }}</p>
           </div>
 
           <!-- 타임라인 -->
           <div class="space-y-10 relative">
-            <div v-for="day in result.days" :key="day.dayNumber" class="space-y-6">
+            <div v-for="day in result?.days" :key="day.dayNumber" class="space-y-6">
               <div class="flex items-center gap-4">
                 <div class="px-4 py-1.5 bg-slate-900 text-white rounded-full text-xs font-black tracking-widest uppercase shadow-lg">Day {{ day.dayNumber }}</div>
                 <h4 class="text-lg font-black text-slate-900 tracking-tight">{{ day.title }}</h4>
@@ -316,25 +315,20 @@ import {
 import { listSidos, listGuguns } from "@/api/attraction";
 import Modal from "@/components/Modal.vue";
 import {
-  Sparkles,
-  Bot,
+  MapPin, 
+  ChevronRight,
+  AlertCircle,
+  Lightbulb,
   Users,
   Heart,
   Tent,
   UserPlus,
   Baby,
   User,
-  X,
-  MapPin, 
-  ChevronRight,
-  AlertCircle,
-  Lightbulb,
 } from "lucide-vue-next";
-import { useNotificationStore } from "@/stores/notification";
 import ConfirmModal from "@/components/ConfirmModal.vue";
 
 const emit = defineEmits(["close", "apply"]);
-const notificationStore = useNotificationStore();
 
 const step = ref(1);
 const form = reactive({

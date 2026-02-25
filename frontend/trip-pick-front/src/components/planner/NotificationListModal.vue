@@ -4,7 +4,6 @@ import {
   Bell, 
   Check, 
   X, 
-  User, 
   Loader2, 
   MessageSquare, 
   Heart, 

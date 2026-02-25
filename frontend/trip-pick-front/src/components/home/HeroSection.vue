@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
-import { Search, MapPin, Calendar, ArrowRight, ChevronDown } from "lucide-vue-next";
+import { Search, Calendar, ArrowRight, ChevronDown } from "lucide-vue-next";
 import { useUserStore } from "@/stores/user";
 
 const router = useRouter();
 const userStore = useUserStore();
-const keyword = ref("");
 const backgroundImage = ref("");
 
 const emit = defineEmits(["navigate"]);
@@ -77,7 +76,7 @@ const setSeasonalBackground = () => {
   // 해당 컬렉션에서 랜덤 선택
   const collection = backgrounds[season][timeOfDay];
   const randomIndex = Math.floor(Math.random() * collection.length);
-  backgroundImage.value = collection[randomIndex];
+  backgroundImage.value = collection[randomIndex] || "";
 };
 
 onMounted(() => {

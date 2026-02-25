@@ -15,7 +15,6 @@ import {
   MapPin,
   MessageCircle,
   Siren,
-  Calendar,
   Coins,
 } from "lucide-vue-next";
 import CommonMap from "../components/map/CommonMap.vue";

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
-import { Bell, Check, X, Calendar, User, Loader2, RefreshCcw } from "lucide-vue-next";
+import { Bell, Check, User, Loader2, RefreshCcw, X, Calendar } from "lucide-vue-next";
 import { getMyInvitations, respondInvitation } from "../../api/planner";
 import Modal from "../Modal.vue";
 import ConfirmModal from "../ConfirmModal.vue";
@@ -30,18 +30,8 @@ const confirmState = ref({
   onConfirm: () => {},
 });
 
-const openConfirm = (title: string, message: string, planId: string | number) => {
-  confirmState.value = { 
-    isOpen: true, 
-    title, 
-    message, 
-    planId,
-    onConfirm: () => {
-      router.push(`/planner/${planId}`);
-      emit('close');
-    }
-  };
-};
+// 
+
 
 const handleConfirmAction = () => {
   confirmState.value.onConfirm();

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { AlertTriangle, Send, X } from "lucide-vue-next";
+import { AlertTriangle } from "lucide-vue-next";
 import Modal from "./Modal.vue";
 import { useNotificationStore } from "@/stores/notification";
 import axios from "axios";

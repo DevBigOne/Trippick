@@ -8,7 +8,7 @@ import { useHotPlacesRanking } from "../composables/useHotPlaces";
 import { getTravelPlanDetail } from "../api/planner";
 import { computed, ref, nextTick, onMounted, onUnmounted } from "vue";
 import { useRouter } from "vue-router";
-import { MapPin, ArrowUp } from "lucide-vue-next";
+import { ArrowUp } from "lucide-vue-next";
 import { useUserStore } from "@/stores/user";
 
 const userStore = useUserStore();
