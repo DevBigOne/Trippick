@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch, computed, onUnmounted } from "vue";
-import { Mail, Lock, User, Eye, EyeOff, Check, ChevronRight, ShieldCheck, FileText, X as CloseIcon } from "lucide-vue-next";
+import { Lock, User, Eye, EyeOff, Check, ShieldCheck, FileText } from "lucide-vue-next";
 import Modal from "./Modal.vue";
 import { useUserStore } from "../stores/user";
 import { useNotificationStore } from "../stores/notification";
@@ -15,10 +15,7 @@ import {
   verifyEmail,
   checkUsernameAvailability,
   checkNicknameAvailability,
-  type UserSignUpDto,
   type UserLoginDto,
-  type ResetPasswordRequestDto,
-  type EmailVerificationRequestDto,
 } from "../utils/api";
 
 const props = defineProps({
