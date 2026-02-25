@@ -1,5 +1,5 @@
 # ── 1단계: 빌드 스테이지 ──
-FROM node:18-alpine AS builder
+FROM node:22-alpine AS builder
 WORKDIR /app
 
 # npm 대신 pnpm을 먼저 설치합니다
