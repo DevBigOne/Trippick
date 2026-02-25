@@ -1,0 +1,18 @@
+# Build Output
+target/
+build/
+bin/
+!build/libs/*.jar
+
+# IDE and OS files
+.idea/
+.vscode/
+.settings/
+.classpath
+.project
+*.iml
+.DS_Store
+
+# Logs
+logs/
+*.log
