@@ -1,15 +1,10 @@
 <script setup lang="ts">
 import {
-  BookOpen,
-  Map,
   Users,
   Bell,
   ChevronRight,
   Sparkles,
-  Heart,
-  MessageCircle,
   GitFork,
-  Calendar,
   MapPin,
   Search,
   ArrowRight,
