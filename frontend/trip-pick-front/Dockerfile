@@ -28,6 +28,9 @@ RUN pnpm run build
 FROM nginx:alpine
 WORKDIR /usr/share/nginx/html
 
+# Certbot 인증용 디렉토리 미리 생성
+RUN mkdir -p /var/www/certbot
+
 # 기본 Nginx 파일 제거 후 빌드 결과물 복사
 RUN rm -rf ./*
 COPY --from=builder /app/dist ./

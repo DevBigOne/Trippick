@@ -60,11 +60,29 @@ services:
     container_name: trippick-frontend
     restart: always
     ports:
-      # 외부에서 접속하는 유일한 포트
-      - "80:80"
+      - "80:80"      # HTTP (Certbot 인증용 + HTTPS 리다이렉트)
+      - "443:443"    # HTTPS (SSL 적용 후 실제 서비스 포트)
+    volumes:
+      # SSL 인증서 저장 경로 (Certbot과 공유)
+      - certbot_certs:/etc/letsencrypt
+      # Certbot 인증 확인용 경로 (HTTP-01 챌린지)
+      - certbot_webroot:/var/www/certbot
     depends_on:
       - backend
+
+  # ── 4. Certbot (SSL 인증서 자동 발급/갱신) ──
+  certbot:
+    image: certbot/certbot:latest
+    container_name: trippick-certbot
+    volumes:
+      # Nginx와 동일한 인증서 경로를 공유
+      - certbot_certs:/etc/letsencrypt
+      - certbot_webroot:/var/www/certbot
+    # 컨테이너 기동 시 자동 갱신 시도 (만료 30일 전부터 갱신)
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot; sleep 12h & wait $${!}; done;'"
 
 volumes:
   db_data:       # MySQL 데이터 영구 저장용
   upload_data:   # 업로드 파일 영구 저장용
+  certbot_certs:   # SSL 인증서 영구 저장
+  certbot_webroot: # Certbot HTTP 인증용
