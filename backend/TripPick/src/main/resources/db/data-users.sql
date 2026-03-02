@@ -1,5 +1,5 @@
 -- 사용자 300명 생성 (ID 1 ~ 300)
--- 비밀번호는 모두 '1234' (BCrypt 암호화된 값: $2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy)
+-- 비밀번호는 모두 '123qwe!@#' (BCrypt 암호화된 값: $2a$10$7xJx2fqRrCglzt0zG51vxeUb6mwGXmMyBxryQ4QW8oaOm3mW3rbZ6)
 
 -- 기존 데이터 삭제 (ON DELETE CASCADE로 인해 연관된 travel_plans 등도 함께 삭제됨)
 DELETE FROM users;
