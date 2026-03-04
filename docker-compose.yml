@@ -83,7 +83,7 @@ services:
 
   # ── 5. Jenkins (CI/CD 자동 배포) ──
   jenkins:
-    image: jenkins/jenkins:lts-jdk17
+    image: jenkins/jenkins:lts-jdk21
     container_name: trippick-jenkins
     restart: always
     user: root
