@@ -103,6 +103,7 @@ services:
       - /srv/trippick/app:/srv/trippick/app
     environment:
       - JAVA_OPTS=-Xmx512m  # Jenkins JVM 메모리 제한 (t3.micro 대응)
+      - JENKINS_OPTS=--prefix=/jenkins   # Context Path 설정
 
 volumes:
   db_data:       # MySQL 데이터 영구 저장용
