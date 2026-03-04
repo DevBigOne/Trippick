@@ -81,8 +81,32 @@ services:
     # 컨테이너 기동 시 자동 갱신 시도 (만료 30일 전부터 갱신)
     entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot; sleep 12h & wait $${!}; done;'"
 
+  # ── 5. Jenkins (CI/CD 자동 배포) ──
+  jenkins:
+    image: jenkins/jenkins:lts-jdk17
+    container_name: trippick-jenkins
+    restart: always
+    user: root
+    ports:
+      - "8081:8080"    # Jenkins 웹 UI (호스트 8081 → 컨테이너 8080)
+      - "50000:50000"  # Jenkins 에이전트 통신용
+    volumes:
+      # Jenkins 설정/데이터 영구 보존
+      - jenkins_data:/var/jenkins_home
+      # Docker-in-Docker: 호스트의 Docker 소켓을 공유하여 Jenkins에서 Docker 명령 실행 가능
+      - /var/run/docker.sock:/var/run/docker.sock
+      # 호스트의 Docker CLI를 Jenkins 컨테이너에서 사용
+      - /usr/bin/docker:/usr/bin/docker
+      # docker compose 명령어 사용을 위해 호스트 바이너리 공유
+      - /usr/libexec/docker/cli-plugins:/usr/libexec/docker/cli-plugins
+      # 프로젝트 소스코드 경로 공유 (Jenkins가 직접 빌드 가능)
+      - /srv/trippick/app:/srv/trippick/app
+    environment:
+      - JAVA_OPTS=-Xmx512m  # Jenkins JVM 메모리 제한 (t3.micro 대응)
+
 volumes:
   db_data:       # MySQL 데이터 영구 저장용
   upload_data:   # 업로드 파일 영구 저장용
   certbot_certs:   # SSL 인증서 영구 저장
   certbot_webroot: # Certbot HTTP 인증용
+  jenkins_data:    # Jenkins 설정/데이터 영구 저장용
