@@ -6,40 +6,36 @@ def sendMMNotify(boolean success, Map info) {
         def statusMsg = success ? "성공 ✅" : "실패 ❌"
         def color = success ? "#36a64f" : "#dc3545"
 
-        // 1) 상단 메인 텍스트 (알림 및 링크)
+        // 상단 메인 텍스트 (알림 및 링크)
         def mainText = "### ${emoji} ${action} ${statusMsg}\n"
         def links = []
         if (info.mention) links << "${info.mention}"
-        if (info.buildUrl) links << "[Jenkins 빌드 결과 확인](${info.buildUrl})"
+        if (info.buildUrl) links << "[빌드 결과 확인](${info.buildUrl})"
         mainText += links.join(" ｜ ")
 
-        // 2) 세부 정보 (첨부 그리드)
-        // Mattermost attachments의 'short: true' 필드는 2개씩 묶여서 한 줄(좌우)로 출력됩니다.
+        // 세부 정보 (첨부 그리드)
         def fields = []
 
-        // 첫 번째 줄: (좌) 브랜치 / (우) 빌드 번호
+        // 1줄: 브랜치 (전체 가로)
         if (info.branch) {
-            fields << [short: true, title: "브랜치", value: "`${info.branch}`"]
+            fields << [short: false, title: "브랜치", value: "`${info.branch}`"]
         }
-        fields << [short: true, title: "빌드 번호", value: "`${env.BUILD_NUMBER}`"]
-        
-        // 두 번째 줄: 최근 커밋 (가로 전체 차지)
+
+        // 2줄: 최근 커밋 (전체 가로)
         if (info.commit) {
             fields << [short: false, title: "최근 커밋", value: info.commit]
         }
-        
-        // 세 번째 줄: (좌) 소요 시간 / (우) 실패 시 Stage (성공 시엔 소요시간만 가로 전체)
+
+        // 3줄: 빌드 번호 (좌) / 소요 시간 (우)
+        fields << [short: true, title: "빌드 번호", value: "`${env.BUILD_NUMBER}`"]
         if (info.duration) {
-            // 실패 시 우측에 Stage를 넣어야 하므로 short: true로 설정하여 절반만 차지하도록 함
-            // 성공 시에는 뒤에 따라오는 short 필드가 없으면 자동으로 다음 줄로 넘어가며 사실상 혼자 차지하게 됨 (클라이언트에 따라 다름)
-            // 확실하게 하려면 성공/실패 여부에 따라 short 값을 다르게 줄 수도 있지만, 일관성을 위해 short: true 사용
-            def durationShort = !success ? true : false
-            fields << [short: durationShort, title: "소요 시간", value: info.duration]
+            fields << [short: true, title: "소요 시간", value: info.duration]
         }
-        
+
+        // 4줄 (실패 시): 실패 Stage (전체 가로)
         if (!success) {
             def failedStage = env.STAGE_NAME ?: "unknown"
-            fields << [short: true, title: "실패 Stage", value: "`${failedStage}`"]
+            fields << [short: false, title: "실패 Stage", value: "`${failedStage}`"]
         }
 
         def attachment = [
