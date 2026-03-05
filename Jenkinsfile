@@ -18,14 +18,16 @@ def sendMMNotify(boolean success, Map info) {
         if (info.branch) {
             fields << [short: true, title: "브랜치", value: "`${info.branch}`"]
         }
-        fields << [short: true, title: "빌드 번호", value: "`${env.BUILD_NUMBER}`"]
+        
+        // 빌드 번호 + 소요 시간 한 줄 결합
+        def buildInfo = "`${env.BUILD_NUMBER}`"
+        if (info.duration) buildInfo += " (${info.duration})"
+        fields << [short: true, title: "빌드", value: buildInfo]
         
         if (info.commit) {
             fields << [short: false, title: "최근 커밋", value: info.commit]
         }
-        if (info.duration) {
-            fields << [short: true, title: "소요 시간", value: info.duration]
-        }
+        
         if (!success) {
             def failedStage = env.STAGE_NAME ?: "unknown"
             fields << [short: true, title: "실패 Stage", value: "`${failedStage}`"]
