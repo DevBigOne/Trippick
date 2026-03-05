@@ -86,22 +86,22 @@ pipeline {
     }
 
     stages {
-        // 초기화: 로그 파일 생성 및 커밋 정보 수집
+        // 초기화: 로그 파일 생성
         stage('Init') {
             steps {
                 script { env.FAILED_STAGE = 'Init' }
                 sh "rm -f ${WORKSPACE}/${LOG_FILE} && touch ${WORKSPACE}/${LOG_FILE}"
-                script {
-                    env.COMMIT_MSG = sh(script: "cd ${DEPLOY_DIR} && git log -1 --pretty=%s", returnStdout: true).trim()
-                }
             }
         }
 
-        // 최신 코드 가져오기
+        // 최신 코드 가져오기 및 커밋 정보 수집
         stage('Pull') {
             steps {
                 script { env.FAILED_STAGE = 'Pull' }
                 sh "cd ${DEPLOY_DIR} && git pull origin infra/docker-setup 2>&1 | tee -a ${WORKSPACE}/${LOG_FILE}"
+                script {
+                    env.COMMIT_MSG = sh(script: "cd ${DEPLOY_DIR} && git log -1 --pretty=%s", returnStdout: true).trim()
+                }
             }
         }
 
