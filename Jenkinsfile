@@ -6,8 +6,11 @@ def sendMMNotify(boolean success, Map info) {
                                 : "## :angry_jenkins: ${action} 실패 ❌"
 
         def lines = []
-        if (info.mention) lines << "**알림**: ${info.mention}"
-        if (info.branch)  lines << "**브랜치**: ${info.branch}"
+        if (info.mention)  lines << "**알림**: ${info.mention}"
+        if (info.branch)   lines << "**브랜치**: ${info.branch}"
+        if (info.commit)   lines << "**커밋**: ${info.commit}"
+        if (info.duration) lines << "**소요시간**: ${info.duration}"
+        if (info.siteUrl)  lines << "**사이트**: [${info.siteUrl}](${info.siteUrl})"
         if (info.buildUrl) lines << "**Jenkins**: [빌드 보기](${info.buildUrl})"
 
         if (!success && info.details) {
@@ -41,15 +44,20 @@ pipeline {
     environment {
         // 프로젝트 배포 경로
         DEPLOY_DIR = '/srv/trippick/app'
+        // 서비스 도메인
+        SITE_URL = 'https://trippick.duckdns.org'
         // 빌드 로그 파일 (실패 시 Mattermost에 에러 로그 첨부용)
         LOG_FILE = 'jenkins-console.log'
     }
 
     stages {
-        // 로그 파일 초기화
+        // 초기화: 로그 파일 생성 및 커밋 정보 수집
         stage('Init') {
             steps {
                 sh "rm -f ${WORKSPACE}/${LOG_FILE} && touch ${WORKSPACE}/${LOG_FILE}"
+                script {
+                    env.COMMIT_MSG = sh(script: "cd ${DEPLOY_DIR} && git log -1 --pretty=%s", returnStdout: true).trim()
+                }
             }
         }
 
@@ -89,9 +97,13 @@ pipeline {
             script {
                 def rawBranch = env.GIT_BRANCH ?: "unknown"
                 def branch = rawBranch.replaceFirst(/^origin\//, "")
+                def duration = currentBuild.durationString.replace(' and counting', '')
                 sendMMNotify(true, [
                     mention : "@here",
                     branch  : branch,
+                    commit  : env.COMMIT_MSG,
+                    duration: duration,
+                    siteUrl : env.SITE_URL,
                     action  : "Deploy",
                     buildUrl: env.BUILD_URL
                 ])
@@ -101,6 +113,7 @@ pipeline {
             script {
                 def rawBranch = env.GIT_BRANCH ?: "unknown"
                 def branch = rawBranch.replaceFirst(/^origin\//, "")
+                def duration = currentBuild.durationString.replace(' and counting', '')
                 // 로그 파일에서 마지막 200줄 수집 (tee로 기록한 파일)
                 def details = ''
                 try {
@@ -114,6 +127,8 @@ pipeline {
                 sendMMNotify(false, [
                     mention : "@here",
                     branch  : branch,
+                    commit  : env.COMMIT_MSG,
+                    duration: duration,
                     action  : "Deploy",
                     details : details,
                     buildUrl: env.BUILD_URL
