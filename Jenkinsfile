@@ -16,26 +16,26 @@ def sendMMNotify(boolean success, Map info) {
         // 세부 정보 (첨부 그리드)
         def fields = []
 
-        // 1줄: 브랜치 (전체 가로)
+        // 1줄: Branch (전체 가로)
         if (info.branch) {
-            fields << [short: false, title: "브랜치", value: "`${info.branch}`"]
+            fields << [short: false, title: "Branch", value: "`${info.branch}`"]
         }
 
-        // 2줄: 최근 커밋 (전체 가로)
+        // 2줄: Commit (전체 가로)
         if (info.commit) {
-            fields << [short: false, title: "최근 커밋", value: info.commit]
+            fields << [short: false, title: "Commit", value: info.commit]
         }
 
-        // 3줄: 빌드 번호 (좌) / 소요 시간 (우)
-        fields << [short: true, title: "빌드 번호", value: "`${env.BUILD_NUMBER}`"]
-        if (info.duration) {
-            fields << [short: true, title: "소요 시간", value: info.duration]
-        }
+        // 3줄: Build (번호 + 소요시간 결합)
+        // 성공 시 전체 가로, 실패 시 Failed Stage와 나란히 배치
+        def buildValue = "`${env.BUILD_NUMBER}`"
+        if (info.duration) buildValue += " \u00b7 ${info.duration}"
+        fields << [short: !success, title: "Build", value: buildValue]
 
-        // 4줄 (실패 시): 실패 Stage (전체 가로)
+        // 실패 시: Failed Stage (우측 배치)
         if (!success) {
             def failedStage = env.STAGE_NAME ?: "unknown"
-            fields << [short: false, title: "실패 Stage", value: "`${failedStage}`"]
+            fields << [short: true, title: "Failed Stage", value: "`${failedStage}`"]
         }
 
         def attachment = [
