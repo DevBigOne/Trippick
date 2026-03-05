@@ -3,46 +3,49 @@ def sendMMNotify(boolean success, Map info) {
     try {
         def action = info.action ?: "Build"
         def emoji = success ? ":jenkins7:" : ":angry_jenkins:"
+        def statusMsg = success ? "성공 ✅" : "실패 ❌"
         def color = success ? "#36a64f" : "#dc3545"
-        def title = "${emoji} ${action} ${success ? '성공 ✅' : '실패 ❌'}"
 
-        // 2열 그리드 필드
+        // 1) 상단 메인 텍스트 (알림 및 링크)
+        def mainText = "### ${emoji} ${action} ${statusMsg}\n"
+        def links = []
+        if (info.mention) links << "${info.mention}"
+        if (info.buildUrl) links << "[🔍 Jenkins 빌드 결과 확인](${info.buildUrl})"
+        mainText += links.join(" ｜ ")
+
+        // 2) 세부 정보 (첨부 그리드)
         def fields = []
         if (info.branch) {
-            fields << [short: true, title: "브랜치", value: "`${info.branch}`"]
+            fields << [short: true, title: "🌿 브랜치", value: "`${info.branch}`"]
         }
+        fields << [short: true, title: "🚀 빌드 번호", value: "`${env.BUILD_NUMBER}`"]
+        
         if (info.commit) {
-            fields << [short: true, title: "커밋", value: info.commit]
+            fields << [short: false, title: "📝 최근 커밋", value: info.commit]
         }
-        fields << [short: true, title: "빌드", value: "#${env.BUILD_NUMBER}"]
         if (info.duration) {
-            fields << [short: true, title: "소요시간", value: info.duration]
+            fields << [short: true, title: "⏱ 소요 시간", value: info.duration]
         }
-        // 실패 시 실패 Stage 표시
         if (!success) {
             def failedStage = env.STAGE_NAME ?: "unknown"
-            fields << [short: true, title: "실패 Stage", value: failedStage]
+            fields << [short: true, title: "⚠️ 실패 Stage", value: "`${failedStage}`"]
         }
 
-        // 첨부 본문 (멘션 + 빌드 링크)
-        def body = ""
-        if (info.mention) body += "${info.mention}"
-        if (info.buildUrl) body += " · [빌드 보기](${info.buildUrl})"
+        def attachment = [
+            color : color,
+            fields: fields
+        ]
 
-        // 실패 시 에러 로그 첨부
+        // 실패 시 에러 로그를 Attachment Text에 표시
         if (!success && info.details) {
-            body += "\n\n**에러 로그:**\n```\n${info.details}\n```"
+            attachment.text = "**에러 로그:**\n```text\n${info.details}\n```"
         }
 
         def payload = [
             username   : "Jenkins",
             icon_emoji : emoji,
-            attachments: [[
-                color   : color,
-                title   : title,
-                fields  : fields,
-                text    : body
-            ]]
+            text       : mainText,
+            attachments: [attachment]
         ]
 
         writeFile file: 'payload.json', text: groovy.json.JsonOutput.toJson(payload)
