@@ -2,45 +2,50 @@
 def sendMMNotify(boolean success, Map info) {
     try {
         def action = info.action ?: "Build"
-        def status = success ? "성공 ✅" : "실패 ❌"
         def emoji = success ? ":jenkins7:" : ":angry_jenkins:"
-        def titleLine = "### ${action} ${status}"
+        def color = success ? "#36a64f" : "#dc3545"
+        def title = "${emoji} ${action} ${success ? '성공 ✅' : '실패 ❌'}"
 
-        // 정보 테이블
-        def rows = []
-        if (info.branch) rows << "| 브랜치 | `${info.branch}` |"
-        if (info.commit) rows << "| 커밋 | ${info.commit} |"
-
-        // 빌드 번호 + 소요시간 한 줄 결합
-        def buildInfo = "#${env.BUILD_NUMBER}"
-        if (info.duration) buildInfo += " · ${info.duration}"
-        rows << "| 빌드 | ${buildInfo} |"
-
+        // 2열 그리드 필드
+        def fields = []
+        if (info.branch) {
+            fields << [short: true, title: "브랜치", value: "`${info.branch}`"]
+        }
+        if (info.commit) {
+            fields << [short: true, title: "커밋", value: info.commit]
+        }
+        fields << [short: true, title: "빌드", value: "#${env.BUILD_NUMBER}"]
+        if (info.duration) {
+            fields << [short: true, title: "소요시간", value: info.duration]
+        }
         // 실패 시 실패 Stage 표시
         if (!success) {
             def failedStage = env.STAGE_NAME ?: "unknown"
-            rows << "| 실패 Stage | ${failedStage} |"
+            fields << [short: true, title: "실패 Stage", value: failedStage]
         }
 
-        def table = "| 항목 | 내용 |\n|------|------|\n" + rows.join("\n")
-
-        // 하단 멘션 + 빌드 링크
-        def footer = ""
-        if (info.mention) footer += "${info.mention}"
-        if (info.buildUrl) footer += " · [빌드 보기](${info.buildUrl})"
-
-        def text = "${titleLine}\n\n${table}\n\n${footer}"
+        // 첨부 본문 (멘션 + 빌드 링크)
+        def body = ""
+        if (info.mention) body += "${info.mention}"
+        if (info.buildUrl) body += " · [빌드 보기](${info.buildUrl})"
 
         // 실패 시 에러 로그 첨부
         if (!success && info.details) {
-            text += "\n\n**에러 로그:**\n```\n${info.details}\n```"
+            body += "\n\n**에러 로그:**\n```\n${info.details}\n```"
         }
 
-        writeFile file: 'payload.json', text: groovy.json.JsonOutput.toJson([
-            text      : text,
-            username  : "Jenkins",
-            icon_emoji: emoji
-        ])
+        def payload = [
+            username   : "Jenkins",
+            icon_emoji : emoji,
+            attachments: [[
+                color   : color,
+                title   : title,
+                fields  : fields,
+                text    : body
+            ]]
+        ]
+
+        writeFile file: 'payload.json', text: groovy.json.JsonOutput.toJson(payload)
 
         withCredentials([string(credentialsId: 'mattermost-webhook', variable: 'MM_WEBHOOK')]) {
             sh '''
