@@ -109,7 +109,6 @@ pipeline {
         stage('Build') {
             steps {
                 script { env.FAILED_STAGE = 'Build' }
-                sh 'exit 1'   // 의도적 실패 (테스트 후 삭제)
                 sh "cd ${DEPLOY_DIR} && docker compose build backend 2>&1 | tee -a ${WORKSPACE}/${LOG_FILE}"
                 sh "cd ${DEPLOY_DIR} && docker compose build frontend 2>&1 | tee -a ${WORKSPACE}/${LOG_FILE}"
             }
