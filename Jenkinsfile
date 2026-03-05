@@ -2,27 +2,44 @@
 def sendMMNotify(boolean success, Map info) {
     try {
         def action = info.action ?: "Build"
-        def titleLine = success ? "## :jenkins7: ${action} 성공 ✅"
-                                : "## :angry_jenkins: ${action} 실패 ❌"
+        def status = success ? "성공 ✅" : "실패 ❌"
+        def emoji = success ? ":jenkins7:" : ":angry_jenkins:"
+        def titleLine = "### ${action} ${status}"
 
-        def lines = []
-        if (info.mention)  lines << "**알림**: ${info.mention}"
-        if (info.branch)   lines << "**브랜치**: ${info.branch}"
-        if (info.commit)   lines << "**커밋**: ${info.commit}"
-        if (info.duration) lines << "**소요시간**: ${info.duration}"
-        if (info.siteUrl)  lines << "**사이트**: [${info.siteUrl}](${info.siteUrl})"
-        if (info.buildUrl) lines << "**Jenkins**: [빌드 보기](${info.buildUrl})"
+        // 정보 테이블
+        def rows = []
+        if (info.branch) rows << "| 브랜치 | `${info.branch}` |"
+        if (info.commit) rows << "| 커밋 | ${info.commit} |"
 
-        if (!success && info.details) {
-            lines << "**에러 로그**:\n```\n${info.details}\n```"
+        // 빌드 번호 + 소요시간 한 줄 결합
+        def buildInfo = "#${env.BUILD_NUMBER}"
+        if (info.duration) buildInfo += " · ${info.duration}"
+        rows << "| 빌드 | ${buildInfo} |"
+
+        // 실패 시 실패 Stage 표시
+        if (!success) {
+            def failedStage = env.STAGE_NAME ?: "unknown"
+            rows << "| 실패 Stage | ${failedStage} |"
         }
 
-        def text = "${titleLine}\n" + (lines ? ("\n" + lines.join("\n")) : "")
+        def table = "| 항목 | 내용 |\n|------|------|\n" + rows.join("\n")
+
+        // 하단 멘션 + 빌드 링크
+        def footer = ""
+        if (info.mention) footer += "${info.mention}"
+        if (info.buildUrl) footer += " · [빌드 보기](${info.buildUrl})"
+
+        def text = "${titleLine}\n\n${table}\n\n${footer}"
+
+        // 실패 시 에러 로그 첨부
+        if (!success && info.details) {
+            text += "\n\n**에러 로그:**\n```\n${info.details}\n```"
+        }
 
         writeFile file: 'payload.json', text: groovy.json.JsonOutput.toJson([
             text      : text,
             username  : "Jenkins",
-            icon_emoji: success ? ":jenkins7:" : ":angry_jenkins:"
+            icon_emoji: emoji
         ])
 
         withCredentials([string(credentialsId: 'mattermost-webhook', variable: 'MM_WEBHOOK')]) {
@@ -44,8 +61,6 @@ pipeline {
     environment {
         // 프로젝트 배포 경로
         DEPLOY_DIR = '/srv/trippick/app'
-        // 서비스 도메인
-        SITE_URL = 'https://trippick.duckdns.org'
         // 빌드 로그 파일 (실패 시 Mattermost에 에러 로그 첨부용)
         LOG_FILE = 'jenkins-console.log'
     }
@@ -103,7 +118,6 @@ pipeline {
                     branch  : branch,
                     commit  : env.COMMIT_MSG,
                     duration: duration,
-                    siteUrl : env.SITE_URL,
                     action  : "Deploy",
                     buildUrl: env.BUILD_URL
                 ])
