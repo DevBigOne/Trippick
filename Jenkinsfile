@@ -14,18 +14,27 @@ def sendMMNotify(boolean success, Map info) {
         mainText += links.join(" ｜ ")
 
         // 2) 세부 정보 (첨부 그리드)
+        // Mattermost attachments의 'short: true' 필드는 2개씩 묶여서 한 줄(좌우)로 출력됩니다.
         def fields = []
+
+        // 첫 번째 줄: (좌) 브랜치 / (우) 빌드 번호
         if (info.branch) {
             fields << [short: true, title: "브랜치", value: "`${info.branch}`"]
         }
+        fields << [short: true, title: "빌드 번호", value: "`${env.BUILD_NUMBER}`"]
         
-        // 빌드 번호 + 소요 시간 한 줄 결합
-        def buildInfo = "`${env.BUILD_NUMBER}`"
-        if (info.duration) buildInfo += " (${info.duration})"
-        fields << [short: true, title: "빌드", value: buildInfo]
-        
+        // 두 번째 줄: 최근 커밋 (가로 전체 차지)
         if (info.commit) {
             fields << [short: false, title: "최근 커밋", value: info.commit]
+        }
+        
+        // 세 번째 줄: (좌) 소요 시간 / (우) 실패 시 Stage (성공 시엔 소요시간만 가로 전체)
+        if (info.duration) {
+            // 실패 시 우측에 Stage를 넣어야 하므로 short: true로 설정하여 절반만 차지하도록 함
+            // 성공 시에는 뒤에 따라오는 short 필드가 없으면 자동으로 다음 줄로 넘어가며 사실상 혼자 차지하게 됨 (클라이언트에 따라 다름)
+            // 확실하게 하려면 성공/실패 여부에 따라 short 값을 다르게 줄 수도 있지만, 일관성을 위해 short: true 사용
+            def durationShort = !success ? true : false
+            fields << [short: durationShort, title: "소요 시간", value: info.duration]
         }
         
         if (!success) {
