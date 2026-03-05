@@ -33,26 +33,31 @@ def sendMMNotify(boolean success, Map info) {
         fields << [short: !success, title: "Build", value: buildValue]
 
         // 실패 시: Failed Stage (우측 배치)
-        if (!success) {
-            def failedStage = env.STAGE_NAME ?: "unknown"
-            fields << [short: true, title: "Failed Stage", value: "`${failedStage}`"]
+        if (!success && info.failedStage) {
+            fields << [short: true, title: "Failed Stage", value: "`${info.failedStage}`"]
         }
 
-        def attachment = [
+        def attachments = []
+
+        // 첫 번째 첨부: 빌드 정보 필드 (색상 바)
+        attachments << [
             color : color,
             fields: fields
         ]
 
-        // 실패 시 에러 로그를 Attachment Text에 표시
+        // 두 번째 첨부: 에러 로그 (필드 아래에 표시)
         if (!success && info.details) {
-            attachment.text = "**에러 로그:**\n```text\n${info.details}\n```"
+            attachments << [
+                color: color,
+                text : "**Error Log:**\n```text\n${info.details}\n```"
+            ]
         }
 
         def payload = [
             username   : "Jenkins",
             icon_emoji : emoji,
             text       : mainText,
-            attachments: [attachment]
+            attachments: attachments
         ]
 
         writeFile file: 'payload.json', text: groovy.json.JsonOutput.toJson(payload)
@@ -84,6 +89,7 @@ pipeline {
         // 초기화: 로그 파일 생성 및 커밋 정보 수집
         stage('Init') {
             steps {
+                script { env.FAILED_STAGE = 'Init' }
                 sh "rm -f ${WORKSPACE}/${LOG_FILE} && touch ${WORKSPACE}/${LOG_FILE}"
                 script {
                     env.COMMIT_MSG = sh(script: "cd ${DEPLOY_DIR} && git log -1 --pretty=%s", returnStdout: true).trim()
@@ -94,6 +100,7 @@ pipeline {
         // 최신 코드 가져오기
         stage('Pull') {
             steps {
+                script { env.FAILED_STAGE = 'Pull' }
                 sh "cd ${DEPLOY_DIR} && git pull origin infra/docker-setup 2>&1 | tee -a ${WORKSPACE}/${LOG_FILE}"
             }
         }
@@ -101,6 +108,7 @@ pipeline {
         // Docker 이미지 빌드
         stage('Build') {
             steps {
+                script { env.FAILED_STAGE = 'Build' }
                 sh 'exit 1'   // 의도적 실패 (테스트 후 삭제)
                 sh "cd ${DEPLOY_DIR} && docker compose build backend 2>&1 | tee -a ${WORKSPACE}/${LOG_FILE}"
                 sh "cd ${DEPLOY_DIR} && docker compose build frontend 2>&1 | tee -a ${WORKSPACE}/${LOG_FILE}"
@@ -110,6 +118,7 @@ pipeline {
         // 컨테이너 배포 (재시작)
         stage('Deploy') {
             steps {
+                script { env.FAILED_STAGE = 'Deploy' }
                 sh "cd ${DEPLOY_DIR} && docker compose up -d 2>&1 | tee -a ${WORKSPACE}/${LOG_FILE}"
             }
         }
@@ -117,6 +126,7 @@ pipeline {
         // 댕글링 이미지 정리
         stage('Cleanup') {
             steps {
+                script { env.FAILED_STAGE = 'Cleanup' }
                 sh "docker image prune -f"
             }
         }
@@ -152,16 +162,17 @@ pipeline {
                         details = details.substring(details.length() - 4000)
                     }
                 } catch (err) {
-                    details = "에러 로그 수집 실패: ${err}"
+                details = "Error log collection failed: ${err}"
                 }
                 sendMMNotify(false, [
-                    mention : "@here",
-                    branch  : branch,
-                    commit  : env.COMMIT_MSG,
-                    duration: duration,
-                    action  : "Deploy",
-                    details : details,
-                    buildUrl: env.BUILD_URL
+                    mention    : "@here",
+                    branch     : branch,
+                    commit     : env.COMMIT_MSG,
+                    duration   : duration,
+                    action     : "Deploy",
+                    failedStage: env.FAILED_STAGE ?: "unknown",
+                    details    : details,
+                    buildUrl   : env.BUILD_URL
                 ])
             }
         }
