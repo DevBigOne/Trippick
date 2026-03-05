@@ -10,25 +10,25 @@ def sendMMNotify(boolean success, Map info) {
         def mainText = "### ${emoji} ${action} ${statusMsg}\n"
         def links = []
         if (info.mention) links << "${info.mention}"
-        if (info.buildUrl) links << "[🔍 Jenkins 빌드 결과 확인](${info.buildUrl})"
+        if (info.buildUrl) links << "[Jenkins 빌드 결과 확인](${info.buildUrl})"
         mainText += links.join(" ｜ ")
 
         // 2) 세부 정보 (첨부 그리드)
         def fields = []
         if (info.branch) {
-            fields << [short: true, title: "🌿 브랜치", value: "`${info.branch}`"]
+            fields << [short: true, title: "브랜치", value: "`${info.branch}`"]
         }
-        fields << [short: true, title: "🚀 빌드 번호", value: "`${env.BUILD_NUMBER}`"]
+        fields << [short: true, title: "빌드 번호", value: "`${env.BUILD_NUMBER}`"]
         
         if (info.commit) {
-            fields << [short: false, title: "📝 최근 커밋", value: info.commit]
+            fields << [short: false, title: "최근 커밋", value: info.commit]
         }
         if (info.duration) {
-            fields << [short: true, title: "⏱ 소요 시간", value: info.duration]
+            fields << [short: true, title: "소요 시간", value: info.duration]
         }
         if (!success) {
             def failedStage = env.STAGE_NAME ?: "unknown"
-            fields << [short: true, title: "⚠️ 실패 Stage", value: "`${failedStage}`"]
+            fields << [short: true, title: "실패 Stage", value: "`${failedStage}`"]
         }
 
         def attachment = [
