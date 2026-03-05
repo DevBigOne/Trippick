@@ -37,13 +37,21 @@ pipeline {
         }
     }
 
-    // 빌드 결과 알림 (성공/실패)
+    // 빌드 결과 Mattermost 알림 (성공/실패별 아이콘 분리)
     post {
         success {
-            echo '✅ 배포 성공!'
+            mattermostSend(
+                color: 'good',
+                icon: 'https://www.jenkins.io/images/logos/jenkins/jenkins.png',
+                message: "✅ 배포 성공: ${env.JOB_NAME} #${env.BUILD_NUMBER}\n브랜치: ${env.GIT_BRANCH}\nJenkins: <${env.BUILD_URL}|빌드 보기>"
+            )
         }
         failure {
-            echo '❌ 배포 실패! 로그를 확인하세요.'
+            mattermostSend(
+                color: 'danger',
+                icon: 'https://www.jenkins.io/images/logos/fire/fire.png',
+                message: "❌ 배포 실패: ${env.JOB_NAME} #${env.BUILD_NUMBER}\n브랜치: ${env.GIT_BRANCH}\nJenkins: <${env.BUILD_URL}|빌드 보기>"
+            )
         }
     }
 }
