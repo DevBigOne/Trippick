@@ -201,22 +201,22 @@ TripPick/
 ### 1️⃣ 플랜 Fork (가져오기)
 
 > 타인의 일정이 마음에 든다면? 'Fork' 버튼 하나로 내 보관함에 복사해 커스터마이징 하세요.
-> ![화면_기록_2025-12-26_오전_7.25.56](/uploads/3930c75cdc9a30e74e53e42b0119a4c7/화면_기록_2025-12-26_오전_7.25.56.mov)
+> https://drive.google.com/file/d/1Iqi8qiuTx0uUWOC_qIcoh6tAh0xBFwWG/view?usp=drive_link
 
 ### 2️⃣ Drag & Drop 에디터
 
 > 일정 순서 변경도 드래그 앤 드롭으로 쉽고 직관적으로! 지도가 실시간으로 경로를 보여줍니다.
-> ![화면_기록_2025-12-26_오전_7.29.07](/uploads/9f0828fe43eacd39b2717da01e70abcb/화면_기록_2025-12-26_오전_7.29.07.mov)
+> https://drive.google.com/file/d/1i0yXAhApeyQ6LfGmH4l9NnXbNwVjcA7e/view?usp=drive_link)
 
 ### 3️⃣ 스마트 검색 & Hot Picks
 
 > #힐링 #맛집 등 태그로 검색하고, 지금 가장 핫한 여행 계획을 메인에서 확인하세요.
-> ![화면_기록_2025-12-26_오전_7.34.36](/uploads/3ae29512447873e5232922ab7b60b943/화면_기록_2025-12-26_오전_7.34.36.mov)
+> https://drive.google.com/file/d/1hK8t1R3G-Fm62kFfdUafhzD1uJ2tCcg3/view?usp=drive_link
 
 ### 4️⃣ AI 여행 코스 생성 (AI Itinerary)
 
 > 여행지, 기간, 스타일만 선택하면 AI가 맞춤형 코스를 1분 만에 제안합니다.
-> ![화면_기록_2025-12-26_오전_7.35.52](/uploads/16a3da87eb250e827334fc74c9028b1c/화면_기록_2025-12-26_오전_7.35.52.mov)
+> https://drive.google.com/file/d/1_5JdXYMKxOwcEzIyVywdKT_iSz_1bkYw/view?usp=drive_link
 
 ---
 
